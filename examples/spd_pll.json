@@ -1,0 +1,138 @@
+{
+ "sim": {
+  "fref": 150000000.0,
+  "cycles": 100000,
+  "seed": 1,
+  "pn_cycles": 50000,
+  "fmin": 10000.0,
+  "fmax": 75000000.0
+ },
+ "blocks": [
+  {
+   "id": "ref",
+   "type": "reference",
+   "x": 40,
+   "y": 60,
+   "params": {
+    "pn_dbc": -155
+   }
+  },
+  {
+   "id": "spd",
+   "type": "spd",
+   "x": 260,
+   "y": 60,
+   "params": {}
+  },
+  {
+   "id": "gm",
+   "type": "gm",
+   "x": 480,
+   "y": 60,
+   "params": {}
+  },
+  {
+   "id": "lf",
+   "type": "loop_filter",
+   "x": 700,
+   "y": 60,
+   "params": {}
+  },
+  {
+   "id": "vco",
+   "type": "vco",
+   "x": 920,
+   "y": 60,
+   "params": {}
+  },
+  {
+   "id": "dsm",
+   "type": "dsm",
+   "x": 920,
+   "y": 220,
+   "params": {
+    "order": 0,
+    "n_int": 43
+   }
+  },
+  {
+   "id": "div",
+   "type": "divider",
+   "x": 1140,
+   "y": 60,
+   "params": {}
+  }
+ ],
+ "wires": [
+  {
+   "src": [
+    "ref",
+    "t"
+   ],
+   "dst": [
+    "spd",
+    "ref"
+   ]
+  },
+  {
+   "src": [
+    "spd",
+    "v"
+   ],
+   "dst": [
+    "gm",
+    "v"
+   ]
+  },
+  {
+   "src": [
+    "gm",
+    "i"
+   ],
+   "dst": [
+    "lf",
+    "i"
+   ]
+  },
+  {
+   "src": [
+    "lf",
+    "v"
+   ],
+   "dst": [
+    "vco",
+    "v"
+   ]
+  },
+  {
+   "src": [
+    "vco",
+    "clk"
+   ],
+   "dst": [
+    "div",
+    "clk"
+   ]
+  },
+  {
+   "src": [
+    "div",
+    "div"
+   ],
+   "dst": [
+    "spd",
+    "div"
+   ]
+  },
+  {
+   "src": [
+    "dsm",
+    "N"
+   ],
+   "dst": [
+    "div",
+    "N"
+   ]
+  }
+ ]
+}

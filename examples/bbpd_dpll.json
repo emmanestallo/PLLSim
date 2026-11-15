@@ -1,0 +1,215 @@
+{
+ "sim": {
+  "fref": 150000000.0,
+  "cycles": 300000,
+  "seed": 1,
+  "pn_cycles": 100000,
+  "fmin": 10000.0,
+  "fmax": 100000000.0
+ },
+ "blocks": [
+  {
+   "id": "ref",
+   "type": "reference",
+   "x": 40,
+   "y": 40,
+   "params": {
+    "pn_dbc": -155
+   }
+  },
+  {
+   "id": "dtc_ref",
+   "type": "dtc",
+   "x": 480,
+   "y": 40,
+   "params": {
+    "gain": 0.5
+   }
+  },
+  {
+   "id": "bbpd",
+   "type": "bbpd",
+   "x": 720,
+   "y": 80,
+   "params": {}
+  },
+  {
+   "id": "dlf",
+   "type": "dlf",
+   "x": 940,
+   "y": 80,
+   "params": {}
+  },
+  {
+   "id": "dco",
+   "type": "dco",
+   "x": 1160,
+   "y": 80,
+   "params": {
+    "f0": 6500000000.0
+   }
+  },
+  {
+   "id": "dtc_div",
+   "type": "dtc",
+   "x": 480,
+   "y": 150,
+   "params": {
+    "gain": -0.5
+   }
+  },
+  {
+   "id": "lms",
+   "type": "lms",
+   "x": 260,
+   "y": 260,
+   "params": {}
+  },
+  {
+   "id": "dsm",
+   "type": "dsm",
+   "x": 40,
+   "y": 400,
+   "params": {}
+  },
+  {
+   "id": "div",
+   "type": "divider",
+   "x": 1380,
+   "y": 80,
+   "params": {}
+  }
+ ],
+ "wires": [
+  {
+   "src": [
+    "ref",
+    "t"
+   ],
+   "dst": [
+    "dtc_ref",
+    "t"
+   ]
+  },
+  {
+   "src": [
+    "dtc_ref",
+    "t_d"
+   ],
+   "dst": [
+    "bbpd",
+    "ref"
+   ]
+  },
+  {
+   "src": [
+    "dtc_div",
+    "t_d"
+   ],
+   "dst": [
+    "bbpd",
+    "div"
+   ]
+  },
+  {
+   "src": [
+    "bbpd",
+    "e"
+   ],
+   "dst": [
+    "dlf",
+    "e"
+   ]
+  },
+  {
+   "src": [
+    "bbpd",
+    "terr"
+   ],
+   "dst": [
+    "dlf",
+    "terr"
+   ]
+  },
+  {
+   "src": [
+    "dlf",
+    "code"
+   ],
+   "dst": [
+    "dco",
+    "code"
+   ]
+  },
+  {
+   "src": [
+    "dsm",
+    "qacc"
+   ],
+   "dst": [
+    "lms",
+    "qacc"
+   ]
+  },
+  {
+   "src": [
+    "bbpd",
+    "e"
+   ],
+   "dst": [
+    "lms",
+    "e"
+   ]
+  },
+  {
+   "src": [
+    "lms",
+    "d"
+   ],
+   "dst": [
+    "dtc_ref",
+    "code"
+   ]
+  },
+  {
+   "src": [
+    "lms",
+    "d"
+   ],
+   "dst": [
+    "dtc_div",
+    "code"
+   ]
+  },
+  {
+   "src": [
+    "dco",
+    "clk"
+   ],
+   "dst": [
+    "div",
+    "clk"
+   ]
+  },
+  {
+   "src": [
+    "div",
+    "div"
+   ],
+   "dst": [
+    "dtc_div",
+    "t"
+   ]
+  },
+  {
+   "src": [
+    "dsm",
+    "N"
+   ],
+   "dst": [
+    "div",
+    "N"
+   ]
+  }
+ ]
+}

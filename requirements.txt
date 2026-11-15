@@ -1,0 +1,4 @@
+numpy
+scipy
+pyqtgraph>=0.12.4
+PyQt5>=5.12        # or PyQt6 / PySide6
