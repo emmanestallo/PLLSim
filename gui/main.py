@@ -488,9 +488,15 @@ class Main(QtWidgets.QMainWindow):
         self.smooth_btn = QtWidgets.QPushButton("Smooth", objectName="seg", checkable=True)
         self.smooth_btn.setToolTip("Average every curve in log-spaced bins: easier to compare, but spurs are flattened")
         self.smooth_btn.toggled.connect(lambda _: self.plot_pn())
+        self.linear_btn = QtWidgets.QPushButton("Linear model", objectName="seg", checkable=True)
+        self.linear_btn.setToolTip("Overlay the phase-domain linear model of a sampling PLL (lf_vco + sspd or spd, "
+                                   "or spd + loop_filter + vco): sampled-data total and each source, and the "
+                                   "continuous-time total dotted (pllsim/linear.py)")
+        self.linear_btn.toggled.connect(lambda _: self.plot_pn())
         bar.addWidget(cb)
         bar.addWidget(clr)
         bar.addWidget(self.smooth_btn)
+        bar.addWidget(self.linear_btn)
         bar.addWidget(QtWidgets.QLabel("   Click a time wire to overlay its phase noise referred to the output "
                                        "(+20·log N); Ctrl+click adds more.", objectName="hint"))
         bar.addStretch(1)
@@ -951,12 +957,38 @@ class Main(QtWidgets.QMainWindow):
             item = p.plot(*sm(f, L), pen=pg.mkPen(C["fg_hi"] if self.contrib or self.pn_wires else TRACE[i],
                                              width=1.4), name=f"{bid} total: {f0_ / 1e9:.7f} GHz, {jit * 1e15:.1f} fs")
             item.setZValue(1)
+        if self.linear_btn.isChecked():
+            self.plot_linear(p, fmin, fmax)
         rbw = f"resolution {fmt_hz(f[1] - f[0])}" if len(f) > 1 else ""
         note = "single-source runs (they add exactly only if the loop is linear)" if self.contrib else ""
         if self.smooth_btn.isChecked():
             rbw += " (smoothed: spurs flattened)"
         p.setTitle("   ·   ".join(x for x in [f"{bid0}: {jit * 1e15:.1f} fs", rbw, note] if x),
                    color=C["fg"], size="9pt")
+
+    def plot_linear(self, p, fmin, fmax):
+        """Overlay the linear model (pllsim/linear.py) built from the diagram's parameters."""
+        from pllsim.linear import from_diagram
+        try:
+            m = from_diagram(self.diagram, self.lib)
+        except Exception as e:                      # not a sampling PLL the model understands
+            self.status(f"Linear model: needs lf_vco + sspd/spd + gm (or spd + loop_filter + vco); {e!r}")
+            return
+        f = np.geomspace(fmin, fmax, 3000)
+        fc, pm = m.metrics()
+        parts = m.contributions(f, "sd")
+        if not parts:
+            return
+        for i, (src, S) in enumerate(parts.items()):
+            p.plot(f, 10 * np.log10(S), pen=pg.mkPen(TRACE[(i + 1) % len(TRACE)], width=1, style=Qt.PenStyle.DashLine),
+                   name=f"linear {src}: {m.jitter(S, f) * 1e15:.1f} fs")
+        tot = sum(parts.values())
+        it = p.plot(f, 10 * np.log10(tot), pen=pg.mkPen(TRACE[7], width=2),
+                    name=f"linear total (sampled-data, fc {fc / 1e6:.3g} MHz, PM {pm:.0f}°): {m.jitter(tot, f) * 1e15:.1f} fs")
+        it.setZValue(2)
+        ct = m.total(f, "ct")
+        p.plot(f, 10 * np.log10(ct), pen=pg.mkPen(C["dim"], width=1, style=Qt.PenStyle.DotLine),
+               name=f"linear total (continuous-time): {m.jitter(ct, f) * 1e15:.1f} fs")
 
     def pn_overlay(self, key, add):
         if self.port_kind(key) != TIME:
