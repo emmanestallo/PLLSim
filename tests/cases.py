@@ -61,6 +61,27 @@ def diagram(mode, wide, pulsed, cycles=90_000, pn_cycles=65_536, seed=1, ref_typ
             "wires": [{"src": list(s), "dst": list(d)} for s, d in wires]}
 
 
+def frac_diagram(frac, cycles=90_000, pn_cycles=65_536, seed=1, order=2, a2=-8.65e-3, bits=10, pulsed=False,
+                 fsr=340e-12):
+    """Fractional-N reference sampling: a MASH drives lf_vco.N, and a DTC on the reference path delays the
+    reference by the accumulated quantization error (dsm.qnext, -1..+1 VCO periods for MASH 1-1), plus one
+    VCO period so that the delay stays positive. The DTC has a2 INL and bits of resolution. The loop is the
+    rs narrow design (fc = 1.4 MHz)."""
+    M = 2 ** 16
+    alpha = round(frac * M) / M
+    f0 = (N + alpha) * FREF
+    g = (1 / f0) / fsr                                    # one VCO period in DTC full scales
+    d = diagram("rs", False, pulsed, cycles=cycles, pn_cycles=pn_cycles, seed=seed, core_overrides={"f0": f0})
+    d["blocks"] += [
+        {"id": "dsm", "type": "dsm", "x": 700, "y": 240, "params": {"n_int": N, "frac": frac, "order": order, "bits": 16}},
+        {"id": "dtc", "type": "dtc", "x": 160, "y": 160,
+         "params": {"fsr": fsr, "bits": bits, "gain": g, "offset": g, "a2": a2, "a3": 0.0}}]
+    d["wires"] = [w for w in d["wires"] if w["dst"] != ["pd", "ref"]]
+    d["wires"] += [{"src": ["ref", "t"], "dst": ["dtc", "t"]}, {"src": ["dsm", "qnext"], "dst": ["dtc", "code"]},
+                   {"src": ["dtc", "t_d"], "dst": ["pd", "ref"]}, {"src": ["dsm", "N"], "dst": ["core", "N"]}]
+    return d, alpha, f0
+
+
 def library():
     import sys
     sys.path.insert(0, str(ROOT))

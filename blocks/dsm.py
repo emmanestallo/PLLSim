@@ -1,13 +1,14 @@
 """MASH 1-1-1 delta-sigma modulator for the divider (MASH_2.m), order 0 to 3.
 
 N: division ratio the oscillator uses this cycle.
-qacc: accumulated quantization error of the N values already applied, in oscillator periods. The divider edge is late by qacc * Tvco, so the DTC cancels it.
+qacc: accumulated quantization error of the N values already applied, in oscillator periods. The divider edge is late by qacc * Tvco, so the DTC cancels it. Use it with the registered divider block, whose edge the PD reads one cycle later.
+qnext: the same, including this cycle's N. Use it with lf_vco, whose divider edge is read in the same cycle.
 frac is rounded to a bits-bit word: with 16 bits, frac = 1e-5 becomes 1/65536 = 1.526e-5, and the fractional spur sits at that times fref (2.29 kHz).
 order 0 gives integer-N (frac is ignored).
 """
 
 inputs = {}
-outputs = {"N": "digital", "qacc": "digital"}
+outputs = {"N": "digital", "qacc": "digital", "qnext": "digital"}
 params = {"n_int": 43, "frac": 11 / 65536, "order": 2, "bits": 16}
 fullscale = {"N": 64}
 
@@ -40,4 +41,4 @@ def step(b):
 
     q = b.qacc
     b.qacc += y - (b.F / M if order else 0.0)
-    return int(b.n_int) + y, q
+    return int(b.n_int) + y, q, b.qacc

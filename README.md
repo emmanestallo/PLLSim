@@ -17,8 +17,11 @@ python3 -m pllsim examples/bbpd_dpll.json      # no GUI: prints the jitter
 | `examples/spd_pll.json` | sampling PD → gm stage → type-II loop filter (R, C1, C2) → VCO → ÷N divider |
 | `examples/sspll.json` | **sub-sampling PLL**: the reference samples the VCO (sspd) → gm, pulsed for T/10 → `lf_vco` (exact continuous-time loop filter + VCO) |
 | `examples/rspll.json` | **reference-sampling PLL**: the ÷N edge of `lf_vco` samples a reference sine (spd) → gm, current held for the whole period → `lf_vco` |
+| `examples/rspll_frac.json` | **fractional-N reference sampling**: MASH 1-1 drives the ÷N, and a reference-path DTC (with the thesis INL bow) cancels the quantization error; the fractional spur at 300 kHz falls inside the 1.4 MHz loop bandwidth |
 
 See **Analog sampling PLLs** below for `lf_vco`, the phase-domain linear model, and the cross-check between them.
+
+![Sub-sampling PLL in the GUI: the timestamp model's phase noise (blue) with the linear model overlaid (gold total, dashed per source)](docs/screenshots/sspll_linear.png)
 
 The oscillator is set by its gain only: **DCO** `f = f0 + kdco·code` (Hz/LSB), **VCO** `f = f0 + kvco·(v − v0)` (Hz/V). The coarse/fine tuning-curve model of `DCOBlock.m` is gone. The oscillator sends a **clock** wire (its period and period jitter) to the **divider**, which counts N periods and outputs the divider edge.
 
@@ -149,6 +152,8 @@ The conventions are those of PLLDesigner: phases are in rad of VCO phase, L(f) =
   - `jitter(S, f)`: rms jitter of a density.
 - **In the GUI:** **PHASE NOISE → Linear model** overlays the sampled-data total and each source, and the continuous-time total dotted, on the simulated L(f).
 
+  ![Reference-sampling PLL: timestamp model (blue) and linear model (gold)](docs/screenshots/rspll_linear.png)
+
 ### Cross-check
 
 ```bash
@@ -174,3 +179,56 @@ z is the group error divided by the estimator scatter, and every case runs with 
 Both examples also lock from a frequency offset (`rspll` from ±10 MHz, `sspll` from ±1 MHz) to 6.45 GHz, with the same jitter as when they start in lock.
 
 The older blocks in `examples/spd_pll.json` (cycle-average `loop_filter` + `vco` + `divider`) match a continuous-time solution at the sampling instants to 0.003 % (independent review). The VCO phase between divider edges, however, is a straight line. Their reference and sampler noise at the VCO output therefore matches the exact model only up to about fref/15. It is 1.7 dB low at 36 MHz and 5.8 dB low at 57 MHz (fref = 150 MHz), and wrong above fref/2. `loop_filter` also rounds `duty` to a multiple of 1/`steps`, so a duty of 0.1 runs as 0.125.
+
+### Fractional spurs
+
+`examples/rspll_frac.json` is a fractional-N reference-sampling PLL:
+
+- **Divider:** a MASH 1-1 (`dsm`, order 2) sets N each cycle on `lf_vco.N`.
+- **DTC:** a reference-path DTC delays the reference by the accumulated quantization error, which cancels it at the sampler.
+  - Its code is `dsm.qnext`, which runs from −1 to +1 VCO periods.
+  - `gain = offset = Tvco/fsr`, so the delay runs from 0 to 2·Tvco.
+  - FSR is 340 ps, with 10 bits and the thesis INL bow a2 = −8.65e-3.
+- **Channel:** frac = 0.002, so the fractional spur sits at α·fref = 299.8 kHz, inside the 1.4 MHz loop bandwidth.
+
+Two thesis blocks gained backward-compatible options, and `examples/bbpd_dpll.json` runs bit-identically with them:
+- `dsm` has a `qnext` output: the accumulated error including this cycle's N, because `lf_vco` reads its divider edge in the same cycle. `qacc` is for the registered `divider` block. With noise and INL off, `div − ref_d` at the sampler stays constant to 0.0003 fs with `qnext`. Wiring `qacc` instead leaves 316–467 ps.
+- `dtc` has an `offset` parameter (in full scales), so the delay stays positive.
+
+**Prediction.** The loop is linear, and the nonlinearity sits in the open-loop DTC residual r_k = DTC delay − ideal delay. `tests/fracspur.py` computes r_k bit-true from the DSM sequence and passes 2π·f0·r_k through |H|² as a sampled input, on top of the linear model's noise. The spur lines are compared as integrated power: the sum of L·df over the window's main lobe, minus the local floor.
+
+```bash
+python3 tests/fracspur.py --controls --plot docs/fractional_spurs.png    # gm current held for the period
+python3 tests/fracspur.py --pulsed                                        # gm pulsed for T/10
+```
+
+![Fractional spurs: in band (300 kHz) they pass the loop, out of band (15 MHz) the loop removes 28.5 dB](docs/fractional_spurs.png)
+
+Integrated spur power in dBc, with the timestamp model's random noise off, so every line clears its floor:
+
+| Channel | Spur | Open-loop residual | Predicted (×\|H\|²) | Timestamp, gm pulsed T/10 | Timestamp, gm held (the example) |
+|---|---|---|---|---|---|
+| in band, 299.8 kHz | 1st | −58.0 | −57.1 | −57.1 | −57.9 |
+| | 2nd | −70.1 | −68.4 | −68.4 | −68.4 |
+| | 3rd | −77.2 | −75.8 | −75.9 | −76.6 |
+| out of band, 15.0 MHz | 1st | −57.9 | −86.4 | −86.1 | −87.2 |
+| | 2nd | −69.7 | −110.4 | within 1 dB of the floor | within 1 dB of the floor |
+
+What this shows:
+- **In band, the spur passes at full strength.** |H|² is +0.9 dB at 300 kHz (closed-loop peaking).
+- **Out of band, the loop removes 28.5 dB.** The same −58 dBc residual line comes out at −86 dBc at 15 MHz.
+- **The linear noise model alone cannot show the spur.** The bit-true residual through |H|² predicts it.
+- **Pulsed gm matches exactly.** The spur transfer is +0.96 dB against |H|² = +0.95 dB.
+- **Held gm reads up to 0.8 dB low, and that is physics.** When the gm current is held for the whole period, the charge per sample is gm·v·N_k·Tvco. N_k follows the MASH state, which is also what sets the DTC residual. That correlated hold-time modulation is outside the linear time-invariant model, and the timestamp model shows it.
+  - Control: a fixed pulse of 0.9·T (with gm scaled by 1/0.9) is shorter than the shortest interval, 42·Tvco ≈ 0.977·T, so its length doesn't change. It matches |H|² exactly in band (0.00 dB) and within 0.14 dB out of band. Held: −0.84 and −0.77 dB.
+- **Attribution:**
+  - With a2 = 0, the open-loop residual times |H|² predicts the lines at α·fref at about −113 dBc (10 bits) and −163 dBc (20 bits). In the timestamp runs they fall below the noise-off floor (about −86 and −141 dBc). Either way, the INL bow causes the fractional spurs.
+  - In the open-loop residual, the lines near 10 and 20 MHz stay unchanged at a2 = 0 and disappear at 30 bits, so they are 10-bit DTC quantization spurs. They are out of band, so the loop filters them.
+
+**Moving the spur:** change `dsm.frac` (the spur is at round(frac·65536)/65536 · fref). For an exact start and DTC gain, also set `lfvco.f0` = (43 + F/65536)·fref and `dtc.gain` = `dtc.offset` = 1/(f0·fsr). With only `frac` changed it still works: at frac = 0.1 it pulls in 14.7 MHz and locks, and the stale DTC gain is only 0.2 % off (jitter 91.9 fs, vs 92.6 fs with everything updated).
+
+In the GUI, **Linear model** overlays the noise model only: reference, VCO and sampler. The 300 kHz spur and the DTC lines above it are the DTC residual that overlay leaves out; they are not a model mismatch.
+
+![rspll_frac.json in the GUI: fractional spur at 300 kHz above the linear (noise-only) model](docs/screenshots/rspll_frac_linear.png)
+
+The screenshots are regenerated with `QT_QPA_PLATFORM=offscreen python3 docs/make_screenshots.py`.

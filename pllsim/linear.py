@@ -213,8 +213,12 @@ def from_diagram(diagram, lib):
         else:
             pd = P[one("spd")]
             src = wired.get((core, "N"))
-            N = (P[src[0]]["n_int"] if src and blocks[src[0]]["type"] == "dsm"
-                 else next(p.default for p in lib["lf_vco"].inputs if p.name == "N"))
+            if src and blocks[src[0]]["type"] == "dsm":          # mean ratio, fraction as the DSM rounds it
+                q = P[src[0]]
+                M = 2 ** int(q["bits"])
+                N = q["n_int"] + (round(q["frac"] * M) / M if int(q["order"]) > 0 else 0.0)
+            else:
+                N = next(p.default for p in lib["lf_vco"].inputs if p.name == "N")
         lf = {k: c[k] for k in ("r", "c1", "c2", "r3", "c3")}
         tau, kvco, jit = c["tp"], c["kvco"], c["jitter"]
     else:
