@@ -1,4 +1,5 @@
 numpy
 scipy
+matplotlib       # phase-noise report figures (pllsim/report.py)
 pyqtgraph>=0.12.4
 PyQt5>=5.12        # or PyQt6 / PySide6

@@ -33,9 +33,16 @@ def phase_noise(edges, fmin=10e3, fmax=100e6):
 
 
 
+def welch_segment(n):
+    """(nperseg, nfft) that the spectra here use for a record of n samples: about 8 segments
+    (n / 4.5) at 50 % overlap, zero-padded to a power of two. The resolution, the Hann window's
+    noise bandwidth (1.5 fs / nperseg) and its main lobe (+-2 fs / nperseg) follow from nperseg."""
+    seg = max(256, min(n, int(n / 4.5)))
+    return seg, 1 << (seg - 1).bit_length()
+
+
 def _welch(x, fs):
-    seg = max(256, min(len(x), int(len(x) / 4.5)))
-    nfft = 1 << (seg - 1).bit_length()
+    seg, nfft = welch_segment(len(x))
     return welch(x, fs=fs, window=WINDOW, nperseg=seg, noverlap=seg // 2,
                  nfft=nfft, detrend=False, return_onesided=True, scaling="density")
 

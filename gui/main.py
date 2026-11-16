@@ -17,6 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from pllsim import (PLOTTABLE, DIGITAL, TIME, SimError, noise_sources, only_noise, block_params, check, load_block_file,
                     load_diagram, load_library, phase_noise, run, save_diagram)
+from pllsim.report import pn_curves, smooth, contribution_runs, save_report, default_path
 from theme import C, QSS, TRACE, KIND, parse_eng, fmt_eng
 from canvas import Canvas, BlockItem, WireItem
 from editor import CodeEditor
@@ -190,28 +191,6 @@ class Library(QtWidgets.QListWidget):
         return m
 
 
-def smooth(f, L, n=400):
-    """Power-average L(f) in n log-spaced bins (easier to read; flattens spurs)."""
-    if len(f) < n:
-        return f, L
-    edges = np.geomspace(f[0], f[-1] * 1.0001, n + 1)
-    idx = np.digitize(f, edges) - 1
-    cnt = np.bincount(idx, minlength=n)
-    keep = cnt > 0
-    fb = np.bincount(idx, f, n)[keep] / cnt[keep]
-    pb = np.bincount(idx, 10 ** (L / 10), n)[keep] / cnt[keep]
-    return fb, 10 * np.log10(pb)
-
-
-def pn_curves(r, s):
-    """Oscillator phase noise of a run: {block id: (f, L, jitter, f0)}, every FFT bin."""
-    out = {}
-    for bid, e in r.edges.items():
-        if len(e) > 2000:
-            out[bid] = phase_noise(e, float(s.get("fmin", 10e3)), float(s.get("fmax", 100e6)))
-    return out
-
-
 def sim_job(d, lib):
     def job(progress, stop):
         r = run(d, lib, progress=progress, stop=stop)
@@ -222,8 +201,7 @@ def sim_job(d, lib):
 def contrib_job(d, lib):
     """The full run, then one run per noise source (others off), then one with no random noise."""
     def job(progress, stop):
-        runs = [(None, "all")] + [((bid, k), f"{bid}.{k} only") for bid, k, _ in noise_sources(d, lib)]
-        runs.append(((), "no random noise (DSM, quantization, limit cycles)"))
+        runs = [(None, "all")] + contribution_runs(d, lib)
         total, parts = None, []
         for i, (keep, label) in enumerate(runs):
             if stop():
@@ -237,6 +215,15 @@ def contrib_job(d, lib):
                 f, L, jit, f0 = next(iter(curves.values()))
                 parts.append((label, f, L, jit))
         return total, parts
+    return job
+
+
+def report_job(r, d, lib, path, parts, contrib, name, secs):
+    """Save the phase-noise report of a finished run (pllsim/report.py); the component re-runs, if
+    any are needed, go to worker processes."""
+    def job(progress, stop):
+        return save_report(r, d, lib, path, contrib=contrib, parts=parts, name=name, stop=stop,
+                           progress=progress, secs=secs)
     return job
 
 
@@ -267,6 +254,7 @@ class Main(QtWidgets.QMainWindow):
         self.mono = mono
         self.path, self.dirty = None, False
         self.result, self.probes, self.worker = None, [], None
+        self.reports, self.run_id, self.run_inputs = [], 0, None   # report workers; run counter
         self.lib, errors = load_library(BLOCKS)
         self.resize(1500, 920)
         self._build()
@@ -354,6 +342,13 @@ class Main(QtWidgets.QMainWindow):
         m = mb.addMenu("Run")
         action(m, "Run Simulation", self.run_sim, "F5")
         action(m, "Stop", self.stop_sim, "Shift+F5")
+        m.addSeparator()
+        self.act_report = action(m, "Save Phase-Noise Report After Each Run", lambda: None)
+        self.act_report.setCheckable(True)
+        self.act_report.setChecked(True)
+        self.act_report_contrib = action(m, "Report Includes Noise Components (Extra Runs)", lambda: None)
+        self.act_report_contrib.setCheckable(True)
+        self.act_report_contrib.setChecked(True)
         m = mb.addMenu("View")
         action(m, "Toggle Side Bar", lambda: self.btn_explorer.toggle(), "Ctrl+B")
         action(m, "Toggle Panel", lambda: self.panel.setVisible(not self.panel.isVisible()), "Ctrl+J")
@@ -868,7 +863,9 @@ class Main(QtWidgets.QMainWindow):
             check(self.diagram, self.lib)
         except SimError as e:
             return self.sim_failed(str(e))
-        self.worker = Worker(make_job(copy.deepcopy(self.diagram), dict(self.lib)))
+        self.run_id += 1
+        self.run_inputs = (copy.deepcopy(self.diagram), dict(self.lib), self.path, self.run_id)
+        self.worker = Worker(make_job(copy.deepcopy(self.run_inputs[0]), self.run_inputs[1]))
         self.worker.progress.connect(lambda f: self.progress.setValue(int(f * 1000)))
         self.worker.done.connect(on_done)
         self.worker.failed.connect(self.sim_failed)
@@ -915,6 +912,7 @@ class Main(QtWidgets.QMainWindow):
         self.log("\n".join(lines))
         self.plot_pn()
         self.plot_signals()
+        self.start_report(r, contrib, secs)
         jit = "  ".join(f"{b} {v[2] * 1e15:.1f} fs" for b, v in pn.items())
         self.status(f"Done in {secs:.1f} s.  {('Jitter: ' + jit) if jit else ''}".strip())
 
@@ -923,6 +921,43 @@ class Main(QtWidgets.QMainWindow):
         self.log(f"Noise contributions: {len(parts) + 1} runs in {secs:.1f} s")
         self.sim_done(total, secs, parts)
         self.ptabs.setCurrentWidget(self.pnbox)
+
+    def start_report(self, r, parts, secs):
+        """Save runs/<diagram>_pn.png for the run that just finished (Run menu toggles).
+
+        parts: the Contributions run's single-source curves, or None after F5 (then, if the toggle is
+        on, the component re-runs happen in worker processes while the window stays usable).
+        """
+        if not self.act_report.isChecked() or self.run_inputs is None:
+            return
+        d, lib, path, rid = self.run_inputs
+        stopped = (self.worker is not None and self.worker.abort) or r.sim.n < int(d["sim"].get("cycles", r.sim.n))
+        if parts is not None and len(parts) < len(contribution_runs(d, lib)):
+            stopped = True                          # a Contributions run stopped part way
+        if stopped:                                 # a truncated run would overwrite the last good report
+            self.log("Run stopped: no phase-noise report saved.")
+            return
+        for w in self.reports:                      # an older report is now stale: abandon it
+            w.abort = True
+        out = default_path(path) if path else ROOT / "runs" / "untitled_pn.png"
+        name = Path(path).stem if path else "untitled"
+        contrib = self.act_report_contrib.isChecked()
+        w = Worker(report_job(r, d, lib, out, parts, contrib, name, secs))
+        w.done.connect(lambda info, t, rid=rid: self.report_done(info, t, rid))
+        w.failed.connect(lambda msg: self.log(f"Phase-noise report failed (the run itself is fine):\n{msg}", error=True))
+        w.finished.connect(lambda w=w: self.reports.remove(w) if w in self.reports else None)
+        self.reports.append(w)
+        w.start()
+
+    def report_done(self, info, secs, rid):
+        if info is None:                            # abandoned, or no oscillator edges
+            return
+        comps = ", ".join(f"{lab.replace(' only', '')} {j * 1e15:.1f} fs" for lab, j in info["components"])
+        spurs = ", ".join(f"{fs / 1e6:.4g} MHz {p:.1f} dBc" for fs, p, _ in info["spurs"])
+        self.log(f"Phase-noise report saved: {info['path']} ({secs:.1f} s)"
+                 + ("" if rid == self.run_id else " (from an earlier run)")
+                 + (f"\n    components{' (minus the no-noise run)' if info['net'] else ''}: {comps}" if comps else "")
+                 + (f"\n    spurs: {spurs}" if spurs else ""))
 
     def clear_overlays(self):
         self.pn_wires, self.contrib = [], []
@@ -1134,6 +1169,9 @@ class Main(QtWidgets.QMainWindow):
         if self.worker:
             self.worker.abort = True
             self.worker.wait(3000)
+        for w in list(self.reports):                # stops their worker processes too
+            w.abort = True
+            w.wait(5000)
         for i in range(self.tabs.count() - 1, 0, -1):
             self.tabs.setCurrentIndex(i)
             self.close_tab(i)

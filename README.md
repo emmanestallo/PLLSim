@@ -6,8 +6,10 @@ A Python port of the thesis cycle-by-cycle time-domain PLL model (`../mainLoop.m
 python3 -m pip install --user -r requirements.txt
 python3 pllsim_gui.py                          # opens examples/bbpd_dpll.json
 python3 pllsim_gui.py examples/spd_pll.json
-python3 -m pllsim examples/bbpd_dpll.json      # no GUI: prints the jitter
+python3 -m pllsim examples/bbpd_dpll.json      # no GUI: prints the jitter, saves examples/runs/bbpd_dpll_pn.png
 ```
+
+Every run, from the GUI or the command line, saves a phase-noise report next to the diagram: see **Phase-noise report** below.
 
 ## What is in it
 
@@ -47,9 +49,33 @@ The only expected difference is the locked DLF code: −52838 in MATLAB and −5
   - Current and clock wires cannot be plotted.
 - **Phase noise:** after a run, the PHASE NOISE tab shows L(f) and the rms jitter at the oscillator output. The method follows `PN_dBc.m`; the divider keeps the oscillator edges of the last `pn_cycles` reference cycles, so the curve is labeled with the divider's id. Every FFT bin is drawn, so spurs keep their height. The title shows the resolution (about fosc / (pn_cycles·N/4.5)), and a spur closer in than a few resolution bins can't be seen, so raise `pn_cycles` to see it. Spurs read in dBc/Hz: add 10·log10(1.5 × resolution) to get dBc (Hann window; see `WINDOW` in `pllsim/analysis.py`).
   - **Overlay a node:** with the PHASE NOISE tab open, click a time wire (e.g. `ref.t`) to draw its phase noise referred to the output (+20·log₁₀N). Ctrl+click adds more.
-  - **Contributions:** re-runs the diagram once per noise source with the others off, plus once with no random noise. The last run is the deterministic part: ΔΣ, DTC and DLF quantization, and the bang-bang limit cycle. Each run is drawn on top of the total. They add up exactly only in a linear loop; in a bang-bang loop the BBPD gain depends on the jitter, and the no-noise run limit-cycles.
+  - **Contributions:** re-runs the diagram once per noise source with the others off, plus once with no random noise. The last run is the deterministic part: ΔΣ, DTC and DLF quantization, and the bang-bang limit cycle. Each run is drawn on top of the total. They add up exactly only in a linear loop; in a bang-bang loop the BBPD gain depends on the jitter, and the no-noise run limit-cycles. On screen each single-source run still includes the deterministic part (the no-noise run), so in a fractional-N loop they overlap it; the saved phase-noise report subtracts it.
   - **Smooth** averages every curve in log-spaced bins to make them easier to compare; it flattens spurs.
 - Keys: F5 run, Shift+F5 stop, Ctrl+S save, Ctrl+O open, Ctrl+Shift+N new block type, Ctrl+B side bar, Ctrl+J panel, Ctrl+0 fit diagram. Wheel zooms; dragging the background pans.
+
+## Phase-noise report
+
+After every run (F5 in the GUI, or `python3 -m pllsim`), PLLSim saves `runs/<diagram>_pn.png` next to the diagram file (`runs/` is git-ignored; each run overwrites it). The figure is built by `pllsim/report.py`:
+
+![Phase-noise report of examples/rspll_frac.json](docs/report_rspll_frac.png)
+
+- **Total** (thin blue): L(f) of the oscillator edges from the run itself, every FFT bin, so spurs keep their height.
+- **Components** (solid, coloured by source): one re-run per noise source with the others off, plus one run with no random noise (ΔΣ, DTC and DLF quantization, limit cycles). They run in parallel worker processes: the report costs about one run's time plus a few seconds of start-up (`spd_pll`: 0.8 s run, 4 s report; `bbpd_dpll`: 2.5 s and 6 s; `rspll_frac`: 6.5 s and 10 s). They are smoothed in log bins.
+  - Each single-source run also carries the deterministic part. Unless the loop has a BBPD, the loop is treated as linear: the no-noise run is subtracted from each source (in power) and the label says so, and the components then add up to the total. The side panel shows their root sum of squares against the total (103 % in the example above).
+  - In a bang-bang loop they are shown as they are, and the panel says they do not add: the BBPD gain depends on the jitter, and the no-noise run limit-cycles.
+- **Linear model** (dashed), per source and in total, when `pllsim/linear.py` knows the diagram (the sampling PLLs), with its crossover fc dotted.
+- **Spurs**: lines at least 10 dB over the local floor, numbered on the plot and listed with their integrated power in dBc (the sum of L·df over the Hann main lobe, minus the floor). This number does not depend on the resolution. The listed frequency is the peak FFT bin, within one bin of the line (301.4 kHz for the 299.8 kHz spur above).
+- **Resolution** in the x label is fs/nperseg, the basis of the Hann noise bandwidth (1.5·fs/nperseg). The GUI title shows the FFT bin spacing fs/nfft instead, which is up to 2× finer because of zero padding.
+
+Options:
+
+| | |
+|---|---|
+| GUI | **Run → Save Phase-Noise Report After Each Run** and **Report Includes Noise Components (Extra Runs)**, both on by default. After F5 the component runs happen in the background and the log reports the file, the components and the spurs. After **Contributions** the report reuses those runs. |
+| CLI | `--plot PATH` saves elsewhere, `--no-contrib` skips the extra runs, `--serial` runs them one after another, `--no-plot` saves nothing. |
+| Script | `from pllsim.report import save_report; save_report(r, d, lib, "my_pn.png")`. With the default `parallel=True` the script needs an `if __name__ == "__main__":` guard, because the worker processes re-import it. |
+
+A block that adds noise but has no `noise = {...}` entry cannot be switched off, so its noise appears in every component and in the no-noise run.
 
 ## Writing a block
 
