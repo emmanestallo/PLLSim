@@ -5,13 +5,15 @@
     r = run(d, lib)
     info = save_report(r, d, lib, "runs/my_pll_pn.png")
 
-The figure (styled after docs/fractional_spurs.png) shows
+The figure (styled after docs/fractional_spurs.png; analyze() computes it, draw() draws it into any
+matplotlib Figure, so the GUI's plot window shows the same thing) shows
 - total: L(f) of the oscillator edges from the run itself, every FFT bin, so spurs keep their height;
 - components: one re-run per noise source with the others off (each block's `noise` entries), plus one
-  run with no random noise at all (delta-sigma, DTC and DLF quantization, limit cycles). They are
-  smoothed in log-spaced bins. They add up to the total only in a linear loop: a bang-bang loop's gain
-  depends on the jitter, and its no-noise run limit-cycles. The side panel compares their sum of
-  squares with the total;
+  run with no random noise at all (delta-sigma, DTC and DLF quantization, limit cycles), smoothed in
+  log-spaced bins. Each single-source run also carries the deterministic part, so unless the loop has a
+  BBPD it is treated as linear and the no-noise run is subtracted from each source. A bang-bang loop's
+  components do not add (its gain depends on the jitter, and its no-noise run limit-cycles); the spur
+  box compares their sum of squares with the total;
 - linear model (pllsim.linear), dashed, per source and total, when the diagram is a sampling PLL that
   from_diagram knows, with its crossover fc dotted;
 - spurs: lines at least 10 dB over the local floor, listed by integrated power (sum of L df over the
@@ -228,79 +230,12 @@ def net_components(parts, d, nbins=300):
     return out, net
 
 
-def figure(total, parts, lin, spurs, meta):
-    """Build the matplotlib Figure (no pyplot, so it is safe inside the Qt app)."""
-    from matplotlib.figure import Figure
-    from matplotlib.backends.backend_agg import FigureCanvasAgg
+def analyze(r, d, lib, parts=None, contrib=True, linear=True, parallel=True, stop=None, progress=None,
+            name=None, secs=None):
+    """Everything the figure and the GUI's metrics show, from a finished run, as a dict (None if the run
+    has no oscillator edges, or stop() abandoned the component runs).
 
-    f, L, jit = total
-    fig = Figure(figsize=(12, 5.4), dpi=130)
-    FigureCanvasAgg(fig)
-    ax = fig.add_axes([0.065, 0.115, 0.655, 0.79])
-    ax.semilogx(f, L, color="#1f77b4", lw=0.6, zorder=3, label=f"total (timestamp model): {jit * 1e15:.1f} fs")
-    comps, net = net_components(parts, meta["diagram"])
-    for c in comps:
-        if c["jit"] * 1e15 < 1e-3:
-            continue
-        name = "no random noise" if c["label"] == DETERMINISTIC else c["label"].replace(" only", "")
-        tag = " (minus no-noise run)" if net and c["label"] != DETERMINISTIC else ""
-        ax.semilogx(c["f"], c["L"], color=COLORS[c["cat"]], lw=1.4, alpha=0.95, zorder=4,
-                    label=f"{name}{tag}: {c['jit'] * 1e15:.1f} fs")
-    if lin:
-        for src, S in lin["parts"].items():
-            cat = LINEAR_CATEGORY.get(src, "other")
-            ax.semilogx(lin["f"], 10 * np.log10(S), color=COLORS[cat], lw=1.0, ls="--", zorder=5,
-                        label=f"linear {src}: {lin['jit'][src] * 1e15:.1f} fs")
-        ax.semilogx(lin["f"], 10 * np.log10(lin["total"]), color="k", lw=1.1, ls="--", zorder=5,
-                    label=f"linear total (noise only): {lin['jit_total'] * 1e15:.1f} fs")
-        ax.axvline(lin["fc"], color="0.55", lw=0.8, ls=":", zorder=1)
-    top = max(float(np.max(L)), *(p for _, _, p in spurs)) if spurs else float(np.max(L))
-    lo = float(np.percentile(L, 0.5))
-    ax.set_ylim(max(lo - 12, top - 140), top + 12)
-    for n, (fs_, p, pk) in enumerate(spurs, 1):
-        ax.plot([fs_], [pk + 3], marker="v", color="k", ms=4, zorder=6)
-        ax.annotate(str(n), (fs_, pk + 4.5), ha="center", fontsize=7)
-    ax.set_xlim(f[0], f[-1])
-    ax.grid(True, which="both", alpha=0.3)
-    ax.set_ylabel("L(f) (dBc/Hz)")
-    ax.set_xlabel(f"offset frequency (Hz), resolution {_hz(meta['res'])} (fs/nperseg)"
-                  + ("; components smoothed in log bins" if comps else ""))
-    ax.set_title(f"{meta['name']}: {meta['bid']} at {meta['f0'] / 1e9:.6f} GHz, {jit * 1e15:.1f} fs rms "
-                 f"({_hz(meta['fmin'])} to {_hz(meta['fmax'])})", fontsize=10)
-    h, lab = ax.get_legend_handles_labels()
-    fig.legend(h, lab, fontsize=7, loc="lower left", bbox_to_anchor=(0.728, 0.105), framealpha=0.95,
-               title="jitter over the band", title_fontsize=7)
-
-    rows = [f"total          {jit * 1e15:8.1f} fs", f"  {_hz(meta['fmin'])} to {_hz(meta['fmax'])}"]
-    if comps:
-        ss = sum(c["jit"] ** 2 for c in comps)
-        ratio = ss / jit ** 2 if jit > 0 else float("nan")
-        bang = any(b["type"] == "bbpd" for b in meta["diagram"]["blocks"])
-        det_on = any(c["label"] == DETERMINISTIC and c["jit"] * 1e15 >= 1e-3 for c in comps)
-        rows += ["", "components: one run per source,", "  the others off" + (", minus the" if net else "")]
-        if net:
-            rows.append("  no-noise run (treated as linear)")
-        elif det_on:
-            rows.append("  (each includes the no-noise part)")
-        rows += [f"  root sum sq. {math.sqrt(ss) * 1e15:8.1f} fs", f"  = {ratio * 100:.0f} % of the total power"]
-        if bang or abs(ratio - 1) > 0.15:
-            rows += ["  they do not add here: the", "  loop is nonlinear" + (" (bang-bang)" if bang else "")]
-    if lin:
-        rows += ["", f"linear model: fc {_hz(lin['fc'])} (dotted)", f"  phase margin {lin['pm']:.0f} deg"]
-    rows += ["", "spurs (integrated power)"]
-    rows += [f"  {n}: {_hz(fs_):>11s} {p:7.1f} dBc" for n, (fs_, p, pk) in enumerate(spurs, 1)] or ["  none 10 dB over the floor"]
-    rows += ["", f"{meta['cycles']:,} cycles, seed {meta['seed']}" + (f", {meta['secs']:.1f} s" if meta.get("secs") else "")]
-    fig.text(0.733, 0.905, "\n".join(rows), va="top", ha="left", fontsize=7.4, family="monospace",
-             bbox=dict(boxstyle="round", fc="white", ec="0.7"))
-    return fig
-
-
-def save_report(r, d, lib, path, contrib=True, linear=True, parallel=True, parts=None, name=None,
-                stop=None, progress=None, secs=None):
-    """Compute the components (unless given as parts), draw the figure and save it to path.
-
-    Returns a summary dict (path, block, f0, jitter, components, spurs, linear fc), None if the run has
-    no oscillator edges to analyse or stop() asked to abandon it.
+    parts: the single-source curves if already run; otherwise they are run here when contrib is on.
     """
     s = d.get("sim", {})
     fmin, fmax = float(s.get("fmin", 10e3)), float(s.get("fmax", 100e6))
@@ -308,24 +243,116 @@ def save_report(r, d, lib, path, contrib=True, linear=True, parallel=True, parts
     if not curves:
         return None
     bid, (f, L, jit, f0) = next(iter(curves.items()))
-    seg, _ = welch_segment(len(r.edges[bid]))
-    res = f0 / seg
+    seg, nfft = welch_segment(len(r.edges[bid]))
     if parts is None and contrib:
         parts = components(d, lib, bid, parallel=parallel, stop=stop, progress=progress)
         if parts is None:
             return None
+    comps, net = net_components(parts, d)
+    ss = sum(c["jit"] ** 2 for c in comps)
     lin = linear_overlay(d, lib, fmin, fmax) if linear else None
-    spurs = find_spurs(f, L, res)
-    meta = dict(name=name or "diagram", bid=bid, f0=f0, res=res, fmin=fmin, fmax=fmax, diagram=d,
-                cycles=int(r.sim.n), seed=int(s.get("seed", 1)), secs=secs)
-    fig = figure((f, L, jit), parts, lin, spurs, meta)
+    return dict(name=name or "diagram", bid=bid, f0=f0, f=f, L=L, jit=jit, fmin=fmin, fmax=fmax,
+                res=f0 / seg, bin=f0 / nfft, seg=seg, nfft=nfft, parts=parts, comps=comps, net=net,
+                rss=math.sqrt(ss), ratio=ss / jit ** 2 if jit > 0 else float("nan"),
+                bang=any(b["type"] == "bbpd" for b in d["blocks"]), lin=lin, spurs=find_spurs(f, L, f0 / seg),
+                cycles=int(r.sim.n), seed=int(s.get("seed", 1)), fref=float(r.sim.fref), secs=secs, diagram=d)
+
+
+def comp_name(c):
+    return "no random noise" if c["label"] == DETERMINISTIC else c["label"].replace(" only", "")
+
+
+OVERLAY_COLORS = ["#17becf", "#bcbd22", "#d62728", "#8c564b"]
+
+
+def draw(fig, rep, overlays=(), smooth_total=False, show_linear=True):
+    """Draw the report into a matplotlib Figure (Agg for files, QtAgg in the GUI's plot window), in the
+    style of docs/fractional_spurs.png: one log-frequency axis, legend upper right, spur table top left.
+
+    overlays: [(label, f, L)] drawn dashed, e.g. time wires referred to the output.
+    """
+    fig.clear()
+    fig.set_facecolor("white")
+    ax = fig.add_axes([0.075, 0.115, 0.905, 0.80])
+    f, L, jit = rep["f"], rep["L"], rep["jit"]
+    tf, tL = smooth(f, L, 400) if smooth_total else (f, L)
+    ax.semilogx(tf, tL, color="#1f77b4", lw=0.7, zorder=3,
+                label=f"timestamp model (total): {jit * 1e15:.1f} fs" + (" (smoothed)" if smooth_total else ""))
+    for c in rep["comps"]:
+        if c["jit"] * 1e15 < 1e-3:
+            continue
+        tag = " minus no-noise run" if rep["net"] and c["label"] != DETERMINISTIC else ""
+        ax.semilogx(c["f"], c["L"], color=COLORS[c["cat"]], lw=1.3, alpha=0.95, zorder=4,
+                    label=f"{comp_name(c)}{tag}: {c['jit'] * 1e15:.1f} fs")
+    lin = rep["lin"] if show_linear else None
+    if lin:
+        for src, S in lin["parts"].items():
+            ax.semilogx(lin["f"], 10 * np.log10(S), color=COLORS[LINEAR_CATEGORY.get(src, "other")], lw=0.9,
+                        ls="--", zorder=5, label=f"linear model, {src}: {lin['jit'][src] * 1e15:.1f} fs")
+        ax.semilogx(lin["f"], 10 * np.log10(lin["total"]), color="k", lw=1.0, ls="--", zorder=5,
+                    label=f"linear model (noise only): {lin['jit_total'] * 1e15:.1f} fs")
+        ax.axvline(lin["fc"], color="0.6", lw=0.8, ls=":", zorder=1)
+    for i, (label, of, oL) in enumerate(overlays):
+        ax.semilogx(of, oL, color=OVERLAY_COLORS[i % len(OVERLAY_COLORS)], lw=0.9, ls="-.", zorder=4, label=label)
+    spurs = rep["spurs"]
+    top = max([float(np.max(L))] + [pk for _, _, pk in spurs])
+    lo = float(np.percentile(L, 0.5))
+    ax.set_ylim(max(lo - 12, top - 150), top + 32)
+    for n, (fs_, p, pk) in enumerate(spurs, 1):
+        ax.plot([fs_], [pk + 2.5], marker="v", color="k", ms=4, zorder=6)
+        ax.annotate(str(n), (fs_, pk + 4), ha="center", fontsize=7)
+    rows = ["spur (integrated power)        dBc"]
+    rows += [f"{n}: {_hz(fs_):>11s}         {p:6.1f}" for n, (fs_, p, _) in enumerate(spurs, 1)] or ["none 10 dB over the floor"]
+    if rep["comps"]:
+        rows.append(f"components: root sum sq. {rep['rss'] * 1e15:.1f} fs = {rep['ratio'] * 100:.0f} % of total power")
+        if rep["net"]:
+            rows.append("* each source minus the no-noise run (treated as linear)")
+        if rep["bang"] or abs(rep["ratio"] - 1) > 0.15:
+            rows.append("* components do not add: the loop is nonlinear" + (" (bang-bang)" if rep["bang"] else ""))
+    ax.text(0.012, 0.975, "\n".join(rows), transform=ax.transAxes, va="top", ha="left", fontsize=7.5,
+            family="monospace", bbox=dict(boxstyle="round", fc="white", ec="0.7", alpha=0.92), zorder=7)
+    ax.set_xlim(f[0], f[-1])
+    ax.grid(True, which="both", alpha=0.3)
+    ax.set_ylabel("L(f) (dBc/Hz)")
+    ax.set_xlabel(f"offset frequency (Hz), resolution {_hz(rep['res'])}"
+                  + ("; components smoothed" if rep["comps"] else ""))
+    fc = f", fc = {_hz(lin['fc'])} (dotted)" if lin else ""
+    ax.set_title(f"{rep['name']}: {rep['bid']} at {rep['f0'] / 1e9:.6f} GHz, {jit * 1e15:.1f} fs rms "
+                 f"({_hz(rep['fmin'])} to {_hz(rep['fmax'])}){fc}", fontsize=10)
+    leg = ax.legend(fontsize=7.5, loc="upper right", framealpha=0.92)
+    leg.set_zorder(8)
+    return ax
+
+
+def figure(rep, size=(10.5, 5.2), dpi=120, **kw):
+    """A file Figure (Agg, no pyplot, so it is safe inside the Qt app)."""
+    from matplotlib.figure import Figure
+    from matplotlib.backends.backend_agg import FigureCanvasAgg
+    fig = Figure(figsize=size, dpi=dpi)
+    FigureCanvasAgg(fig)
+    draw(fig, rep, **kw)
+    return fig
+
+
+def save_figure(rep, path, **kw):
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    fig.savefig(path)
-    comps, net = net_components(parts, d)
-    return {"path": path, "bid": bid, "f0": f0, "jitter": jit, "res": res, "spurs": spurs,
-            "components": [(c["label"], c["jit"]) for c in comps], "net": net,
-            "fc": lin["fc"] if lin else None}
+    figure(rep, **kw).savefig(path)
+    return path
+
+
+def save_report(r, d, lib, path, contrib=True, linear=True, parallel=True, parts=None, name=None,
+                stop=None, progress=None, secs=None):
+    """analyze() and save the figure to path. Returns a summary dict (path, block, f0, jitter,
+    components, spurs, fc, and the full report under "rep"), or None (no edges, or abandoned)."""
+    rep = analyze(r, d, lib, parts=parts, contrib=contrib, linear=linear, parallel=parallel, stop=stop,
+                  progress=progress, name=name, secs=secs)
+    if rep is None:
+        return None
+    path = save_figure(rep, path)
+    return {"path": path, "bid": rep["bid"], "f0": rep["f0"], "jitter": rep["jit"], "res": rep["res"],
+            "spurs": rep["spurs"], "components": [(c["label"], c["jit"]) for c in rep["comps"]],
+            "net": rep["net"], "fc": rep["lin"]["fc"] if rep["lin"] else None, "rep": rep}
 
 
 def default_path(diagram_path):

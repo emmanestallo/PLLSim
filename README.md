@@ -4,12 +4,12 @@ A Python port of the thesis cycle-by-cycle time-domain PLL model (`../mainLoop.m
 
 ```bash
 python3 -m pip install --user -r requirements.txt
-python3 pllsim_gui.py                          # opens examples/bbpd_dpll.json
+python3 pllsim_gui.py                          # opens empty; pick a design under EXAMPLES
 python3 pllsim_gui.py examples/spd_pll.json
 python3 -m pllsim examples/bbpd_dpll.json      # no GUI: prints the jitter, saves examples/runs/bbpd_dpll_pn.png
 ```
 
-Every run, from the GUI or the command line, saves a phase-noise report next to the diagram: see **Phase-noise report** below.
+Every run, from the GUI or the command line, also re-runs each noise source alone and saves a phase-noise figure next to the diagram; the GUI opens it in its own window. See **Phase-noise report** below.
 
 ## What is in it
 
@@ -23,7 +23,9 @@ Every run, from the GUI or the command line, saves a phase-noise report next to 
 
 See **Analog sampling PLLs** below for `lf_vco`, the phase-domain linear model, and the cross-check between them.
 
-![Sub-sampling PLL in the GUI: the timestamp model's phase noise (blue) with the linear model overlaid (gold total, dashed per source)](docs/screenshots/sspll_linear.png)
+![Sub-sampling PLL in the GUI: the METRICS tab after a run (jitter, noise components, linear model, spurs, and every parameter)](docs/screenshots/sspll_gui.png)
+
+![The phase-noise window of the same run: total (blue), each noise source alone, and the linear model dashed](docs/screenshots/sspll_figure.png)
 
 The oscillator is set by its gain only: **DCO** `f = f0 + kdco·code` (Hz/LSB), **VCO** `f = f0 + kvco·(v − v0)` (Hz/V). The coarse/fine tuning-curve model of `DCOBlock.m` is gone. The oscillator sends a **clock** wire (its period and period jitter) to the **divider**, which counts N periods and outputs the divider edge.
 
@@ -47,10 +49,17 @@ The only expected difference is the locked DLF code: −52838 in MATLAB and −5
   - **Waveform:** digital and voltage signals vs time. Digital values are shown as value / full scale (each port declares its full scale, e.g. the DLF code is divided by 2^(bits−1)).
   - **Spectrum:** the same signals over the last `pn_cycles` cycles. Digital wires are in dBFS/Hz (value / full scale) and voltage wires in dBV/Hz (dB re 1 V²/Hz). **Time wires** (reference, DTC and divider edges) show their **phase noise** L(f) in dBc/Hz at fref, with the rms jitter in the legend. A divider edge reads 20·log₁₀N below the oscillator in band. Clicking a time wire switches to this view.
   - Current and clock wires cannot be plotted.
-- **Phase noise:** after a run, the PHASE NOISE tab shows L(f) and the rms jitter at the oscillator output. The method follows `PN_dBc.m`; the divider keeps the oscillator edges of the last `pn_cycles` reference cycles, so the curve is labeled with the divider's id. Every FFT bin is drawn, so spurs keep their height. The title shows the resolution (about fosc / (pn_cycles·N/4.5)), and a spur closer in than a few resolution bins can't be seen, so raise `pn_cycles` to see it. Spurs read in dBc/Hz: add 10·log10(1.5 × resolution) to get dBc (Hann window; see `WINDOW` in `pllsim/analysis.py`).
-  - **Overlay a node:** with the PHASE NOISE tab open, click a time wire (e.g. `ref.t`) to draw its phase noise referred to the output (+20·log₁₀N). Ctrl+click adds more.
-  - **Contributions:** re-runs the diagram once per noise source with the others off, plus once with no random noise. The last run is the deterministic part: ΔΣ, DTC and DLF quantization, and the bang-bang limit cycle. Each run is drawn on top of the total. They add up exactly only in a linear loop; in a bang-bang loop the BBPD gain depends on the jitter, and the no-noise run limit-cycles. On screen each single-source run still includes the deterministic part (the no-noise run), so in a fractional-N loop they overlap it; the saved phase-noise report subtracts it.
-  - **Smooth** averages every curve in log-spaced bins to make them easier to compare; it flattens spurs.
+- **Examples:** the app opens with an empty diagram. Double-click a design under **EXAMPLES** at the top of the side bar (or use **File → Open Example**) to open it. Saving writes back to that example file; use **Save Diagram As…** to keep a copy.
+- **Phase noise:** every run (F5) is the run itself, then one re-run per noise source with the others off and one with no random noise, in parallel worker processes. The phase noise then opens in its **own window**, like a MATLAB figure: an independent window with a white background and matplotlib's toolbar (zoom, pan, save). It reopens after each run, and **View → Phase-Noise Window** (Ctrl+Shift+P) or **Plot window** brings it back. It is the figure described in **Phase-noise report** below, and the same figure is saved to `runs/<diagram>_pn.png` (**Run → Save the Phase-Noise Figure…** turns that off). Shift+F5 stops a run; a stopped run shows its total only and saves nothing.
+  - The method follows `PN_dBc.m`: the divider (or `lf_vco`) keeps the oscillator edges of the last `pn_cycles` reference cycles. Every FFT bin of the total is drawn, so spurs keep their height. A spur closer in than a few resolution bins can't be seen, so raise `pn_cycles` to see it.
+  - **Overlay a node:** with the METRICS tab open, click a time wire (e.g. `ref.t`) to draw its phase noise referred to the output (+20·log₁₀N) in the plot window. Ctrl+click adds more; **Clear overlays** removes them.
+  - **Smooth total** averages the total in log-spaced bins (it flattens spurs); **Linear model** turns the dashed linear-model curves on and off.
+- **METRICS** (the panel tab next to SIGNALS) holds the numbers of the last run and the diagram's parameters:
+  - phase noise: oscillator, f0, rms jitter over [fmin, fmax], resolution (fs/nperseg), FFT bin spacing, Hann noise bandwidth, record length;
+  - noise components: each source's jitter and share of the total power, next to the linear model's value, and their root sum of squares;
+  - linear model: fc, phase margin, noise-only jitter (sampling PLLs);
+  - spurs: offset, integrated power (dBc) and peak (dBc/Hz);
+  - the simulation settings and every block's parameters.
 - Keys: F5 run, Shift+F5 stop, Ctrl+S save, Ctrl+O open, Ctrl+Shift+N new block type, Ctrl+B side bar, Ctrl+J panel, Ctrl+0 fit diagram. Wheel zooms; dragging the background pans.
 
 ## Phase-noise report
@@ -61,17 +70,17 @@ After every run (F5 in the GUI, or `python3 -m pllsim`), PLLSim saves `runs/<dia
 
 - **Total** (thin blue): L(f) of the oscillator edges from the run itself, every FFT bin, so spurs keep their height.
 - **Components** (solid, coloured by source): one re-run per noise source with the others off, plus one run with no random noise (ΔΣ, DTC and DLF quantization, limit cycles). They run in parallel worker processes: the report costs about one run's time plus a few seconds of start-up (`spd_pll`: 0.8 s run, 4 s report; `bbpd_dpll`: 2.5 s and 6 s; `rspll_frac`: 6.5 s and 10 s). They are smoothed in log bins.
-  - Each single-source run also carries the deterministic part. Unless the loop has a BBPD, the loop is treated as linear: the no-noise run is subtracted from each source (in power) and the label says so, and the components then add up to the total. The side panel shows their root sum of squares against the total (103 % in the example above).
-  - In a bang-bang loop they are shown as they are, and the panel says they do not add: the BBPD gain depends on the jitter, and the no-noise run limit-cycles.
+  - Each single-source run also carries the deterministic part. Unless the loop has a BBPD, the loop is treated as linear: the no-noise run is subtracted from each source (in power) and the label says so, and the components then add up to the total. The box at the top left shows their root sum of squares against the total (103 % in the example above).
+  - In a bang-bang loop they are shown as they are, and the box says they do not add: the BBPD gain depends on the jitter, and the no-noise run limit-cycles.
 - **Linear model** (dashed), per source and in total, when `pllsim/linear.py` knows the diagram (the sampling PLLs), with its crossover fc dotted.
 - **Spurs**: lines at least 10 dB over the local floor, numbered on the plot and listed with their integrated power in dBc (the sum of L·df over the Hann main lobe, minus the floor). This number does not depend on the resolution. The listed frequency is the peak FFT bin, within one bin of the line (301.4 kHz for the 299.8 kHz spur above).
-- **Resolution** in the x label is fs/nperseg, the basis of the Hann noise bandwidth (1.5·fs/nperseg). The GUI title shows the FFT bin spacing fs/nfft instead, which is up to 2× finer because of zero padding.
+- **Resolution** in the x label is fs/nperseg, the basis of the Hann noise bandwidth (1.5·fs/nperseg). The FFT bin spacing fs/nfft (in METRICS) is up to 2× finer because of zero padding; it is not the resolution.
 
 Options:
 
 | | |
 |---|---|
-| GUI | **Run → Save Phase-Noise Report After Each Run** and **Report Includes Noise Components (Extra Runs)**, both on by default. After F5 the component runs happen in the background and the log reports the file, the components and the spurs. After **Contributions** the report reuses those runs. |
+| GUI | Every F5 run computes the components and shows the figure in its own window; **Run → Save the Phase-Noise Figure (runs/<diagram>_pn.png) After Each Run** (on by default) controls the file. The log and the METRICS tab report the components and the spurs. |
 | CLI | `--plot PATH` saves elsewhere, `--no-contrib` skips the extra runs, `--serial` runs them one after another, `--no-plot` saves nothing. |
 | Script | `from pllsim.report import save_report; save_report(r, d, lib, "my_pn.png")`. With the default `parallel=True` the script needs an `if __name__ == "__main__":` guard, because the worker processes re-import it. |
 
@@ -176,9 +185,9 @@ The conventions are those of PLLDesigner: phases are in rad of VCO phase, L(f) =
   - `sampled_contributions(f)`: the VCO phase sampled at kT.
   - `metrics()`: fc and phase margin.
   - `jitter(S, f)`: rms jitter of a density.
-- **In the GUI:** **PHASE NOISE → Linear model** overlays the sampled-data total and each source, and the continuous-time total dotted, on the simulated L(f).
+- **In the GUI:** the phase-noise window overlays the sampled-data linear model, each source and the total, dashed (METRICS → **Linear model** turns it off), and METRICS lists fc and the phase margin.
 
-  ![Reference-sampling PLL: timestamp model (blue) and linear model (gold)](docs/screenshots/rspll_linear.png)
+  ![Reference-sampling PLL: timestamp model (blue), each noise source alone, and the linear model dashed](docs/screenshots/rspll_figure.png)
 
 ### Cross-check
 
@@ -253,8 +262,8 @@ What this shows:
 
 **Moving the spur:** change `dsm.frac` (the spur is at round(frac·65536)/65536 · fref). For an exact start and DTC gain, also set `lfvco.f0` = (43 + F/65536)·fref and `dtc.gain` = `dtc.offset` = 1/(f0·fsr). With only `frac` changed it still works: at frac = 0.1 it pulls in 14.7 MHz and locks, and the stale DTC gain is only 0.2 % off (jitter 91.9 fs, vs 92.6 fs with everything updated).
 
-In the GUI, **Linear model** overlays the noise model only: reference, VCO and sampler. The 300 kHz spur and the DTC lines above it are the DTC residual that overlay leaves out; they are not a model mismatch.
+In the phase-noise window, the dashed linear model is the noise model only: reference, VCO and sampler. The 300 kHz spur and the DTC lines above it are the DTC residual that overlay leaves out; they are not a model mismatch.
 
-![rspll_frac.json in the GUI: fractional spur at 300 kHz above the linear (noise-only) model](docs/screenshots/rspll_frac_linear.png)
+![rspll_frac.json: fractional spur at 300 kHz above the linear (noise-only) model; the no-noise run (grey) carries it](docs/screenshots/rspll_frac_figure.png)
 
 The screenshots are regenerated with `QT_QPA_PLATFORM=offscreen python3 docs/make_screenshots.py`.
