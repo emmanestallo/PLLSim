@@ -79,24 +79,26 @@ def contribution_runs(d, lib):
 
 
 # ---------------------------------------------------------------------- components
-def _component(d, lib, keep, label, bid):
+def _component(d, lib, keep, label, bid, edges=False):
     r = run(only_noise(d, lib, keep or None), lib)
     curves = pn_curves(r, d["sim"])
     if not curves:
-        return label, None, None, float("nan")
-    f, L, jit, _ = curves.get(bid) or next(iter(curves.values()))
-    return label, f, L, jit
+        return label, None, None, float("nan"), None
+    key = bid if bid in curves else next(iter(curves))
+    f, L, jit, _ = curves[key]
+    return label, f, L, jit, (r.edges[key] if edges else None)
 
 
 def _component_job(args):
     """Worker process: rebuild the library from the block files, run one component."""
-    d, paths, keep, label, bid = args
+    d, paths, keep, label, bid, edges = args
     lib = {name: load_block_file(p) for name, p in paths.items()}
-    return _component(d, lib, keep, label, bid)
+    return _component(d, lib, keep, label, bid, edges)
 
 
-def components(d, lib, bid=None, parallel=True, stop=None, progress=None):
-    """[(label, f, L, jitter)] for contribution_runs(d, lib), in that order; None if stopped.
+def components(d, lib, bid=None, parallel=True, stop=None, progress=None, edges=False):
+    """[(label, f, L, jitter, edge times or None)] for contribution_runs(d, lib), in that order; None if
+    stopped. edges: also return each run's oscillator edge times (for the edge-by-edge subtraction).
 
     parallel: run them at once in worker processes (falls back to one after another if the pool
     cannot start). stop() returning True abandons them; progress(fraction) reports completed runs.
@@ -104,7 +106,7 @@ def components(d, lib, bid=None, parallel=True, stop=None, progress=None):
     runs = contribution_runs(d, lib)
     if parallel and len(runs) > 1:
         paths = {b["type"]: str(lib[b["type"]].path) for b in d["blocks"]}
-        jobs = [(d, paths, keep, label, bid) for keep, label in runs]
+        jobs = [(d, paths, keep, label, bid, edges) for keep, label in runs]
         try:
             ex = ProcessPoolExecutor(max_workers=min(len(jobs), os.cpu_count() or 2),
                                      mp_context=mp.get_context("spawn"))
@@ -131,7 +133,7 @@ def components(d, lib, bid=None, parallel=True, stop=None, progress=None):
     for i, (keep, label) in enumerate(runs):
         if stop and stop():
             return None
-        out.append(_component(d, lib, keep, label, bid))
+        out.append(_component(d, lib, keep, label, bid, edges))
         if progress:
             progress((i + 1) / len(runs))
     return out
@@ -205,27 +207,42 @@ def net_components(parts, d, nbins=300):
     """Components ready to draw: [{label, cat, f, L, jit, raw_jit}], and whether they are net.
 
     Every single-source run still carries the deterministic part (the no-noise run: DSM, DTC and DLF
-    quantization). In a linear loop that part is taken off each source, in power, after smoothing
-    both in the same log bins, and the jitter becomes sqrt(sigma^2 - sigma_det^2): then the components
-    add up to the total. A bang-bang loop is not linear, so its runs are shown as they are.
+    quantization). Unless the loop has a BBPD it is treated as linear and that part is taken off each
+    source. With the runs' edge times (the same deterministic sequence in every run, edge for edge),
+    the subtraction is done on the edges, t_source - t_no_noise, before the spectrum: exact, and it
+    works even when the deterministic part is far above the source (an uncancelled delta-sigma).
+    Without them (or if the edge counts differ) the smoothed spectra are subtracted, which fails where
+    the source is well below the deterministic part. A bang-bang loop's runs are shown as they are.
     """
     if not parts:
         return [], False
+    s = d.get("sim", {})
+    fmin, fmax = float(s.get("fmin", 10e3)), float(s.get("fmax", 100e6))
     linear_loop = not any(b["type"] == "bbpd" for b in d["blocks"])
     det = next((p for p in parts if p[0] == DETERMINISTIC and p[1] is not None), None)
     net = linear_loop and det is not None and np.isfinite(det[3]) and det[3] * 1e15 >= 1e-3
+    e_det = det[4] if net and len(det) > 4 else None
     dsm = smooth(det[1], det[2], nbins) if net else None
     out = []
-    for label, cf, cL, cj in parts:
+    for part in parts:
+        label, cf, cL, cj = part[:4]
+        e = part[4] if len(part) > 4 else None
         if cf is None or not np.isfinite(cj):
             continue
         sf, sL = smooth(cf, cL, nbins)
         jit = cj
         if net and label != DETERMINISTIC:
-            if len(cf) == len(det[1]) and len(sf) == len(dsm[0]):
-                p = 10 ** (sL / 10) - 10 ** (dsm[1] / 10)
-                sL = np.where(p > 0, 10 * np.log10(np.maximum(p, 1e-300)), np.nan)
-            jit = math.sqrt(max(cj ** 2 - det[3] ** 2, 0.0))
+            if e is not None and e_det is not None and len(e) == len(e_det):
+                n = len(e)
+                T = (e_det[-1] - e_det[0]) / (n - 1)
+                t = e_det[0] + np.arange(n) * T + (e - e_det)      # the source's own edge deviation
+                df, dL, jit, _ = phase_noise(t, fmin, fmax)
+                sf, sL = smooth(df, dL, nbins)
+            else:
+                if len(cf) == len(det[1]) and len(sf) == len(dsm[0]):
+                    pw = 10 ** (sL / 10) - 10 ** (dsm[1] / 10)
+                    sL = np.where(pw > 0, 10 * np.log10(np.maximum(pw, 1e-300)), np.nan)
+                jit = math.sqrt(max(cj ** 2 - det[3] ** 2, 0.0))
         out.append(dict(label=label, cat=category(label, d), f=sf, L=sL, jit=jit, raw_jit=cj))
     return out, net
 
@@ -244,11 +261,13 @@ def analyze(r, d, lib, parts=None, contrib=True, linear=True, parallel=True, sto
         return None
     bid, (f, L, jit, f0) = next(iter(curves.items()))
     seg, nfft = welch_segment(len(r.edges[bid]))
+    linear_loop = not any(b["type"] == "bbpd" for b in d["blocks"])
     if parts is None and contrib:
-        parts = components(d, lib, bid, parallel=parallel, stop=stop, progress=progress)
+        parts = components(d, lib, bid, parallel=parallel, stop=stop, progress=progress, edges=linear_loop)
         if parts is None:
             return None
     comps, net = net_components(parts, d)
+    parts = [p[:4] for p in parts] if parts else parts             # the edge times are not kept
     ss = sum(c["jit"] ** 2 for c in comps)
     lin = linear_overlay(d, lib, fmin, fmax) if linear else None
     return dict(name=name or "diagram", bid=bid, f0=f0, f=f, L=L, jit=jit, fmin=fmin, fmax=fmax,
@@ -306,7 +325,7 @@ def draw(fig, rep, overlays=(), smooth_total=False, show_linear=True):
     if rep["comps"]:
         rows.append(f"components: root sum sq. {rep['rss'] * 1e15:.1f} fs = {rep['ratio'] * 100:.0f} % of total power")
         if rep["net"]:
-            rows.append("* each source minus the no-noise run (treated as linear)")
+            rows.append("* each source minus the no-noise run, edge by edge (treated as linear)")
         if rep["bang"] or abs(rep["ratio"] - 1) > 0.15:
             rows.append("* components do not add: the loop is nonlinear" + (" (bang-bang)" if rep["bang"] else ""))
     ax.text(0.012, 0.975, "\n".join(rows), transform=ax.transAxes, va="top", ha="left", fontsize=7.5,
