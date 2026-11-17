@@ -10,7 +10,21 @@ python3 v3_riley.py --plot          # ~2 min
 python3 v4_tertinek.py --plot       # ~30 s
 python3 v5_sampler_dtc.py --plot    # ~25 s
 python3 v6_wu2019.py --plot         # ~8 min
+python3 v8_rossoni2024.py --plot    # ~5 min with the cached calibration (~15 min without)
+python3 v9_castoro2023.py --plot    # ~25 min
+python3 v10_moleri2024.py --plot    # ~15 min
+python3 v11_wu2021.py --plot        # ~25 min
+python3 v12_mercandelli2020.py --plot   # ~7 min
 ```
+
+V8-V12 test DTC-based chips from the conference-papers folder against what their authors measured. They
+calibrate the random noise once on the paper's clean-state PN markers (and the loop bandwidth, which no
+digest publishes), freeze it, switch on what the paper switched, and compare numbers the calibration did
+not touch. Bang-bang loops are run at two corners of the unpublished BBPD input noise (A: least white
+noise the markers allow, B: most); a check is PASS if both corners pass, FAIL if both fail, OPEN if they
+straddle. Each docstring has the published inputs, the assumptions, the calibration, the tolerances
+(fixed before the first run) and the record of reruns; first runs are kept in `results/` as they came
+out. Results are written to `results/*.json`; the slides in `docs/paper_validation/` read them.
 
 Figures go to `validation/figures/`. Test fixtures (blocks that exist only for these checks) are in `validation/blocks/`.
 
@@ -22,8 +36,73 @@ Figures go to `validation/figures/`. Test fixtures (blocks that exist only for t
 | V4 | Tertinek, Gleeson, Feely, TCAS-I 2010 | Exact rms timing jitter of a first-order **bang-bang** PLL with accumulative jitter (eq. 60), K/σ from 0.075 to 9.6 | `bbpd`, `dlf`, `dco`, `divider` | 8/8 within 4σ (worst +2.3 % at K = 0.075σ, where the scatter is 2.9 %; ≤ 0.5 % for K ≥ 0.15σ); optimum 1.271σ vs 1.259σ (eq. 60) |
 | V5 | Gao et al. (SSPD kT/C), Sharma & Krishnaswamy JSSC 2019 (RS-PD kT/C), W. Wu IEEE CAS tutorial 2024 (DTC QN) | In-band sampler noise of the **time-domain** sub-sampling and reference-sampling loops at the published test vectors; DTC quantization noise (2πTres)²fref/12 | `sspd`, `spd`, `lf_vco`, `dtc`, `dsm` | SS −130.82, RS −131.17 dBc/Hz (single-ended = published differential + 3.01 dB), engine within 4σ; DTC QN −162.6 dBc/Hz (slide: −163), error 0.002 dB |
 | V6 | Wu et al., JSSC 54(5) 2019 (28 nm, 75 fs analog fractional-N sampling PLL) | Rebuilt from its published parameters; jitter with and without the reference doubler vs measured | `reference`, `dsm`, `dtc`, `ramp_spd` (new), `gm`, `lf_vco` | doubler gains match, one marginally (in band 2.24 dB vs 3 dB in the text, 3.34 dB from the markers; IPN 2.50 vs 2.26 dB); sampler 6.3 % of IPN (paper: < 10 %); absolute jitter 57.7 vs 74.2 fs and 76.9 vs 96.2 fs: **pre-set 15 % tolerance missed**. The missing power is about half close in (10–200 kHz; the reference path is non-white there, as the authors' own budget shows, and every PLLSim block is white) and half near the bandwidth (200 kHz–2 MHz; the loop zero and RC pole are not published); 2–10 MHz agrees (22.4 vs 21.1 fs) |
+| V8 | Rossoni et al., ISSCC 2024 (8.75 GHz DTC BB-PLL, RCVS-DTC) | Measured INL (digitized, ACZ off 1.2 ps pp / on 242 fs pp) → spurs, discrete jitter, jitter vs 13 channels; random part off vs on | `dsm`, `lms`, `dtc_lut`, `bbpd`, `dlf`, `dco`, `divider` | 5 pass, 3 fail. ACZ on: spurs, discrete jitter (+9 %), 13 channels (≤ 8 %) pass; 3.8 kHz line −61.8 vs −66.3 dBc fails (the digitized curve alone gives −61.8 open loop). ACZ off: line −48.4/−49.0 vs −50.9 dBc passes; discrete jitter +17/+26 % and the channel curve (≤ 20 %) fail: the BBPD tracks the median of a bimodal INL error, which depends on the unpublished PD noise |
+| V9 | Castoro et al., ISSCC 2023 (9.25 GHz multi-DTC BB-PLL) | One vs three DTCs (noise averaging), 120° phase shift (spur cancellation) | three `dsm` (`phase`), `lms`, `dtc`, `bbpd`; `avg3`, `tshift` | 2 pass, 1 open, 1 fail; the noise calibration does not hold (every fit misses 1 MHz by 3.8 dB and integrates to 120–133 fs vs 69 fs), so the averaging checks (ratio 1.06/1.15 vs 1.243; in-band +1.0/+3.0 vs 4.8 dB) are not meaningful; 120° cancellation passes (by construction: matched DTCs); the engine self-check (each harmonic within 1.5 dB of the 3-phasor sum) fails at 14.6 dB on harmonics 2 and 3, which sit near the noise floor; harmonic 1 follows it within 1.7 dB (corner A) and 0.2 dB (B) |
+| V10 | Moleri et al., VLSI 2024 (9.275 GHz DTC BB-PLL, DTC chopping) | Calibrated chopping on → jitter with chopping off; spur removal; 1 MHz noise rise | two `dtc` (±code), `chop`, `bbpd`, `dlf`, `dco`, `divider` | 2 pass, 1 fail: off-state jitter 94.8/98.8 vs 93.0 fs and spur removal pass; 1 MHz rise +0.3/+0.2 vs +1.6 dB fails |
+| V11 | Wu et al., ISSCC 2021 (14 nm analog sampling PLL, DTC range reduction) | One vs two VCO cores; jitter vs fvco 5.2–7.0 GHz with and without range reduction (10-b 320 ps DTC saturating) | `dtc` (`sat`), `ramp_spd`, `gm`, `lf_vco` (half-integer N), `dsm`/`dsm_half`, `lms`, `bbpd` | 3 pass, 2 fail: one core 96.9 vs 91.5 fs, range reduction on within 12 %, off inside the offset bracket at all five channels below 6.25 GHz; the strict cliff test fails on the centred offset at 6.0 GHz (+6 % vs > 10 %) and 6.6–7.0 GHz misses (expected: DTC noise not scaled with range) |
+| V12 | Mercandelli et al., ISSCC 2020 (12.5 GHz type-I sampling PLL) | Far (15.6 MHz) / near-integer (30.5 kHz) spur ratio through the calibrated loop | `dtc`, `ramp_spd`, `gm`, `lf_vco` (type I), `dsm`, `lms`, `bbpd` | 1 fail: −3.8 vs −10.8 dB; the noise markers pick a 9 MHz loop, the spur needs about half that |
+
+### Functional checks (F8–F12): does the model behave like the loop?
+
+The checks the slides in `docs/paper_validation/` report. Same five chips, no fitting, spur levels not
+checked. Per chip: the loop transfer measured inside PLLSim (cross-spectrum of a reference-path noise
+source with the output, `functional.xfer`) against a hand loop model and the paper's bandwidth; phase
+noise and jitter from hand-calculable sources only, against a hand budget (and, loosely, the chip); spur
+positions; DTC-gain LMS locking from g1 = 0.9 to its hand value; the paper's technique on/off. One run at a
+time, under 0.7 GB each.
+
+```
+python3 f8_rossoni2024.py --plot      # ~30 s each
+python3 f9_castoro2025.py --plot
+python3 f10_moleri2026.py --plot
+python3 f11_wu2021.py --plot
+python3 f12_mercandelli2022.py --plot
+```
+
+| | Loop: PLLSim / hand / paper | Noise: jitter PLLSim / hand (chip) | Spurs | LMS | Technique | Result |
+|---|---|---|---|---|---|---|
+| F8 | −3 dB 2.56 / 2.76 MHz / not published | 35.4 / 35.1 fs (chip 50.5 random) | k × 61 kHz | 1.0004 vs 1.0005 | ACZ INL: spur −12.2 dB (chip −15.4) | 6 / 6 |
+| F9 | 1.24 / 1.27 MHz / not published | 54.2 / 54.0 fs (authors’ Fig. 4 model) | h3 under the detector in one path | 4 gains at 1.0255 vs 1.0256 | 3 paths −3.15 dB (hand −2.96); 120° removes h1, h2, keeps h3 | 6 / 7 |
+| F10 | 0.95 / 1.00 / ~1 MHz | 73.0 / 69.9 fs (chip 79.3) | k × 42.7 kHz | 1.0138 (ON, OFF) | chopping removes the line; 1 kHz −19.3 dB (chip −3.8: other 1/f) | 6 / 6 |
+| F11 | 1.27 / 1.27 / 1.2 MHz (paper value used as the design) | 59.6 / 59.6 fs (chip 83.4) | k × 300 kHz, ×600 kHz with RR | 1.0158 vs 1.0159 | RR: 5.2 GHz 204 → 60 fs (chip 259 → 84); 6.2 GHz +33 % without RR, from the INL over the doubled range (ideal DTC: 58 fs; chip: no rise) | 5 / 6 |
+| F12 | crossover 5.46 / 5.57 / 5.77 MHz (published gains); −3 dB 8.57 / 8.69 MHz | 45.5 / 45.1 fs (chip 58.2) | k × 122 kHz | 1.0480 vs 1.0494 | DPEC not modelled | 5 / 5 |
+
+28 of 30 pass (chip comparisons are reported, not scored). Against the chips, V11 is the one fully independent
+case (every source published): the hand sources explain 51 % of its jitter power; for V8, V10 and V12 the
+oscillator is read off the chip's own far-out marker. Open: F11 shows an INL-induced hump near 10 kHz at
+6.2 GHz that is not a line of the code sequence. Fixes made after first runs (read-out, F9's hand value, and
+one extra cycle of delay in the F11/F12 hand loops, which had made F12's -3 dB look 11 % low) are in each docstring.
+
+### Journal round (V9j–V12j)
+
+The same chips rebuilt from their JSSC versions (in the RF Digital / RF Analog PLL folders), which publish
+what the digests left out. Where a journal states the inputs of the authors' own simulations, those are
+reproduced too: same inputs, PLLSim's blocks, compared with the authors' numbers. Checks run after a
+result had been seen (a published value found late, or a reading chosen after a failed run) are labelled
+and reported apart. Script docstrings carry the inputs, assumptions, tolerances and record, as above.
+
+```
+python3 v9j_castoro2025.py --plot          # ~2 min
+python3 v10j_moleri2026.py --part 1 --plot # ~10 s; --part 2 ~12 min; --part 3 (needs part 2) ~2 min
+python3 v11j_wu2021.py --plot [--bw3db]    # ~8 min each
+python3 v12j_mercandelli2022.py --plot     # ~5 min
+```
+
+| | Journal | What it added | Result |
+|---|---|---|---|
+| V8 | Rossoni et al., JSSC 2024 | DTC jitter 83–130 fs; no loop values or noise budget | not rerun: the DTC jitter sits at corner A (101 fs) and V8 had no OPEN verdict to settle |
+| V9j | Castoro et al., JSSC 2025 | every input of the authors' spur-cancellation simulation (Fig. 4) and its 10 % mismatch case (Fig. 10) | authors' simulation, linear PD (their eq. 4): 4 of 7, every line 1–2 dB above theirs (h1 −47.9 vs −49.3, 120° h3 −66.4 vs −68.4, mismatch h1 −72.7 vs −74.0 dBc); mismatch h2 −84.5 vs "below −90", which a linear 3-phasor sum of their own h2 cannot reach (−85.4). Closed loop with bang-bang PDs at their 250 fs noise: 1 of 7 (≈ 1 ps of cycle-to-cycle INL error overdrives the BBPDs and h2 drops 10 dB; the mismatch case lacked the per-path offset calibration of their Fig. 9, so it is not interpreted). Their single-path harmonics behave like a linear PD (inference) |
+| V10j | Moleri et al., JSSC 2026 | the authors' simulation inputs (cubic INL fit, MASH 1-1, 1 MHz loop, DTC flicker); the measured static INL (359.5 fs pp); the statement that the measured spur is set by dynamic INL (457 fs pp with memory) | authors' simulations 9 of 9 (spurs within 0.3 dB, jitter within 10 %; flicker 19.9/3.7 vs 18.1/3.6 fs, the first only fixing the carrier reading); static-INL spur at 342 kHz −59.5 (linear) / −58.5 (closed loop) vs their −60.5 dBc. Chip, closed loop: 0 of 3 (OFF jitter 82.1 vs 93.0 fs, 1 MHz rise +0.2 vs +1.6 dB, 1 kHz drop −7.9 vs −3.8 dB); the static INL gives −58.2 dBc where the chip shows −52.0 (dynamic INL, per the paper). The paper gives two DTC flicker levels 5 dB apart (Sec. III: −135 dBc/Hz at 1 kHz, “consistent with” DTC simulations; Sec. V-A: −163 dBc/Hz floor with a 200 kHz corner, −140 at 1 kHz). Run 1 used the first; rerun after the fact with the second: 1 kHz drop −4.1 dB, PASS. BBPD-noise bracket collapsed (A = B) |
+| V11j | Wu et al., JSSC 2021 | loop bandwidth 1.2 MHz, XO / DTC / VCO noise, DTC INL shape, centred code | run 1 (1.2 MHz as the open-loop crossover): calibration invalid (1 MHz marker ≥ 1.9 dB high at every C2 pole; its rule also let the 10 MHz marker go unchecked), so not scored. Run 2 (`--bw3db`, 1.2 MHz read as the closed-loop −3 dB bandwidth, chosen after run 1 failed, reported apart): calibration valid (1 MHz −0.29 dB); 4 pass, 2 fail: IPN 93.1 vs 83.4 fs, one core 100.3 vs 96.3 fs, 10 MHz −147.2 vs −149.0 dBc/Hz, range reduction on within 14.9 %; without it, 5.4 GHz falls outside the A..B bracket and 6.6–7.0 GHz is 16 % low. The in-band noise still needs 458 fs at the reference vs 276 fs from the published XO and DTC |
+| V12j | Mercandelli et al., JSSC 2022 | the loop: K_PD 15.1 V/ns over 51 ps, C1 250 fF, C2 750 fF, K_F 30 MHz/V (f_BW 5.8 MHz) | 2 pass, 1 open, 1 fail with no loop fit: far/near spur −9.5/−8.7 vs −10.5 dB (the digest run's −3.8 failed), 1 MHz marker within 0.5 dB, 10 MHz open; the spur-vs-offset curve misses by up to 4.3 dB (the chip rolls off about an octave earlier: the RC section is unpublished and K_PD / K_F are nominal, with Ispd trimmable; half the K_PD would account for an octave); jitter 55.9/52.5 vs 58.2 fs (largely from the noise fit) |
 
 ## Findings worth knowing
+
+- **Dynamic DTC INL is outside the model (V10j).** The JSSC version of V10 shows its −52.0 dBc spur comes from supply ripple and memory effects (457 fs pp), not the static INL (359.5 fs pp, which gives −58 dBc here). PLLSim's DTC is memoryless, so chip spurs set by dynamic INL can't be predicted from a static INL; a fit to the spur (the digest run) silently absorbs it.
+
+- **A bang-bang PD tracks the median of its input (V8).** With a large DTC INL, the MASH toggles the time error between two INL branches, so the BBPD input is bimodal and the loop follows a larger pattern than the INL's mean; adding white PD noise linearizes it (V8's 3.8 kHz line: −48.2 → −51.0 dBc from 0 to 600 fs added, open loop −51.5, chip −50.9). Closed-loop spur predictions for BBPLLs therefore depend on the BBPD input noise, which papers rarely publish.
+- **Digests rarely pin the loop (V8–V12).** Calibrations to four or five PN markers with white/1/f^γ PD noise and white-FM oscillators often cannot meet all markers (V9: 1 MHz off by 3.8 dB; V12: noise and spur data want different bandwidths), and a fit that meets the markers can still integrate to the wrong jitter (V9: 2×).
+- **Independent review of V8–V12 (fable-reviewer, 17 Nov 2026).** It found errors in the check scripts, not in the engine: V10 read its spur on a virtual 2 f0 carrier (6 dB) and calibrated on the wrong analyzer trace; V12's RC pole was at 0.36 fc (with c2 = 0 the current sees R + r3); empty or one-bin 10 kHz marker windows (V11, V12); `dsm` phase preload shifted the code by a DC offset (now a pure phase shift); the spur floor was padded at the 1 kHz band edge (also in `pllsim/report.py` `find_spurs`, not yet changed there). All fixed in the scripts and rerun; first runs kept in `results/`. It verified the spectrum and line read-outs on a synthetic tone (≤ 0.01 dB), the per-cycle phase read-out, the LMS sign, the chop fixture and the digitized data.
 
 - **Non-uniform sampling in fractional-N reference sampling (V3).** The excess is consistent with this mechanism (it scales with Tvco/T as shown below; the independent review found the same N_k × δT product term in the divider path). Without a DTC, the sampling instant (the divider edge) moves by the accumulated quantization error, up to about ±2 VCO periods for MASH 1-1-1. The gm pulse starts there, so the charge timing is modulated by the same sequence that sets the error. This folds high-frequency quantization noise in: +0.28 dB over Riley's LTI prediction at 1–10 MHz at N = 43. There is also a floor near −125 dBc/Hz below 2 MHz at N = 43, which was not rechecked at N = 172. The 1–10 MHz excess scales with Tvco/T: +0.10 dB at N = 86, +0.01 dB at N = 172. MASH 1-1 stays within the scatter at every N. Riley's formula assumes uniform sampling; the timestamp model does not.
 - **Large-signal residuals (V2).** The residual against Gardner's linear recurrence scales with the step size: linearly in reference sampling, consistent with the moving sampling instant, and quadratically in sub-sampling, consistent with the sine PD's curvature (it sees the VCO phase with no ÷N). Small-signal tests need steps of 1e-4 VCO period or less.

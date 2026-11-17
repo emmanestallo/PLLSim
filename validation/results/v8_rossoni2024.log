@@ -1,0 +1,41 @@
+
+=== V8  Rossoni et al., ISSCC 2024 (8.75 GHz DTC bang-bang PLL, measured RCVS-DTC INL)
+calibration (ideal DTC, FCWfrac 2^-16, ACZ ON markers):
+  91 grid fits from v8_rossoni2024_calibration.json
+  sigma_w  101 fs: best beta 1.414, marker err +0.16 +0.00 -0.79 -0.44
+  sigma_w  150 fs: best beta 1.414, marker err +0.10 +0.02 -0.99 -0.29
+  sigma_w  200 fs: best beta 1.414, marker err -0.11 +0.05 -1.08 -0.18
+  sigma_w  250 fs: best beta 1.414, marker err -0.02 +0.09 -1.48 -0.18
+  sigma_w  300 fs: best beta 1.414, marker err -0.07 -0.31 -1.73 -0.17
+  frozen A: sigma_w 101 fs, h 6.64e-31, gamma 0.520, beta 1.414 (kdco 10 kHz, alpha = beta/128), DCO jitter 0.917 fs; markers -110.49 -115.02 -119.24 -137.81
+  frozen B: sigma_w 200 fs, h 2.31e-30, gamma 0.653, beta 1.414 (kdco 10 kHz, alpha = beta/128), DCO jitter 1.007 fs; markers -110.22 -115.07 -118.95 -138.07
+
+corner A, FCWfrac 2^-16 with the measured INL (LMS g1: OFF 1.00030, ON 1.00008)
+  ACZ OFF: spurs h1..h5   -48.4   -62.7   -69.0   -83.7   -66.2 dBc | total 113.1 fs, discrete 101.3 fs, random 50.4 fs | markers -110.97 -115.69 -118.94 -138.42
+  ACZ ON: spurs h1..h5   -61.8   -65.9   -72.8   -74.2   -65.7 dBc | total 58.3 fs, discrete 29.6 fs, random 50.2 fs | markers -111.10 -115.72 -118.98 -137.93
+
+corner B, FCWfrac 2^-16 with the measured INL (LMS g1: OFF 1.00053, ON 1.00006)
+  ACZ OFF: spurs h1..h5   -49.0   -63.1   -74.1   -78.4   -66.0 dBc | total 107.9 fs, discrete 93.7 fs, random 53.6 fs | markers -110.26 -115.35 -118.62 -138.35
+  ACZ ON: spurs h1..h5   -61.9   -65.9   -72.6   -73.8   -65.6 dBc | total 60.2 fs, discrete 29.6 fs, random 52.5 fs | markers -110.39 -115.73 -118.64 -138.03
+PASS  P1 ACZ OFF spur 3.81 kHz vs -50.9 dBc (+-3 dB)             A -48.4 dBc, B -49.0 dBc
+FAIL  P1 ACZ ON spur 3.81 kHz vs -66.3 dBc (+-4 dB)              A -61.8 dBc, B -61.9 dBc
+PASS  P1 ACZ ON 5th harm. 19.1 kHz vs -63.4 dBc (+-4 dB)         A -65.7 dBc, B -65.6 dBc
+FAIL  P2 ACZ OFF discrete jitter vs 80.11 fs (+-15 %)            A 101.3 fs (+26 %), B 93.7 fs (+17 %)
+PASS  P2 ACZ ON discrete jitter vs 27.17 fs (+-30 %)             A 29.6 fs (+9 %), B 29.6 fs (+9 %)
+  P3 A ACZ OFF pred 111.1 105.4 101.2 101.0 100.6 102.7 107.8 113.6  98.2  70.7  56.5  51.9  50.6
+  P3 B ACZ OFF pred 104.3 101.6  98.6  99.3  99.4 102.4 109.3 114.0  86.6  62.3  53.6  51.0  50.3
+  P3   ACZ OFF meas  94.2  94.9  98.9 104.6 112.3 116.8 116.6 112.8  98.9  77.6  58.8  55.3  54.8
+FAIL  P3 ACZ OFF jitter vs FCW, 13 channels, each within 15 %    worst: A 18.0 %, B 19.8 %
+  P3 A ACZ ON  pred  59.0  58.2  58.9  58.7  59.0  59.2  59.2  57.8  55.0  52.0  50.6  50.2  50.1
+  P3 B ACZ ON  pred  59.0  58.2  58.9  58.7  59.1  59.4  59.3  57.3  53.7  51.1  50.3  50.1  50.0
+  P3   ACZ ON  meas  57.2  56.6  56.1  55.7  55.0  55.0  55.0  54.4  54.1  50.6  50.9  51.4  51.0
+PASS  P3 ACZ ON jitter vs FCW, 13 channels, each within 15 %     worst: A 7.6 %, B 8.0 %
+PASS  P4 random markers OFF-ON (100k/1M/10M) within 1 dB         A +0.03 +0.04 -0.50, B +0.38 +0.01 -0.32 dB; measured -0.29 -0.26 +0.12
+
+diagnostic (post hoc): open-loop residual of the measured INL, |H| = 1, FCWfrac 2^-16
+  ACZ OFF: h1 -51.5 dBc, in-band (1 k-1 MHz) residual 72.8 fs
+  ACZ ON : h1 -61.8 dBc, in-band (1 k-1 MHz) residual 29.9 fs
+  ACZ ON h1 digitization bar (242/225 rescale, extrapolation past 221 ps, +-1 px per point): -61.8 .. -61.1 dBc (measured -66.3)
+plot: /home/ej/Documents/GitHub/PLLSim/validation/figures/v8_rossoni2024.png
+(859 s)
+5 pass, 0 open, 3 fail

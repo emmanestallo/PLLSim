@@ -1,0 +1,24 @@
+<section id="tool">
+<h2>What had to change in PLLSim</h2>
+<div class="row" style="gap:48px; align-items:flex-start;">
+<div class="col" style="gap:20px;">
+<p class="eyebrow">CORE BLOCKS · DEFAULTS BIT-IDENTICAL</p>
+<div class="callout"><p class="t">dtc · sat</p><p class="d">Clips the code to the physical 0 … 1 − 2⁻ᵇ range. Without it a saturating DTC (Wu ’21) looked ideal.</p></div>
+<div class="callout"><p class="t">dtc · jitter</p><p class="d">The DTC’s own white noise, independent of every other block.</p></div>
+<div class="callout"><p class="t">dsm · phase</p><p class="d">Preloads the first accumulator: the same QE sequence shifted in phase (Castoro’s PCW).</p></div>
+<div class="callout"><p class="t">lf_vco · half-integer N</p><p class="d">The interval can end on the VCO falling edge: the half-period divider of DTC range reduction.</p></div>
+</div>
+<div class="col" style="gap:20px;">
+<p class="eyebrow">TEST FIXTURES · validation/blocks</p>
+<table style="font-size:24px;">
+<tr><td class="mono">dtc_lut</td><td>DTC with a measured INL table</td></tr>
+<tr><td class="mono">edge_noise</td><td>white + 1/f<sup>γ</sup> time noise at the PD input</td></tr>
+<tr><td class="mono">dsm_half</td><td>half-period MASH (Wu ’21)</td></tr>
+<tr><td class="mono">avg3, tshift</td><td>Castoro’s 1/3 sum and multi-phase divider</td></tr>
+<tr><td class="mono">chop</td><td>Moleri’s chopping switch</td></tr>
+</table>
+<div class="card note" style="margin-top:12px;"><p class="txt">All five shipped examples hash-identical before and after (30 k cycles, every recorded signal); <span class="mono">test_step</span> and <span class="mono">test_ctloop</span> still pass.</p></div>
+</div>
+</div>
+<aside>The core edits are small: dtc.py gained a reset() that only draws noise when jitter is on, so a DTC without jitter leaves the shared random generator untouched. dsm.py takes phase = 0 by default. lf_vco.py now uses float(N) instead of int(N); every dsm output is an integer, so nothing changes for existing diagrams. The signal path of every check is library blocks; fixtures only supply noise, plumbing, or the paper's novel circuit.</aside>
+</section>

@@ -1,0 +1,21 @@
+<section id="v12j" style="gap:20px; padding-top:90px;">
+<p class="eyebrow">V12j · MERCANDELLI ET AL., JSSC 2022 · THE PUBLISHED LOOP, NOTHING IN THE LOOP FITTED</p>
+<h2>Published loop: far/near spur fixed, roll-off an octave late</h2>
+<div class="row" style="gap:36px; align-items:center;">
+<img class="fig" src="figures/v12j_mercandelli2022.png" style="width:1158px; height:400px;" alt="Left: PLLSim phase noise with the journal loop and the measured markers. Right: spur level against fractional offset, measured and PLLSim at two RC-pole corners">
+<div class="col" style="gap:12px; width:466px; font-size:22px;">
+<p class="kv"><b>Journal adds:</b> K<sub>PD</sub> = 15.1 V/ns over 51 ps, C1 = 250 fF, C2 = 750 fF, K<sub>F</sub> = 30 MHz/V → f<sub>BW</sub> = 5.8 MHz. The digest run had to fit 9 MHz.</p>
+<p class="kv"><b>Digest run:</b> far/near −3.8 dB vs −10.8, FAIL. <b>Now:</b> −9.5 / −8.7 dB, PASS.</p>
+<p class="kv"><b>Still missed:</b> the chip’s spur falls from ≈ 2 MHz, the model’s from ≈ 4 MHz. Two candidates: the RC section is unpublished, and K<sub>PD</sub> / K<sub>F</sub> are nominal (Ispd is trimmable). Half the K<sub>PD</sub> would move the roll-off an octave.</p>
+</div>
+</div>
+<table style="font-size:19px; width:1660px;">
+<tr><th>Prediction (RC pole 25 / 100 MHz)</th><th>Chip</th><th>A / B</th><th></th></tr>
+<tr><td>Spur vs offset, 19 channels (each ±2 dB)</td><td>Fig. 19(a)</td><td>worst 4.3 / 3.7 dB</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>Far / near spur, 15.6 MHz vs 31.5 kHz (±3 dB)</td><td>−10.5 dB</td><td>−9.5 / −8.7</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>PN at 1 MHz (±2 dB)</td><td>−120.5</td><td>−121.0 / −121.1</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>PN at 10 MHz (±2 dB)</td><td>−124.4</td><td>−125.0 / −126.5</td><td><span class="pill open">OPEN</span></td></tr>
+<tr><td>Jitter 1 kHz–100 MHz (±15 %) · <i>largely from the fit</i></td><td>58.2 fs</td><td>55.9 / 52.5</td><td><span class="pill pass">PASS</span></td></tr>
+</table>
+<aside>The loop is computed from the published values, not fitted: only the reference-path noise (10 k / 100 kHz markers) and the VCO jitter (100 MHz marker) are calibrated, on the near-integer channel with an ideal DTC. The RC section after C2 is drawn in Fig. 11(b) without values; it is bracketed by its pole at 25 MHz (A) and 100 MHz (B). The spur curve is digitized from Fig. 19(a) (validation/data/mercandelli2022_spur_vs_offset.json) and compared relative to the mean of the four lowest offsets, so the INL size drops out. Corner B misses the 10 MHz marker by 2.05 dB in calibration, hence OPEN there. Script: validation/v12j_mercandelli2022.py.</aside>
+</section>

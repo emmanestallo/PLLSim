@@ -1,0 +1,9 @@
+=== V10j  Moleri et al., JSSC (journal inputs): measured static INL a2 = -0.0136 (359.5 fs pp), DTC flicker h = 5.23e-29 s^2
+part 3: P4 rerun with the implemented DTC's flicker (Section V-A), h = 1.66e-29 s^2
+    chopping OFF: line  -58.2 dBc, jitter   80.5 fs, markers 1k..10M -102.80 -107.70 -111.89 -115.17 -134.35
+    chopping ON : line    nan dBc, jitter   75.3 fs, markers 1k..10M -106.88 -108.78 -111.92 -114.94 -134.31
+PASS  P4r PN at 1 kHz, ON - OFF vs -3.8 dB (+-1.5 dB), DTC flicker of Section V-A      -4.08
+FAIL  P3r PN at 1 MHz, ON - OFF vs +1.6 dB (+-1 dB), same run                          +0.23
+FAIL  P2r OFF jitter vs 93.0 fs (+-10 %), same run                                     80.5 fs
+(75 s)
+1 pass, 0 open, 2 fail

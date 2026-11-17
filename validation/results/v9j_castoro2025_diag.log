@@ -1,0 +1,5 @@
+=== V9j diagnostics (not scored); mean INL delay per path: E[x^2] = 0.2025, path offsets 0.41606, 0.41666, 0.41727
+  120 mismatch  (250 fs, offsets nulled): h1..h3   -69.1   -83.5   -72.6 dBc, worst -69.1 dBc at 60 kHz, discrete 9.5 fs, LMS g1 end 1.0227 1.0258 1.0282
+  single        (2 ps, offsets nulled): h1..h3   -47.3   -58.9   -66.8 dBc, worst -47.3 dBc at 60 kHz, discrete 100.7 fs, LMS g1 end 1.0259
+  120           (2 ps, offsets nulled): h1..h3   -75.5     nan   -66.6 dBc, worst -66.6 dBc at 180 kHz, discrete 10.5 fs, LMS g1 end 1.0258 1.0257 1.0254
+  120 mismatch  (2 ps, offsets nulled): h1..h3   -69.8     nan   -66.5 dBc, worst -66.5 dBc at 180 kHz, discrete 10.7 fs, LMS g1 end 1.0232 1.0257 1.0281

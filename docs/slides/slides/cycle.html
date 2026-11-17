@@ -1,0 +1,21 @@
+<section id="cycle">
+<h2>One step per reference cycle, in signal-flow order</h2>
+<p class="lead" style="width:1600px;">Each cycle k the engine calls every block’s step() once, each after the blocks that drive it, and passes the values along the wires.</p>
+<div class="flow">
+<div class="node"><p class="t">reference</p><p class="s">edge time</p></div>
+<x-connector style="width:72px; height:2px; color:#1F6FEB; border-width:3px;" head="end"></x-connector>
+<div class="node"><p class="t">dtc</p><p class="s">delayed edge</p></div>
+<x-connector style="width:72px; height:2px; color:#1F6FEB; border-width:3px;" head="end"></x-connector>
+<div class="node"><p class="t">spd</p><p class="s">sample, V</p></div>
+<x-connector style="width:72px; height:2px; color:#1F6FEB; border-width:3px;" head="end"></x-connector>
+<div class="node"><p class="t">gm</p><p class="s">current, A</p></div>
+<x-connector style="width:72px; height:2px; color:#1F6FEB; border-width:3px;" head="end"></x-connector>
+<div class="node" style="border-style:dashed;"><p class="t">z⁻¹ · lf_vco</p><p class="s">divider edge → spd</p></div>
+</div>
+<div class="row" style="gap:40px;">
+<div class="card" style="flex:1;"><p class="num">ORDER</p><p class="txt">Blocks are sorted so each one runs after its drivers. A wire into a <b>delayed</b> input, or out of a <b>registered</b> output, does not count as a dependency.</p></div>
+<div class="card" style="flex:1;"><p class="num">FEEDBACK</p><p class="txt">Every loop needs one z⁻¹: lf_vco reads its current with one cycle of delay (delayed = ["i"]). Without one, the run stops with “algebraic loop”.</p></div>
+<div class="card" style="flex:1;"><p class="num">LATENCY IS REAL</p><p class="txt">Each z⁻¹ is one sample of loop delay, and it shows in the step response and phase margin. Put it where the circuit has it.</p></div>
+</div>
+<aside>The canvas marks delayed inputs and registered outputs with z^-1. The feedback edge here closes from lf_vco.t back to spd.div.</aside>
+</section>

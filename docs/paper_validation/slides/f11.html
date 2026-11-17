@@ -1,0 +1,16 @@
+<section id="f11" style="gap:12px; padding-top:72px;">
+<p class="eyebrow">V11 · WU, ISSCC / JSSC 2021 · 6.2 GHZ ANALOG SAMPLING PLL, DTC RANGE REDUCTION</p>
+<h2>Loop matches its hand model; RR fixes saturation</h2>
+<img class="fig" src="figures/f11_wu2021.png" style="width:1660px; height:341px;" alt="V11: loop transfer measured in PLLSim against the hand model, phase noise from hand-calculable sources, and LMS or technique panel">
+<table style="font-size:16px; width:1660px;">
+<tr><th style="width:17%;">Check</th><th>PLLSim result (tolerance in the script, fixed before the run)</th><th style="width:7%;"></th></tr>
+<tr><td>Loop vs hand model</td><td class='small'>in band -0.14 dB; -3 dB 1.27 vs 1.27 MHz; crossover 0.82 vs 0.79 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Loop vs paper (1.2 MHz)</td><td class='small'>1.27 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs hand budget</td><td class='small'>PN diff -0.59 -0.57 +0.02 dB; jitter 59.6 vs hand 59.6 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs chip</td><td class='small'>59.6 fs vs chip 83.4 fs; chip minus PLLSim at 100k / 1M / 10M: +6.7 +3.3 -0.1 dB</td><td><span class="pill open">INFO</span></td></tr>
+<tr><td>Spur positions</td><td class='small'>RR off yes, RR on yes</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>LMS lock</td><td class='small'>final 1.0158, settled (1 %) by cycle 205,400</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Range reduction off → on</td><td class='small'>5.2 GHz 204 -&gt; 60 fs (chip 259 -&gt; 84); 6.2 GHz 80 -&gt; 60 (85 -&gt; 81)</td><td><span class="pill fail">FAIL</span></td></tr>
+</table>
+<aside>Hand sources: XO 257 fs, DTC 102 fs, DTC quantization 90 fs, sampler kT/C 50 fs, VCO from Fig. 15. Loop: −3 dB set to the paper’s 1.2 MHz (so B2 is by construction), zero and C2 pole assumed. T1’s 6.2 GHz part fails: without RR the jitter rises 33 %; with an ideal DTC it does not (58 fs), so it is the INL over the doubled code range, which the chip does not show. Open: an INL-induced hump near 10 kHz. 5 pass, 1 fail. Script: validation/f11_wu2021.py; results: validation/results/f11_wu2021.json.</aside>
+</section>

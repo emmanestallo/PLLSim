@@ -1,0 +1,12 @@
+<section id="criteria" style="gap:24px; padding-top:80px;">
+<h2>Five questions per chip, answered without fitting</h2>
+<div class="row" style="gap:24px; align-items:stretch;">
+<div class="card in" style="flex:1; --i:0;"><p class="num">1 · LOOP</p><h3>Is the bandwidth right?</h3><p class="txt" style="font-size:19px;">H(f) is measured inside PLLSim: the cross-spectrum of a reference-path noise source with the output. It is compared with a hand loop model written from the block values (bang-bang: linearised gain √(2/π)/σ<sub>PD</sub>), and with the paper’s bandwidth when given.</p></div>
+<div class="card in" style="flex:1; --i:1;"><p class="num">2 · NOISE</p><h3>Does it match a hand budget?</h3><p class="txt" style="font-size:19px;">Only sources from the paper or a formula: XO and DTC floors, DTC quantization, sampler kT/C, oscillator curve or far-out marker, BBPD quantization. PLLSim against the hand budget is the tool check; against the chip shows how much the hand sources explain.</p></div>
+<div class="card in" style="flex:1; --i:2;"><p class="num">3 · SPURS</p><h3>Where they belong?</h3><p class="txt" style="font-size:19px;">Lines at k × the fractional offset, and twice that with DTC range reduction. Positions only.</p></div>
+<div class="card in" style="flex:1; --i:3;"><p class="num">4 · LMS</p><h3>Does it lock?</h3><p class="txt" style="font-size:19px;">Started at g = 0.9; it must settle to the hand value set by the INL’s linear part, e.g. 1/(1 + a₂).</p></div>
+<div class="card in" style="flex:1; --i:4;"><p class="num">5 · TECHNIQUE</p><h3>Does it work?</h3><p class="txt" style="font-size:19px;">On vs off: ACZ, multi-DTC averaging and 120° cancellation, chopping, range reduction. Direction and rough size.</p></div>
+</div>
+<div class="card note"><p class="txt" style="font-size:19px;"><b>What is left out on purpose.</b> Spur levels and exact measured jitter depend on real-world imperfections a simple model does not carry: dynamic DTC INL, supply coupling, mismatch, unpublished 1/f sources. Calibration loops other than the DTC-gain LMS (ACZ, auxiliary-DTC offset, OOC, DPEC) are ideal fixtures, so their locking is not shown.</p></div>
+<aside>Each run is one process, small records (0.6-1.6 million reference cycles, under 0.7 GB). Tolerances: bandwidth within 10 % (linear loops) or 15 % (bang-bang) of the hand model; noise within 1 dB (1.5 dB bang-bang) and jitter within 10 % (15 %) of the hand budget; LMS within 0.5 % of the hand value.</aside>
+</section>

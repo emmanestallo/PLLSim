@@ -1,0 +1,19 @@
+<section id="v9j" style="gap:20px; padding-top:90px;">
+<p class="eyebrow">V9j · CASTORO ET AL., JSSC 2025 · THE AUTHORS’ SPUR-CANCELLATION SIMULATION (FIGS. 4, 10)</p>
+<h2>Their simulation acts like a linear PD, not bang-bang</h2>
+<div class="row" style="gap:36px; align-items:center;">
+<img class="fig" src="figures/v9j_castoro2025.png" style="width:1147px; height:430px;" alt="PLLSim spectra for one DTC, three DTCs at 120 degrees, and three with 10 percent INL mismatch: linear PD and bang-bang closed loop">
+<div class="col" style="gap:12px; width:477px; font-size:22px;">
+<p class="kv"><b>Journal adds:</b> every input of Fig. 4: 250 MHz, 10 GHz + 60 kHz, 240 ps DTC, 1.8 ps quadratic INL, 250 fs reference, DCO −118 dBc/Hz at 1 MHz. Loop: eq. (8)’s optimum, 1.27 MHz.</p>
+<p class="kv"><b>Reading:</b> the linear PD sits 1–2 dB above the paper throughout. At 250 fs noise the BBPDs are overdriven by ≈ 1 ps of cycle-to-cycle INL error.</p>
+</div>
+</div>
+<table style="font-size:20px; width:1660px;">
+<tr><th>Authors’ simulation</th><th>Paper</th><th>Linear PD</th><th></th><th>Bang-bang</th><th></th></tr>
+<tr><td>One DTC: h1 / h2 (±1.5 dB)</td><td>−49.3 / −60.6</td><td>−47.9 / −59.7</td><td><span class="pill pass">PASS</span></td><td>−45.6 / −69.8</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>One DTC: discrete jitter (±15 %)</td><td>103 fs</td><td>94.4</td><td><span class="pill pass">PASS</span></td><td>117.8</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>120°: worst line, h3 (±1.5 dB) / discrete (±25 %)</td><td>−68.4 / 18 fs</td><td>−66.4 / 11.3</td><td><span class="pill fail">FAIL</span></td><td>−72.7 / 5.2</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>10 % mismatch: h1 (±2 dB) / h2 (≤ −89)</td><td>−74.0 / &lt; −90</td><td>−72.7 / −84.5</td><td><span class="pill pass">P</span> <span class="pill fail">F</span></td><td>−63.8 / −74.3</td><td><span class="pill fail">FAIL</span></td></tr>
+</table>
+<aside>Linear PD = the authors' eq. (4): each path's INL(Q) with its best-fit line removed (the converged LMS), averaged, through a 1.27 MHz low-pass. Bang-bang = V9's closed-loop diagram (three dsm/lms/dtc/bbpd, avg3, tshift, dlf, dco) with one reference-noise source; the LMS gains converge to the predicted 1.0256. The INL is read as deviation from the end-point line over the full 240 ps (a2 = -0.03, 1.25 ps over the swept 200 ps); reading 1.8 ps as the swept-code bow would add 3.2 dB. The linear PD's 1-2 dB excess at every line is consistent with a slightly smaller INL than that reading. The mismatch h2 published below -90 dBc is lower than a linear three-phasor sum of the paper's own h2 allows (-85.4 dBc). Linear 4 of 7, bang-bang 1 of 7. The bang-bang mismatch row lacks the per-path offset calibration of their Fig. 9 (aux DTCs), so it is not interpreted. That the authors linearized the PD is my inference; the paper calls it a behavioral model and analyses it with a linear k_PD. The chip checks of V9 are unchanged. Script: validation/v9j_castoro2025.py.</aside>
+</section>

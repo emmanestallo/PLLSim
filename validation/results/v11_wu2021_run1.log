@@ -1,0 +1,45 @@
+=== V11  Wu et al., ISSCC 2021 (14 nm analog sampling PLL, DTC range reduction)
+calibration (range reduction on, dual core, 6.2 GHz):
+  fc  0.50 MHz: sigma  315.2 fs h 4.55e-28 jit 1.057 fs -> err +0.01 -0.05 +6.05 +0.18, IPN 67.5 fs
+  fc  0.71 MHz: sigma  355.2 fs h 4.6e-28 jit 0.493 fs -> err +0.01 +0.12 +4.71 -0.73, IPN 69.7 fs  (10 MHz missed)
+  fc  1.00 MHz: sigma  374.9 fs h 4.62e-28 jit 0.133 fs -> err +0.00 +0.14 +2.34 -3.84, IPN 78.8 fs  (10 MHz missed)
+  fc  1.41 MHz: sigma  383.9 fs h 4.63e-28 jit 0.031 fs -> err +0.01 +0.17 +0.53 -7.17, IPN 90.5 fs  (10 MHz missed)
+  fc  2.00 MHz: sigma  396.2 fs h 4.64e-28 jit 0.007 fs -> err +0.01 +0.20 -0.62 -10.70, IPN 106.2 fs  (10 MHz missed)
+  fc  2.83 MHz: sigma  400.5 fs h 4.66e-28 jit 0.001 fs -> err +0.01 +0.19 -0.89 -14.14, IPN 124.4 fs  (10 MHz missed)
+  fc  4.00 MHz: sigma  404.8 fs h 4.64e-28 jit 0.000 fs -> err +0.02 +0.19 -0.73 -17.71, IPN 147.0 fs  (10 MHz missed)
+  frozen: fc 0.50 MHz, white 315.2 fs, 1/f h 4.55e-28, VCO period jitter 1.057 fs; IPN 67.5 fs (measured 79.8 fs: a consequence of the markers, not a check)
+/usr/lib/python3/dist-packages/numpy/_core/fromnumeric.py:3860: RuntimeWarning: Mean of empty slice.
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/usr/lib/python3/dist-packages/numpy/_core/_methods.py:144: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+/usr/lib/python3/dist-packages/numpy/_core/fromnumeric.py:3860: RuntimeWarning: Mean of empty slice.
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/usr/lib/python3/dist-packages/numpy/_core/_methods.py:144: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+/usr/lib/python3/dist-packages/numpy/_core/fromnumeric.py:3860: RuntimeWarning: Mean of empty slice.
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/usr/lib/python3/dist-packages/numpy/_core/_methods.py:144: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+/usr/lib/python3/dist-packages/numpy/_core/fromnumeric.py:3860: RuntimeWarning: Mean of empty slice.
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/usr/lib/python3/dist-packages/numpy/_core/_methods.py:144: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+/usr/lib/python3/dist-packages/numpy/_core/fromnumeric.py:3860: RuntimeWarning: Mean of empty slice.
+  return _methods._mean(a, axis=axis, dtype=dtype,
+/usr/lib/python3/dist-packages/numpy/_core/_methods.py:144: RuntimeWarning: invalid value encountered in scalar divide
+  ret = ret.dtype.type(ret / rcount)
+FAIL  P1 one-core VCO: IPN 91.5 fs (+-10 %)                          75.3 fs (-17.7 %); dual core 67.5 fs
+  fvco (MHz)            5200   5400   5600   5800   6000   6200   6400   6600   6800   7000
+  RR on   PLLSim        66.1   66.3   67.2   67.9   67.4   67.5   68.3   68.1   68.2   69.2
+  RR on   measured      84.0   80.0   81.0   83.0   86.0   81.0   86.0   85.0   88.0   93.0
+  RR off  one-sided    637.8   90.0  239.8  130.2   67.3   67.5   68.2   68.1   68.6   68.8
+  RR off  centred      154.8   66.3  108.1   80.8   67.5   67.6   68.2   68.1   68.4   68.7
+  RR off  measured     259.0  226.0  167.0  121.0   96.0   85.0   87.0  107.0  119.0  117.0
+  LMS g1 (RR off, one-sided) 1.008 1.001 1.001 1.000 1.000 1.000 1.000 1.000 1.000 1.000
+FAIL  P2 range reduction on: 10 channels each within 15 %            worst 25.6 %
+FAIL  P3 cliff: no extra jitter at 6.2/6.4 GHz, > 10 % extra at <= 6.0 GHz ratio RR-off / RR-on at 5.2..6.4 GHz: one-sided 9.65 1.36 3.57 1.92 1.00 1.00 1.00; centred 2.34 1.00 1.61 1.19 1.00 1.00 1.00
+FAIL  P4 RR off 5.2..6.0 GHz: measured inside the offset bracket (+-15 %) 5200:in 5400:out 5600:in 5800:in 6000:out
+FAIL  P5 RR off 6.6..7.0 GHz within 15 % (expected miss, see docstring) worst 42.5 %
+plot: /home/ej/Documents/GitHub/PLLSim/validation/figures/v11_wu2021.png
+(458 s)
+FAILURES

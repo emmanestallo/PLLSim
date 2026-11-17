@@ -1,0 +1,14 @@
+<section id="trust">
+<h2>What the engine has been checked against</h2>
+<table style="font-size:26px;">
+<tr><th style="width:8%;">Check</th><th style="width:34%;">Published reference</th><th style="width:22%;">Architecture</th><th>Result</th></tr>
+<tr><td>V1</td><td>white-FM limit; estimator rules</td><td>all</td><td>within 4σ; spur dBc rule exact</td></tr>
+<tr><td>V2</td><td>Gardner 1980, stability and poles</td><td>RS and SS</td><td>24/24 points, ≤ 1e-4</td></tr>
+<tr><td>V3</td><td>Riley et al., JSSC 1993, ΔΣ noise</td><td>RS fractional-N</td><td>within 4σ; one explained excess</td></tr>
+<tr><td>V4</td><td>Tertinek et al., TCAS-I 2010</td><td>bang-bang</td><td>8/8 within 4σ; worst +2.3 %</td></tr>
+<tr><td>V5</td><td>Gao, Sharma, Wu: kT/C and DTC QN</td><td>SS, RS, DTC</td><td>within 4σ</td></tr>
+<tr><td>V6</td><td>Wu et al., JSSC 2019, measured chip</td><td>DTC sampling PLL</td><td>doubler gains match; jitter 22 % low</td></tr>
+</table>
+<p class="lead" style="width:1600px;">Half of V6’s gap is non-white close-in reference noise, which no block models (all are white). A colored-noise source is a good first block to write.</p>
+<aside>Full report with figures: the PLLSim validation report artifact; scripts in validation/. The other half of V6’s gap sits near the loop bandwidth, where the paper’s loop zero is not published. V3’s excess is consistent with non-uniform sampling in fractional-N reference sampling; it shrinks as Tvco/T shrinks. An independent code review found no physics errors; in the GUI, read spur dBc with fs/nperseg, not the displayed resolution, or spurs read up to 3 dB low.</aside>
+</section>

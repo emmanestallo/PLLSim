@@ -1,0 +1,13 @@
+=== F8 Rossoni 2024: DTC 101 fs, DCO 1.49 fs/period; hand sigma_PD 104 fs, minimum-jitter bandwidth 2.76 MHz -> beta 1.689; LMS target (ACZ OFF INL) 1.0005
+  ran loop/noise (9 s)
+PASS  B1 |H| vs hand within 0.5 dB in band; -3 dB, crossover within 15 % in band +0.07 dB; -3 dB 2.56 vs 2.76 MHz; crossover 2.26 vs 2.39 MHz
+PASS  B2 sigma_PD in PLLSim vs hand (15 %)                         107 vs 104 fs
+PASS  N1 ideal DTC: PLLSim vs hand, PN at 100 kHz / 1 MHz within 1.5 dB; jitter within 15 % PN -125.6 / -123.0 vs hand -126.4 / -123.2 dBc/Hz; jitter 35.4 vs 35.1 fs
+INFO  N2 PLLSim vs chip (reported)                                 chip minus PLLSim at 10k / 100k / 1M / 10M: +15.3 +10.5 +2.9 -2.7 dB; jitter 35.4 vs 50.5 fs (random)
+  ran acz_off (18 s)
+  ran acz_on (26 s)
+PASS  S1 ACZ OFF: lines at 61 and 122 kHz                          61.0 kHz, 122.1 kHz
+PASS  T1 ACZ ON: the 61 kHz line drops by more than 6 dB           12.2 dB lower (chip, 3.8 kHz channel: 15.4 dB)
+PASS  L1 LMS from 0.9 settles to 1/(1+s) of the measured INL within 0.5 % final 1.0004 vs 1.0005; settled (1 %) by cycle 227,500
+(27 s)
+6 pass, 0 fail (N2 reported)

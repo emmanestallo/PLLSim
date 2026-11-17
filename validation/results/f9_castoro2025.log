@@ -1,0 +1,15 @@
+=== F9 Castoro JSSC 2025 (Fig. 4 model): ref 250 fs, DCO 1.26 fs/period; hand sigma_PD 253 fs, beta 1.905 for 1.27 MHz; LMS target 1.0256
+  ran loop/noise (8 s)
+PASS  B1 one path: |H| vs hand within 0.5 dB in band; -3 dB, crossover within 15 % in band -0.13 dB; -3 dB 1.24 vs 1.27 MHz; crossover 0.97 vs 1.01 MHz
+PASS  B2 sigma_PD in PLLSim vs hand (15 %)                         256 vs 253 fs
+PASS  N1 one path: PLLSim vs hand, PN at 100 kHz / 1 MHz within 1.5 dB; jitter within 15 % PN -116.5 / -116.3 vs hand -117.4 / -116.4 dBc/Hz; jitter 54.2 vs 54.0 fs
+  ran averaging, 1 path(s) (15 s)
+  ran averaging, 3 path(s) (31 s)
+PASS  T1 averaging: in-band drop, 3 aligned paths vs 1, within 1 dB of hand 3.15 dB vs hand 2.96 dB (white sources alone 4.59; PD jitter 261 / 259 fs); chip: about 4.8 dB
+  ran one path with INL (39 s)
+FAIL  S1 one path: lines at 60, 120, 180 kHz                       60.1, 120.2, - kHz
+  ran three paths at 120 deg (54 s)
+PASS  T2 120 deg: 60 and 120 kHz lines gone, 180 kHz line stays    60: gone, 120: gone, 180: present
+PASS  L1 LMS gains (1 path; 3 paths) from 0.9 settle to 1/(1+2 a2 G) within 0.5 % 1.0253 1.0255 1.0255 1.0255 vs 1.0256; settled (1 %) by cycle 289,000
+(55 s)
+6 pass, 1 fail

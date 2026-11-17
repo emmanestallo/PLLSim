@@ -1,0 +1,14 @@
+<section id="anatomy">
+<h2>A block is one Python file</h2>
+<div class="row" style="align-items:flex-start;">
+<p class="code" style="width:860px;"><span class="c">"""Transconductor: i = gm * (v - vref)."""</span><br><br>inputs&#160;= {"v": "voltage"}<br>outputs = {"i": "current"}<br>params&#160;= {"gm": 1e-3, "vref": 0.5}<br><br><span class="k">def</span> reset(b):&#160;&#160;&#160;&#160;&#160;&#160;&#160;<span class="c"># optional</span><br>&#160;&#160;&#160;&#160;b.count = 0<br><br><span class="k">def</span> step(b, v):&#160;&#160;&#160;&#160;&#160;<span class="c"># every cycle</span><br>&#160;&#160;&#160;&#160;b.count += 1<br>&#160;&#160;&#160;&#160;<span class="k">return</span> b.gm * (v - b.vref)</p>
+<div class="callouts">
+<div class="callout"><p class="t">docstring</p><p class="d">The tooltip in the GUI library.</p></div>
+<div class="callout"><p class="t">inputs / outputs</p><p class="d">Pins: name → kind. Their order is the order of step() arguments and return values.</p></div>
+<div class="callout"><p class="t">params</p><p class="d">Defaults; each becomes b.&lt;name&gt; and is editable in PROPERTIES.</p></div>
+<div class="callout"><p class="t">reset(b)</p><p class="d">Before every run: set state, pre-draw noise.</p></div>
+<div class="callout"><p class="t">step(b, …)</p><p class="d">Once per reference cycle. Returns one value per output.</p></div>
+</div>
+</div>
+<aside>Drop the file in blocks/ (or use New block type in the GUI). The file name is the block type. The engine checks at load time that step takes b plus one argument per input, in the order the inputs dict lists them.</aside>
+</section>

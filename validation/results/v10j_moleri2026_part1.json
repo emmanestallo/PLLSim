@@ -1,0 +1,87 @@
+{
+ "part1": {
+  "even": {
+   "jit": 5.872798882867507e-14,
+   "worst": -52.68517190015518,
+   "lines": 35
+  },
+  "even chopped": {
+   "jit": 2.0938760684436313e-14,
+   "worst": NaN,
+   "lines": 0
+  },
+  "full": {
+   "jit": 5.953183347910323e-14,
+   "worst": -52.55923186958253,
+   "lines": 35
+  },
+  "full chopped": {
+   "jit": 2.311373400439359e-14,
+   "worst": -67.96644355623802,
+   "lines": 2
+  },
+  "flicker": {
+   "jit": 1.9942673578151323e-14,
+   "worst": NaN,
+   "lines": 0
+  },
+  "flicker chopped": {
+   "jit": 3.701690172451138e-15,
+   "worst": NaN,
+   "lines": 0
+  },
+  "static 342k": {
+   "jit": 2.6161941738361305e-14,
+   "worst": -59.45230821391171,
+   "lines": 11,
+   "line684": -59.45230821391171
+  }
+ },
+ "checks": [
+  [
+   "A A1 even INL: worst spur vs -52.9 dBc",
+   "PASS",
+   "-52.7 dBc"
+  ],
+  [
+   "A A2 even INL: jitter vs 57.2 fs",
+   "PASS",
+   "58.7 fs"
+  ],
+  [
+   "A A3 even INL chopped: jitter vs 20.7 fs",
+   "PASS",
+   "20.9 fs"
+  ],
+  [
+   "A A4 full INL: worst spur vs -52.8 dBc",
+   "PASS",
+   "-52.6 dBc"
+  ],
+  [
+   "A A5 full INL chopped: worst spur vs -68.0 dBc",
+   "PASS",
+   "-68.0 dBc"
+  ],
+  [
+   "A A6 full INL: jitter vs 57.9 fs, chopped vs 22.8 fs",
+   "PASS",
+   "59.5 fs, 23.1 fs"
+  ],
+  [
+   "A A7 DTC flicker: jitter vs 18.1 fs",
+   "PASS",
+   "19.9 fs"
+  ],
+  [
+   "A A8 DTC flicker chopped: jitter vs 3.6 fs",
+   "PASS",
+   "3.7 fs"
+  ],
+  [
+   "A A9 static INL, 342 kHz channel: spur vs -60.5 dBc",
+   "PASS",
+   "-59.5 dBc"
+  ]
+ ]
+}

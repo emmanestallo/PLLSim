@@ -1,0 +1,17 @@
+<section id="v12" style="gap:24px; padding-top:100px;">
+<p class="eyebrow">V12 · MERCANDELLI ET AL., ISSCC 2020 · 12.5 GHz TYPE-I SAMPLING PLL WITH A DTC</p>
+<h2>The loop the noise asks for passes too much of the far spur</h2>
+<div class="row" style="gap:40px; align-items:flex-start;">
+<img class="fig" src="figures/v12_mercandelli2020.png" style="width:900px; height:560px;" alt="PLLSim phase noise at the near-integer and the far channel with the measured markers">
+<div class="col" style="gap:20px;">
+<table style="font-size:24px;">
+<tr><th>Prediction</th><th>Chip</th><th>PLLSim</th><th></th></tr>
+<tr><td>Far / near spur (±3 dB)</td><td>−10.8 dB</td><td>−3.8 dB</td><td><span class="pill fail">FAIL</span></td></tr>
+</table>
+<p class="kv"><b>Built:</b> DTC + ramp sampler with charge sharing onto the loop-filter capacitor, no integrator (C1 = 1 F), an RC section at 4 f<sub>c</sub>, sign-LMS DTC gain. The ratio of the 15.6 MHz to the 30.5 kHz line is independent of the INL size.</p>
+<p class="kv"><b>Calibrated:</b> the noise markers pick f<sub>c</sub> = 9 MHz (1 MHz marker still −1.5 dB). That loop takes only 3.8 dB off a 15.6 MHz spur; the chip’s 10.8 dB needs about half that bandwidth, which the 1 MHz and 10 MHz markers reject (−3.0 dB at 4.5 MHz).</p>
+<p class="kv"><b>Reading:</b> with the assumed filter (charge share 0.5, one RC pole) the published noise and spur data don’t fit one loop; the filter is not published.</p>
+</div>
+</div>
+<aside>Run 1 was stopped by the independent review before any prediction: its RC pole was at 0.36 fc (the current sees R + r3 with c2 = 0), and its 10 kHz marker window was empty, so the coloured noise was silently off. The far channel was moved off the exact 2^-5 (a short MASH cycle worth +2 dB, also from the review). The reviewer also noted that the paper's integer-mode plot is 3.9 dB lower at 10 MHz than the fractional one used here, so the 10 MHz marker carries fractional noise the model attributes to the loop shape.</aside>
+</section>

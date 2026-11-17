@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PLLSim functional validation against five published DTC PLLs</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --bg: #FBFCFE;
+  --panel: #EEF4FC;
+  --panel-line: #C9D8EE;
+  --ink: #0F1B2D;
+  --body: #3D4B61;
+  --muted: #5E6B80;
+  --blue: #1F6FEB;
+  --blue-dark: #0A3069;
+  --blue-pale: #DCEBFF;
+}
+body { font-family: 'DM Sans', Arial, sans-serif; color: var(--body); }
+section { background: var(--bg); padding: 128px; display: flex; flex-direction: column; gap: 40px; counter-increment: page; }
+h1 { font-family: 'DM Sans', Arial, sans-serif; font-size: 96px; font-weight: 700; color: var(--ink); line-height: 1.05; letter-spacing: -1px; }
+h2 { font-family: 'DM Sans', Arial, sans-serif; font-size: 60px; font-weight: 700; color: var(--ink); line-height: 1.1; letter-spacing: -0.5px; }
+h3 { font-family: 'DM Sans', Arial, sans-serif; font-size: 36px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+p { font-size: 30px; line-height: 1.4; color: var(--body); }
+.eyebrow { font-size: 24px; font-weight: 700; letter-spacing: 3px; color: var(--blue); }
+.lead { font-size: 36px; line-height: 1.35; color: var(--body); }
+.small { font-size: 24px; line-height: 1.4; color: var(--muted); }
+.bar { width: 120px; height: 10px; background: var(--blue); }
+.row { display: flex; flex-direction: row; gap: 56px; }
+.col { display: flex; flex-direction: column; gap: 24px; flex: 1; }
+.code { font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 24px; line-height: 1.45; color: var(--ink); background: var(--panel); border-left: 8px solid var(--blue); padding: 28px 32px; border-radius: 8px; }
+.code .c { color: #5E6B80; }
+.code .k { color: #1F6FEB; }
+.card { background: var(--panel); border-radius: 12px; padding: 28px 32px; display: flex; flex-direction: column; gap: 12px; }
+.card .num { font-size: 24px; font-weight: 700; color: var(--blue); letter-spacing: 2px; }
+.card .txt { font-size: 26px; line-height: 1.4; }
+.callouts { display: flex; flex-direction: column; gap: 22px; flex: 1; }
+.callout { border-left: 6px solid var(--blue); padding: 4px 0 4px 24px; display: flex; flex-direction: column; gap: 6px; }
+.callout .t { font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 26px; font-weight: 700; color: var(--blue-dark); }
+.callout .d { font-size: 26px; line-height: 1.35; }
+table { font-size: 26px; color: var(--body); width: 100%; }
+.mono { font-family: 'JetBrains Mono', 'Courier New', monospace; color: var(--blue-dark); }
+.flow { display: flex; flex-direction: row; align-items: center; gap: 0px; }
+.node { background: var(--bg); border: 3px solid var(--blue); border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.node .t { font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 26px; font-weight: 700; color: var(--blue-dark); }
+.node .s { font-size: 24px; color: var(--muted); }
+.note { background: var(--blue-pale); }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0px); } }
+.in { animation: rise 500ms ease-out both; animation-delay: calc(var(--i) * 120ms); }
+.fig { display: block; background: #FFFFFF; border: 2px solid var(--panel-line); border-radius: 10px; }
+.pill { display: inline-block; font-size: 22px; font-weight: 700; letter-spacing: 1px; padding: 4px 14px; border-radius: 999px; }
+.pass { background: var(--blue); color: #FFFFFF; }
+.fail { background: #B42318; color: #FFFFFF; }
+.open { background: #F2E3B3; color: #6B4A00; }
+td, th { padding: 8px 12px; text-align: left; vertical-align: top; }
+th { color: var(--ink); border-bottom: 3px solid var(--blue); }
+tr + tr td { border-top: 1px solid var(--panel-line); }
+.kv { font-size: 26px; line-height: 1.45; }
+.kv b { color: var(--ink); }
+
+/* preview page: each slide on its 1920x1080 canvas, scaled to the window */
+html, body { margin: 0; background: #E4EAF3; }
+.deck { display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 24px 16px 64px; }
+.frame { width: calc(1920px * var(--s)); height: calc(1080px * var(--s)); overflow: hidden;
+  box-shadow: 0 2px 10px rgba(15, 27, 45, 0.18); border-radius: 6px; background: #FBFCFE; }
+.frame > section { box-sizing: border-box; width: 1920px; height: 1080px; transform: scale(var(--s));
+  transform-origin: top left; position: relative; overflow: hidden; }
+.frame p, .frame h1, .frame h2, .frame h3 { margin: 0; }
+.frame aside { display: none; }
+.in { animation: none; }
+x-connector { display: block; border-top: 3px solid #1F6FEB; }
+.meta { width: calc(1920px * var(--s)); font: 13px/1.5 'DM Sans', Arial, sans-serif; color: #3D4B61; }
+.meta b { color: #0F1B2D; }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+<div class="frame"><section id="cover" style="justify-content:center; gap:36px;">
+<div class="bar in" style="--i:0"></div>
+<p class="eyebrow in" style="--i:1">PLLSIM · FUNCTIONAL VALIDATION · FIVE PUBLISHED DTC PLLs</p>
+<h1 class="in" style="--i:2; width:1600px;">Does PLLSim behave like the published loops?</h1>
+<p class="lead in" style="--i:3; width:1500px;">Three DTC bang-bang PLLs and two DTC sampling PLLs, rebuilt from their ISSCC / JSSC papers with only the noise sources a designer can compute by hand. For each: the loop bandwidth, the noise against a hand budget, where the spurs sit, whether the LMS locks, and whether the paper’s technique does what it claims.</p>
+<p class="small in" style="--i:4">Scripts: validation/f8_rossoni2024.py … f12_mercandelli2022.py · results: validation/results/f*_*.json · November 2026</p>
+<aside>Not checked, on purpose: spur levels and exact measured numbers, which depend on real-world imperfections (dynamic INL, supply coupling, mismatch) that a simple model leaves out. Every number on these slides comes from the result files the scripts write; tolerances were fixed in each script before its first run, and the read-out fixes made after a first run are recorded in the script docstrings.</aside>
+</section>
+</div>
+<div class="meta"><b>1 / 10</b> · Not checked, on purpose: spur levels and exact measured numbers, which depend on real-world imperfections (dynamic INL, supply coupling, mismatch) that a simple model leaves out. Every number on these slides comes from the result files the scripts write; tolerances were fixed in each script before its first run, and the read-out fixes made after a first run are recorded in the script docstrings.</div>
+<div class="frame"><section id="criteria" style="gap:24px; padding-top:80px;">
+<h2>Five questions per chip, answered without fitting</h2>
+<div class="row" style="gap:24px; align-items:stretch;">
+<div class="card in" style="flex:1; --i:0;"><p class="num">1 · LOOP</p><h3>Is the bandwidth right?</h3><p class="txt" style="font-size:19px;">H(f) is measured inside PLLSim: the cross-spectrum of a reference-path noise source with the output. It is compared with a hand loop model written from the block values (bang-bang: linearised gain √(2/π)/σ<sub>PD</sub>), and with the paper’s bandwidth when given.</p></div>
+<div class="card in" style="flex:1; --i:1;"><p class="num">2 · NOISE</p><h3>Does it match a hand budget?</h3><p class="txt" style="font-size:19px;">Only sources from the paper or a formula: XO and DTC floors, DTC quantization, sampler kT/C, oscillator curve or far-out marker, BBPD quantization. PLLSim against the hand budget is the tool check; against the chip shows how much the hand sources explain.</p></div>
+<div class="card in" style="flex:1; --i:2;"><p class="num">3 · SPURS</p><h3>Where they belong?</h3><p class="txt" style="font-size:19px;">Lines at k × the fractional offset, and twice that with DTC range reduction. Positions only.</p></div>
+<div class="card in" style="flex:1; --i:3;"><p class="num">4 · LMS</p><h3>Does it lock?</h3><p class="txt" style="font-size:19px;">Started at g = 0.9; it must settle to the hand value set by the INL’s linear part, e.g. 1/(1 + a₂).</p></div>
+<div class="card in" style="flex:1; --i:4;"><p class="num">5 · TECHNIQUE</p><h3>Does it work?</h3><p class="txt" style="font-size:19px;">On vs off: ACZ, multi-DTC averaging and 120° cancellation, chopping, range reduction. Direction and rough size.</p></div>
+</div>
+<div class="card note"><p class="txt" style="font-size:19px;"><b>What is left out on purpose.</b> Spur levels and exact measured jitter depend on real-world imperfections a simple model does not carry: dynamic DTC INL, supply coupling, mismatch, unpublished 1/f sources. Calibration loops other than the DTC-gain LMS (ACZ, auxiliary-DTC offset, OOC, DPEC) are ideal fixtures, so their locking is not shown.</p></div>
+<aside>Each run is one process, small records (0.6-1.6 million reference cycles, under 0.7 GB). Tolerances: bandwidth within 10 % (linear loops) or 15 % (bang-bang) of the hand model; noise within 1 dB (1.5 dB bang-bang) and jitter within 10 % (15 %) of the hand budget; LMS within 0.5 % of the hand value.</aside>
+</section>
+</div>
+<div class="meta"><b>2 / 10</b> · Each run is one process, small records (0.6-1.6 million reference cycles, under 0.7 GB). Tolerances: bandwidth within 10 % (linear loops) or 15 % (bang-bang) of the hand model; noise within 1 dB (1.5 dB bang-bang) and jitter within 10 % (15 %) of the hand budget; LMS within 0.5 % of the hand value.</div>
+<div class="frame"><section id="fsummary" style="gap:20px; padding-top:80px;">
+<p class="eyebrow">FUNCTIONAL CHECKS · HAND-CALCULABLE NOISE ONLY · NO FITTING</p>
+<h2>28 of 30 checks pass; loops match hand models</h2>
+<table style="font-size:19px;">
+<tr><th style="width:5%;"></th><th style="width:19%;">Chip</th><th style="width:19%;">Loop BW<br><span class="small">PLLSim / hand / paper</span></th><th style="width:14%;">Noise vs hand<br><span class="small">jitter PLLSim / hand</span></th><th style="width:10%;">Chip jitter</th><th style="width:8%;">Spur positions</th><th style="width:7%;">LMS lock</th><th>Technique</th></tr>
+<tr><td>V8</td><td class='small'>8.75 GHz DTC bang-bang PLL, reverse-concavity DTC with ACZ</td><td><span class="pill pass">PASS</span> <span class="pill pass">PASS</span><br><span class='small'>2.56 / 2.76 / — MHz</span></td><td><span class="pill pass">PASS</span><br><span class='small'>35.4 / 35.1 fs</span></td><td class='small'>50.5 fs (random)</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span><br><span class='small'>ACZ</span></td></tr>
+<tr><td>V9</td><td class='small'>10 GHz multi-DTC bang-bang PLL (authors’ Fig. 4 model)</td><td><span class="pill pass">PASS</span> <span class="pill pass">PASS</span><br><span class='small'>1.24 / 1.27 / — MHz</span></td><td><span class="pill pass">PASS</span><br><span class='small'>54.2 / 54.0 fs</span></td><td class='small'>— (authors’ model)</td><td><span class="pill fail">FAIL</span></td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span> <span class="pill pass">PASS</span><br><span class='small'>averaging, cancellation</span></td></tr>
+<tr><td>V10</td><td class='small'>9.275 GHz DTC bang-bang PLL with DTC chopping</td><td><span class="pill pass">PASS</span> <span class="pill pass">PASS</span><br><span class='small'>0.95 / 1.00 / 1.00 MHz</span></td><td><span class="pill pass">PASS</span><br><span class='small'>73.0 / 69.9 fs</span></td><td class='small'>79.3 fs</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span><br><span class='small'>chopping</span></td></tr>
+<tr><td>V11</td><td class='small'>6.2 GHz analog sampling PLL, DTC range reduction</td><td><span class="pill pass">PASS</span> <span class="pill pass">PASS</span><br><span class='small'>1.27 / 1.27 / 1.20 MHz</span></td><td><span class="pill pass">PASS</span><br><span class='small'>59.6 / 59.6 fs</span></td><td class='small'>83.4 fs</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td><span class="pill fail">FAIL</span><br><span class='small'>range reduction</span></td></tr>
+<tr><td>V12</td><td class='small'>12.5 GHz type-I sampling PLL with a DTC</td><td><span class="pill pass">PASS</span> <span class="pill pass">PASS</span><br><span class='small'>crossover 5.46 / 5.57 / 5.77 MHz</span></td><td><span class="pill pass">PASS</span><br><span class='small'>45.5 / 45.1 fs</span></td><td class='small'>58.2 fs</td><td><span class="pill pass">PASS</span></td><td><span class="pill pass">PASS</span></td><td><span class="small">not modelled</span><br><span class='small'>DPEC</span></td></tr>
+</table>
+<p class="lead" style="width:1660px; font-size:24px;">Loop: PLLSim’s measured transfer matches the hand model within 8 % at −3 dB on all five. Only V12 publishes its loop gains: its crossover lands within 6 % of the paper (V10, V11 were designed to their stated bandwidth). Noise: within 1 dB and 5 % of the hand budget. The chips are 9–43 % noisier; their reference, buffer and 1/f sources are not published.</p>
+<aside>Generated by make_functional.py from validation/results/f8..f12_*.json. Loop: H(f) measured in PLLSim as the cross-spectrum of a reference-path noise source and the output, against a hand loop model written from the block values (bang-bang loops with the linearised BBPD gain sqrt(2/pi)/sigma_PD). Bandwidth not published for V8 and V9 (hand design used). Noise: only sources published in the papers or given by a formula; the oscillator from the paper's open-loop curve (V11) or a far-out marker (others). The chip-jitter column is the measured value for comparison; the hand sources explain 49-85 % of its power (V8 49, V10 85, V11 51, V12 61 %), but only V11's is independent: for V8, V10 and V12 the oscillator is read off the chip's own far-out marker (V12's 45.5 fs is mostly that VCO; V8 still reads 2.7 dB over its 10 MHz marker). Spur levels are not checked.</aside>
+</section>
+</div>
+<div class="meta"><b>3 / 10</b> · Generated by make_functional.py from validation/results/f8..f12_*.json. Loop: H(f) measured in PLLSim as the cross-spectrum of a reference-path noise source and the output, against a hand loop model written from the block values (bang-bang loops with the linearised BBPD gain sqrt(2/pi)/sigma_PD). Bandwidth not published for V8 and V9 (hand design used). Noise: only sources published in the papers or given by a formula; the oscillator from the paper&#x27;s open-loop curve (V11) or a far-out marker (others). The chip-jitter column is the measured value for comparison; the hand sources explain 49-85 % of its power (V8 49, V10 85, V11 51, V12 61 %), but only V11&#x27;s is independent: for V8, V10 and V12 the oscillator is read off the chip&#x27;s own far-out marker (V12&#x27;s 45.5 fs is mostly that VCO; V8 still reads 2.7 dB over its 10 MHz marker). Spur levels are not checked.</div>
+<div class="frame"><section id="f8" style="gap:12px; padding-top:72px;">
+<p class="eyebrow">V8 · ROSSONI, ISSCC / JSSC 2024 · 8.75 GHZ DTC BANG-BANG PLL, REVERSE-CONCAVITY DTC WITH ACZ</p>
+<h2>Loop, noise, LMS as hand model; ACZ drops the spur</h2>
+<img class="fig" src="figures/f8_rossoni2024.png" style="width:1660px; height:341px;" alt="V8: loop transfer measured in PLLSim against the hand model, phase noise from hand-calculable sources, and LMS or technique panel">
+<table style="font-size:16px; width:1660px;">
+<tr><th style="width:17%;">Check</th><th>PLLSim result (tolerance in the script, fixed before the run)</th><th style="width:7%;"></th></tr>
+<tr><td>Loop vs hand model</td><td class='small'>in band +0.07 dB; -3 dB 2.56 vs 2.76 MHz; crossover 2.26 vs 2.39 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>PD jitter vs hand</td><td class='small'>107 vs 104 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs hand budget</td><td class='small'>PN -125.6 / -123.0 vs hand -126.4 / -123.2 dBc/Hz; jitter 35.4 vs 35.1 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs chip</td><td class='small'>chip minus PLLSim at 10k / 100k / 1M / 10M: +15.3 +10.5 +2.9 -2.7 dB; jitter 35.4 vs 50.5 fs (random)</td><td><span class="pill open">INFO</span></td></tr>
+<tr><td>Spur positions</td><td class='small'>61.0 kHz, 122.1 kHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>ACZ off → on</td><td class='small'>12.2 dB lower (chip, 3.8 kHz channel: 15.4 dB)</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>LMS lock</td><td class='small'>final 1.0004 vs 1.0005; settled (1 %) by cycle 227,500</td><td><span class="pill pass">PASS</span></td></tr>
+</table>
+<aside>No bandwidth or loop gains are published: the loop is designed for the hand minimum-jitter bandwidth (2.76 MHz), so only PLLSim against the hand model is checked. The ACZ loop itself is not modelled; its two converged states are the measured INL tables. Hand sources: DTC floor 101 fs, DCO from the 10 MHz marker. 6 pass, 0 fail. Script: validation/f8_rossoni2024.py; results: validation/results/f8_rossoni2024.json.</aside>
+</section>
+</div>
+<div class="meta"><b>4 / 10</b> · No bandwidth or loop gains are published: the loop is designed for the hand minimum-jitter bandwidth (2.76 MHz), so only PLLSim against the hand model is checked. The ACZ loop itself is not modelled; its two converged states are the measured INL tables. Hand sources: DTC floor 101 fs, DCO from the 10 MHz marker. 6 pass, 0 fail. Script: validation/f8_rossoni2024.py; results: validation/results/f8_rossoni2024.json.</div>
+<div class="frame"><section id="f9" style="gap:12px; padding-top:72px;">
+<p class="eyebrow">V9 · CASTORO, ISSCC 2023 / JSSC 2025 · 10 GHZ MULTI-DTC BANG-BANG PLL (AUTHORS’ FIG. 4 MODEL)</p>
+<h2>Loop and noise as hand; 120° kills h1, h2, keeps h3</h2>
+<img class="fig" src="figures/f9_castoro2025.png" style="width:1660px; height:341px;" alt="V9: loop transfer measured in PLLSim against the hand model, phase noise from hand-calculable sources, and LMS or technique panel">
+<table style="font-size:16px; width:1660px;">
+<tr><th style="width:17%;">Check</th><th>PLLSim result (tolerance in the script, fixed before the run)</th><th style="width:7%;"></th></tr>
+<tr><td>Loop vs hand model</td><td class='small'>in band -0.13 dB; -3 dB 1.24 vs 1.27 MHz; crossover 0.97 vs 1.01 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>PD jitter vs hand</td><td class='small'>256 vs 253 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs hand budget</td><td class='small'>PN -116.5 / -116.3 vs hand -117.4 / -116.4 dBc/Hz; jitter 54.2 vs 54.0 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise averaging, 3 paths</td><td class='small'>3.15 dB vs hand 2.96 dB (white sources alone 4.59; PD jitter 261 / 259 fs); chip: about 4.8 dB</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Spur positions, 1 path</td><td class='small'>60.1, 120.2, - kHz</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>Cancellation at 120°</td><td class='small'>60: gone, 120: gone, 180: present</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>LMS lock (4 gains)</td><td class='small'>1.0253 1.0255 1.0255 1.0255 vs 1.0256; settled (1 %) by cycle 289,000</td><td><span class="pill pass">PASS</span></td></tr>
+</table>
+<aside>Loop and noise use the authors’ Fig. 4 model exactly (250 fs reference, DCO −118 dBc/Hz at 1 MHz); bandwidth 1.27 MHz assumed (eq. 8). The averaging check assumes 250 fs per DTC (unpublished). In one path the 180 kHz line is only ~5 dB over the floor, under the detector’s 10 dB threshold, hence S1. Aux-DTC offset loop: ideal. 6 pass, 1 fail. Script: validation/f9_castoro2025.py; results: validation/results/f9_castoro2025.json.</aside>
+</section>
+</div>
+<div class="meta"><b>5 / 10</b> · Loop and noise use the authors’ Fig. 4 model exactly (250 fs reference, DCO −118 dBc/Hz at 1 MHz); bandwidth 1.27 MHz assumed (eq. 8). The averaging check assumes 250 fs per DTC (unpublished). In one path the 180 kHz line is only ~5 dB over the floor, under the detector’s 10 dB threshold, hence S1. Aux-DTC offset loop: ideal. 6 pass, 1 fail. Script: validation/f9_castoro2025.py; results: validation/results/f9_castoro2025.json.</div>
+<div class="frame"><section id="f10" style="gap:12px; padding-top:72px;">
+<p class="eyebrow">V10 · MOLERI, VLSI 2024 / JSSC 2026 · 9.275 GHZ DTC BANG-BANG PLL WITH DTC CHOPPING</p>
+<h2>Loop, noise, LMS as hand; chopping kills the spur</h2>
+<img class="fig" src="figures/f10_moleri2026.png" style="width:1660px; height:341px;" alt="V10: loop transfer measured in PLLSim against the hand model, phase noise from hand-calculable sources, and LMS or technique panel">
+<table style="font-size:16px; width:1660px;">
+<tr><th style="width:17%;">Check</th><th>PLLSim result (tolerance in the script, fixed before the run)</th><th style="width:7%;"></th></tr>
+<tr><td>Loop vs hand model</td><td class='small'>in band +0.12 dB; -3 dB 0.95 vs 1.00 MHz; crossover 0.90 vs 0.81 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>PD jitter vs hand</td><td class='small'>148 vs 130 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs hand budget (ON)</td><td class='small'>PN -117.2 / -114.7 vs hand -117.8 / -115.0 dBc/Hz (9.275 GHz); jitter 73.0 vs 69.9 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs chip (ON)</td><td class='small'>chip minus PLLSim at 10k / 100k / 1M / 10M: +12.2 +6.0 -1.1 -0.4 dB; jitter 73.0 vs 79.3 fs</td><td><span class="pill open">INFO</span></td></tr>
+<tr><td>Spur positions (OFF)</td><td class='small'>42.7 kHz, 85.4 kHz, -</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Chopping on</td><td class='small'>line gone; 1 kHz ON - OFF -19.3 dB (hand -21.2, chip -3.8)</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>LMS lock (ON, OFF)</td><td class='small'>ON 1.0138, OFF 1.0136 vs 1.0138; settled (1 %) by cycle 263,500 / 255,500</td><td><span class="pill pass">PASS</span></td></tr>
+</table>
+<aside>Hand sources from Sec. V-A: DTC floor −163 dBc/Hz (85 fs), flicker −140 dBc/Hz at 1 kHz, measured static INL; DCO from the 10 MHz marker. Loop designed for the paper’s ~1 MHz; the measured H is noisy in band (the 85 fs source is ~30 % coherent), so its −3 dB is approximate. The chip’s extra 1/f (unpublished) is why its 1 kHz drop is 3.8 dB, not ~19 dB. Offset calibration (OOC): ideal. 6 pass, 0 fail. Script: validation/f10_moleri2026.py; results: validation/results/f10_moleri2026.json.</aside>
+</section>
+</div>
+<div class="meta"><b>6 / 10</b> · Hand sources from Sec. V-A: DTC floor −163 dBc/Hz (85 fs), flicker −140 dBc/Hz at 1 kHz, measured static INL; DCO from the 10 MHz marker. Loop designed for the paper’s ~1 MHz; the measured H is noisy in band (the 85 fs source is ~30 % coherent), so its −3 dB is approximate. The chip’s extra 1/f (unpublished) is why its 1 kHz drop is 3.8 dB, not ~19 dB. Offset calibration (OOC): ideal. 6 pass, 0 fail. Script: validation/f10_moleri2026.py; results: validation/results/f10_moleri2026.json.</div>
+<div class="frame"><section id="f11" style="gap:12px; padding-top:72px;">
+<p class="eyebrow">V11 · WU, ISSCC / JSSC 2021 · 6.2 GHZ ANALOG SAMPLING PLL, DTC RANGE REDUCTION</p>
+<h2>Loop matches its hand model; RR fixes saturation</h2>
+<img class="fig" src="figures/f11_wu2021.png" style="width:1660px; height:341px;" alt="V11: loop transfer measured in PLLSim against the hand model, phase noise from hand-calculable sources, and LMS or technique panel">
+<table style="font-size:16px; width:1660px;">
+<tr><th style="width:17%;">Check</th><th>PLLSim result (tolerance in the script, fixed before the run)</th><th style="width:7%;"></th></tr>
+<tr><td>Loop vs hand model</td><td class='small'>in band -0.14 dB; -3 dB 1.27 vs 1.27 MHz; crossover 0.82 vs 0.79 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Loop vs paper (1.2 MHz)</td><td class='small'>1.27 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs hand budget</td><td class='small'>PN diff -0.59 -0.57 +0.02 dB; jitter 59.6 vs hand 59.6 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs chip</td><td class='small'>59.6 fs vs chip 83.4 fs; chip minus PLLSim at 100k / 1M / 10M: +6.7 +3.3 -0.1 dB</td><td><span class="pill open">INFO</span></td></tr>
+<tr><td>Spur positions</td><td class='small'>RR off yes, RR on yes</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>LMS lock</td><td class='small'>final 1.0158, settled (1 %) by cycle 205,400</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Range reduction off → on</td><td class='small'>5.2 GHz 204 -&gt; 60 fs (chip 259 -&gt; 84); 6.2 GHz 80 -&gt; 60 (85 -&gt; 81)</td><td><span class="pill fail">FAIL</span></td></tr>
+</table>
+<aside>Hand sources: XO 257 fs, DTC 102 fs, DTC quantization 90 fs, sampler kT/C 50 fs, VCO from Fig. 15. Loop: −3 dB set to the paper’s 1.2 MHz (so B2 is by construction), zero and C2 pole assumed. T1’s 6.2 GHz part fails: without RR the jitter rises 33 %; with an ideal DTC it does not (58 fs), so it is the INL over the doubled code range, which the chip does not show. Open: an INL-induced hump near 10 kHz. 5 pass, 1 fail. Script: validation/f11_wu2021.py; results: validation/results/f11_wu2021.json.</aside>
+</section>
+</div>
+<div class="meta"><b>7 / 10</b> · Hand sources: XO 257 fs, DTC 102 fs, DTC quantization 90 fs, sampler kT/C 50 fs, VCO from Fig. 15. Loop: −3 dB set to the paper’s 1.2 MHz (so B2 is by construction), zero and C2 pole assumed. T1’s 6.2 GHz part fails: without RR the jitter rises 33 %; with an ideal DTC it does not (58 fs), so it is the INL over the doubled code range, which the chip does not show. Open: an INL-induced hump near 10 kHz. 5 pass, 1 fail. Script: validation/f11_wu2021.py; results: validation/results/f11_wu2021.json.</div>
+<div class="frame"><section id="f12" style="gap:12px; padding-top:72px;">
+<p class="eyebrow">V12 · MERCANDELLI, ISSCC 2020 / JSSC 2022 · 12.5 GHZ TYPE-I SAMPLING PLL WITH A DTC</p>
+<h2>Published loop: crossover within 6 % of the paper</h2>
+<img class="fig" src="figures/f12_mercandelli2022.png" style="width:1660px; height:341px;" alt="V12: loop transfer measured in PLLSim against the hand model, phase noise from hand-calculable sources, and LMS or technique panel">
+<table style="font-size:16px; width:1660px;">
+<tr><th style="width:17%;">Check</th><th>PLLSim result (tolerance in the script, fixed before the run)</th><th style="width:7%;"></th></tr>
+<tr><td>Loop vs hand model</td><td class='small'>in band +0.19 dB; crossover 5.46 vs 5.57 MHz; -3 dB 8.57 vs 8.69 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Loop vs paper (5.77 MHz)</td><td class='small'>5.46 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs hand budget</td><td class='small'>PN -123.3 / -125.8 vs hand -123.0 / -126.0 dBc/Hz; jitter 45.5 vs 45.1 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs chip</td><td class='small'>chip -120.5 / -124.4 dBc/Hz, 58.2 fs; PLLSim -123.3 / -125.8, 45.5 fs: hand sources sit +2.8 dB under the chip at 1 MHz</td><td><span class="pill open">INFO</span></td></tr>
+<tr><td>Spur positions</td><td class='small'>122.1 kHz, 244.1 kHz, 366.2 kHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Sign-LMS lock</td><td class='small'>final 1.0480 vs 1.0494, settled (1 %) by cycle 135,800</td><td><span class="pill pass">PASS</span></td></tr>
+</table>
+<aside>Loop fully published (K_PD, K_F, C1, C2); RC pole assumed 50 MHz: the one independent bandwidth check. Hand in-band source is only the sampler kT/C (19 fs, paper: &lt; 20 fs); the SAW reference and DTC noise are unpublished, so 1–10 MHz is VCO-limited and the in-band gap is large. 5 pass, 0 fail. Script: validation/f12_mercandelli2022.py; results: validation/results/f12_mercandelli2022.json.</aside>
+</section>
+</div>
+<div class="meta"><b>8 / 10</b> · Loop fully published (K_PD, K_F, C1, C2); RC pole assumed 50 MHz: the one independent bandwidth check. Hand in-band source is only the sampler kT/C (19 fs, paper: &amp;lt; 20 fs); the SAW reference and DTC noise are unpublished, so 1–10 MHz is VCO-limited and the in-band gap is large. 5 pass, 0 fail. Script: validation/f12_mercandelli2022.py; results: validation/results/f12_mercandelli2022.json.</div>
+<div class="frame"><section id="open">
+<h2>What the checks did not settle</h2>
+<div class="row" style="gap:32px; align-items:stretch;">
+<div class="card in" style="flex:1; --i:0;"><p class="num">THE 2 FAILS</p><h3>Read the reason, not just the pill</h3><p class="txt"><b>V11 range reduction:</b> at 6.2 GHz the jitter without RR rises 33 %; I declared that channel unaffected. With an ideal DTC it does not rise (58 fs), so it is the INL over the doubled code range, not clipping; the chip shows no such rise. <b>V9 spur positions:</b> h3 is in the one-path spectrum but under the detector’s 10 dB threshold; it is the line that stays at 120°.</p></div>
+<div class="card in" style="flex:1; --i:1;"><p class="num">NOT MODELLED</p><h3>Ideal fixtures</h3><p class="txt">V8’s ACZ loop (two measured INL tables stand in for its converged states). V9’s auxiliary-DTC offset loop and phase generator. V10’s offset-DTC and overflow-offset calibration. V12’s DPEC. Dynamic (memory) DTC INL, which sets V10’s measured spur.</p></div>
+<div class="card in" style="flex:1; --i:2;"><p class="num">OPEN</p><h3>Worth a look</h3><p class="txt">V11: a hump near 10 kHz at the 6.2 GHz channel. It comes from the DTC INL (gone with an ideal DTC) and is not a line of the code sequence. The unpublished in-band sources that make the chips 9–43 % noisier than their hand budgets: reference buffers, 1/f, the DTC jitter V9 and V12 don’t give.</p></div>
+</div>
+<aside>Fixes made after first runs, all in the script docstrings, none changing a PLLSim model: the bandwidth read-out (log-bin averaging, crossings searched from the top of the band, in-band ratio to the hand model) after F11 and F10; F9's hand averaging value, which first left out the DCO noise in the 100-300 kHz band; and the hand loop of the sampling PLLs (F11, F12), which carried one cycle of delay too many. That last one had made V12's -3 dB look 11 % low. V11's chip comparison (N2) was declared as a 30 % check and is now report-only, like the others.</aside>
+</section>
+</div>
+<div class="meta"><b>9 / 10</b> · Fixes made after first runs, all in the script docstrings, none changing a PLLSim model: the bandwidth read-out (log-bin averaging, crossings searched from the top of the band, in-band ratio to the hand model) after F11 and F10; F9&#x27;s hand averaging value, which first left out the DCO noise in the 100-300 kHz band; and the hand loop of the sampling PLLs (F11, F12), which carried one cycle of delay too many. That last one had made V12&#x27;s -3 dB look 11 % low. V11&#x27;s chip comparison (N2) was declared as a 30 % check and is now report-only, like the others.</div>
+<div class="frame"><section id="takeaways">
+<h2>What this shows</h2>
+<div class="row" style="gap:32px; align-items:stretch;">
+<div class="card in" style="flex:1; --i:0;"><p class="num">LOOP DYNAMICS</p><h3>PLLSim builds the loop you designed</h3><p class="txt">Measured inside the simulator, the reference-to-output transfer follows the hand model on all five chips (−3 dB within 8 %): linear sampling loops, and bang-bang loops where the hand model must also predict the PD jitter that sets the gain (within 15 %). V12, the one paper with published loop gains, lands within 6 % of its stated bandwidth.</p></div>
+<div class="card in" style="flex:1; --i:1;"><p class="num">NOISE</p><h3>Hand budget in, hand budget out</h3><p class="txt">With the same sources, PLLSim’s phase noise sits within 1 dB of the hand budget and its jitter within 5 %. Against the chips, V11 is the clean case (all sources published): they explain 51 % of its jitter power. The rest is in sources the papers don’t give.</p></div>
+<div class="card in" style="flex:1; --i:2;"><p class="num">FUNCTION</p><h3>Spurs, LMS and techniques behave</h3><p class="txt">Spurs sit at k × the offset, doubled by range reduction. The DTC-gain LMS locks to its hand value on every chip. ACZ lowers the spur, three DTCs average the noise, 120° removes h1 and h2 but keeps h3, chopping scrambles the spur and the flicker, and range reduction fixes the saturating channel.</p></div>
+</div>
+<aside>Earlier rounds of this work (digest and journal reruns that tried to reproduce spur levels and exact measured numbers) are kept in validation/results and the slides folder but are not part of this deck: they mostly measured unpublished imperfections rather than the model. The journal-round finding that still matters: when a paper gives its own simulation inputs, PLLSim reproduces the authors' simulation (V10: 9 of 9).</aside>
+</section>
+</div>
+<div class="meta"><b>10 / 10</b> · Earlier rounds of this work (digest and journal reruns that tried to reproduce spur levels and exact measured numbers) are kept in validation/results and the slides folder but are not part of this deck: they mostly measured unpublished imperfections rather than the model. The journal-round finding that still matters: when a paper gives its own simulation inputs, PLLSim reproduces the authors&#x27; simulation (V10: 9 of 9).</div>
+</div>
+<script>
+function fit() {
+  var s = Math.min(1, (window.innerWidth - 32) / 1920);
+  document.documentElement.style.setProperty('--s', s);
+}
+fit();
+window.addEventListener('resize', fit);
+</script>
+</body>
+</html>

@@ -1,0 +1,15 @@
+<section id="v9" style="gap:20px; padding-top:88px; padding-bottom:56px;">
+<p class="eyebrow">V9 · CASTORO ET AL., ISSCC 2023 · 9.25 GHz MULTI-DTC BANG-BANG PLL</p>
+<h2>Cancellation follows three phasors; the noise fit fails</h2>
+<img class="fig" src="figures/v9_castoro2023.png" style="width:1240px; height:429px;" alt="PLLSim phase noise for one, three aligned and three shifted DTCs, and harmonic levels vs phase shift">
+<div class="row" style="gap:32px; align-items:flex-start;">
+<table style="font-size:21px; flex:1.2;">
+<tr><th>Prediction</th><th>Chip</th><th>A / B</th><th></th></tr>
+<tr><td>Random jitter, 1 DTC / 3 aligned · <i>not scored</i></td><td>1.243</td><td>1.060 / 1.153</td><td><span class="pill open">OPEN</span></td></tr>
+<tr><td>In-band PN, 1 − 3 aligned · <i>not scored</i></td><td>4.8 dB</td><td>+1.0 / +3.0</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>120°: spur, discrete · <i>by construction</i></td><td>−60.3 / 32.6 fs</td><td>≤ −69.8 / 0</td><td><span class="pill pass">PASS</span> <span class="pill pass">PASS</span></td></tr>
+</table>
+<p class="kv" style="flex:1; font-size:23px;">The fundamental follows the 3-phasor sum within 1.7 dB at corner A and 0.2 dB at B, the more dithered BBPD (right). The model’s DTCs are matched, so it cancels more than the chip, whose residue is mismatch. <b>The noise part fails as a calibration:</b> every fit misses 1 MHz by 3.8 dB, and the loop it settles on peaks at 250 kHz, giving 120–133 fs where the chip has 69 fs.</p>
+</div>
+<aside>Corner A: 100 fs per-DTC white noise (no fit qualified at 0 fs), h/f^0.78, beta 0.354; corner B: 400 fs, h/f^0.61, beta 1.0; DCO 2.2 fs. INL: a parabola sized to the aligned -49.6 dBc line (875 / 978 fs pp over the 216 ps code range). The engine self-check (each harmonic within 1.5 dB of the 3-phasor sum wherever the sum is above -15 dB) failed at 14.6 dB: harmonics 2 and 3 sit at -70 to -77 dBc, within a few dB of the floor, so their read-out is noise; harmonic 1 alone stays within 2 dB. Run 1 stopped in calibration; the independent review then found that the DSM phase preload shifted two DTC codes by 1/3 and 2/3 of a period (fixed in blocks/dsm.py, bit-identical by default). P1 was re-declared as a ratio before its first prediction.</aside>
+</section>

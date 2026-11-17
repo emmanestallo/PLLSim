@@ -1,0 +1,16 @@
+<section id="f9" style="gap:12px; padding-top:72px;">
+<p class="eyebrow">V9 · CASTORO, ISSCC 2023 / JSSC 2025 · 10 GHZ MULTI-DTC BANG-BANG PLL (AUTHORS’ FIG. 4 MODEL)</p>
+<h2>Loop and noise as hand; 120° kills h1, h2, keeps h3</h2>
+<img class="fig" src="figures/f9_castoro2025.png" style="width:1660px; height:341px;" alt="V9: loop transfer measured in PLLSim against the hand model, phase noise from hand-calculable sources, and LMS or technique panel">
+<table style="font-size:16px; width:1660px;">
+<tr><th style="width:17%;">Check</th><th>PLLSim result (tolerance in the script, fixed before the run)</th><th style="width:7%;"></th></tr>
+<tr><td>Loop vs hand model</td><td class='small'>in band -0.13 dB; -3 dB 1.24 vs 1.27 MHz; crossover 0.97 vs 1.01 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>PD jitter vs hand</td><td class='small'>256 vs 253 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs hand budget</td><td class='small'>PN -116.5 / -116.3 vs hand -117.4 / -116.4 dBc/Hz; jitter 54.2 vs 54.0 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise averaging, 3 paths</td><td class='small'>3.15 dB vs hand 2.96 dB (white sources alone 4.59; PD jitter 261 / 259 fs); chip: about 4.8 dB</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Spur positions, 1 path</td><td class='small'>60.1, 120.2, - kHz</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>Cancellation at 120°</td><td class='small'>60: gone, 120: gone, 180: present</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>LMS lock (4 gains)</td><td class='small'>1.0253 1.0255 1.0255 1.0255 vs 1.0256; settled (1 %) by cycle 289,000</td><td><span class="pill pass">PASS</span></td></tr>
+</table>
+<aside>Loop and noise use the authors’ Fig. 4 model exactly (250 fs reference, DCO −118 dBc/Hz at 1 MHz); bandwidth 1.27 MHz assumed (eq. 8). The averaging check assumes 250 fs per DTC (unpublished). In one path the 180 kHz line is only ~5 dB over the floor, under the detector’s 10 dB threshold, hence S1. Aux-DTC offset loop: ideal. 6 pass, 1 fail. Script: validation/f9_castoro2025.py; results: validation/results/f9_castoro2025.json.</aside>
+</section>

@@ -1,0 +1,13 @@
+=== V12  Mercandelli et al., ISSCC 2020 (12.5 GHz type-I sampling PLL with a DTC)
+  fc   2.0 MHz: h 1.22e-29 gamma 0.794 jit 2.7933 fs -> err -0.05 -0.11 -6.37 +2.44 +0.00 (1k-100M 77.8 fs)
+  fc   3.0 MHz: h 8.13e-30 gamma 0.739 jit 2.7912 fs -> err -0.01 -0.01 -4.47 +1.67 +0.00 (1k-100M 70.1 fs)
+  fc   4.5 MHz: h 7.79e-30 gamma 0.730 jit 2.7856 fs -> err -0.01 -0.00 -2.99 +0.87 +0.00 (1k-100M 64.7 fs)
+  fc   6.5 MHz: h 7.95e-30 gamma 0.730 jit 2.7723 fs -> err +0.01 +0.00 -2.04 +0.44 -0.00 (1k-100M 61.6 fs)
+  fc   9.0 MHz: h 8.32e-30 gamma 0.735 jit 2.7420 fs -> err +0.01 +0.00 -1.45 +0.49 +0.00 (1k-100M 60.0 fs)
+  fc  13.0 MHz: h 9.17e-30 gamma 0.745 jit 2.5859 fs -> err -0.00 +0.04 -0.91 +1.07 +0.23 (1k-100M 58.8 fs)
+  fc  18.0 MHz: h 9.99e-30 gamma 0.754 jit 1.5538 fs -> err -0.01 +0.05 -0.45 +2.06 +3.25 (1k-100M 56.3 fs)
+  frozen: fc 9.0 MHz, h 8.32e-30, gamma 0.735, VCO jitter 2.7420 fs; marker err +0.01 +0.00 -1.45 +0.49 +0.00
+  near-integer line (30.5 kHz) -41.5 dBc, far line (15.6 MHz) -45.3 dBc, LMS g1 1.0425 / 1.0466
+FAIL  P1 far / near spur ratio vs -10.8 dB (+-3 dB)   -3.8 dB
+plot: /home/ej/Documents/GitHub/PLLSim/validation/figures/v12_mercandelli2020.png
+(385 s)

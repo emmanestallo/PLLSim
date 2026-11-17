@@ -1,0 +1,14 @@
+<section id="papers">
+<h2>Which papers, and why these</h2>
+<table style="font-size:24px;">
+<tr><th style="width:7%;">Check</th><th style="width:33%;">Paper</th><th style="width:20%;">Architecture</th><th>What it lets us predict</th></tr>
+<tr><td>V8</td><td>Rossoni et al., ISSCC 2024 (RCVS-DTC)</td><td>DTC bang-bang</td><td>Measured INL in two states → spurs and jitter over 13 channels</td></tr>
+<tr><td>V9</td><td>Castoro et al., ISSCC 2023 (multi-DTC)</td><td>DTC bang-bang</td><td>One vs three DTCs → noise averaging; 120° shift → spur cancellation</td></tr>
+<tr><td>V10</td><td>Moleri et al., VLSI 2024 (DTC chopping)</td><td>DTC bang-bang</td><td>Chopping off vs on → spur to noise, jitter</td></tr>
+<tr><td>V11</td><td>Wu et al., ISSCC 2021 (DTC range reduction)</td><td>DTC sampling, type II</td><td>320 ps DTC saturating below 6.25 GHz; one vs two VCO cores</td></tr>
+<tr><td>V12</td><td>Mercandelli et al., ISSCC 2020</td><td>DTC sampling, type I</td><td>In-band vs out-of-band fractional spur through the loop</td></tr>
+<tr><td>V6</td><td>Wu et al., RFIC/JSSC 2019 (earlier)</td><td>DTC sampling</td><td>Doubler on/off (already reported, not counted again)</td></tr>
+</table>
+<p class="lead" style="width:1650px;">The rest of the folder’s DTC papers publish a technique without a with/without number we could reproduce from its inputs, or their unknowns (loop gains, a /2 prescaler with phase selection, post-layout INL only) outweigh what they publish.</p>
+<aside>Not used, and why: Xu ISSCC'24 (pseudo-differential DTC) needs its /2 prescaler and multiphase range reduction, which are not described well enough; its simulated 712 fs reads as a 1 ps amplitude (2 ps pp) sine INL, not 1 ps pp. Liu ISSCC'26 (charge-injection INL compensation) gives only post-layout INL. Liu CICC'25, Jin RFIC'21 and Li ISSCC'25 publish no on/off pair or the in-band noise source. Santiccioli ISSCC'20, Dartizio ISSCC'22 and Mercandelli ISSCC'21 are about locking or the BBPD and give no DTC-side prediction.</aside>
+</section>

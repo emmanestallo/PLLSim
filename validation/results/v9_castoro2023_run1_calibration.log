@@ -1,0 +1,72 @@
+=== V9  Castoro et al., ISSCC 2023 (9.25 GHz multi-DTC bang-bang PLL)
+  sigma_w    0 fs beta   0.250: h 2.02e-26 gamma 1.504 jit 2.204 fs -> err +0.33 -2.68 -3.49 +0.00  (10 MHz missed)
+  sigma_w    0 fs beta   0.354: h 8.44e-29 gamma 0.911 jit 2.197 fs -> err -0.07 +2.04 -3.46 -0.01  (10 MHz missed)
+  sigma_w    0 fs beta   0.500: h 9.3e-31 gamma 0.420 jit 2.184 fs -> err +0.23 -1.97 -3.67 +0.03  (10 MHz missed)
+  sigma_w    0 fs beta   0.707: h 1.24e-31 gamma 0.195 jit 2.161 fs -> err -0.60 -6.67 -3.50 +0.09  (10 MHz missed)
+  sigma_w    0 fs beta   1.000: h 7.87e-32 gamma 0.144 jit 2.128 fs -> err -0.29 -5.60 -3.54 +0.13  (10 MHz missed)
+  sigma_w    0 fs beta   1.414: h 7.88e-32 gamma 0.143 jit 2.066 fs -> err +0.40 -3.55 -3.67 +0.18  (10 MHz missed)
+  sigma_w    0 fs beta   2.000: h 9.26e-32 gamma 0.155 jit 1.936 fs -> err +0.39 -2.08 -3.75 +0.29  (10 MHz missed)
+  sigma_w    0 fs beta   2.828: h 1.02e-31 gamma 0.161 jit 1.652 fs -> err +0.35 -1.37 -3.73 +0.50  (10 MHz missed)
+  sigma_w    0 fs beta   4.000: h 1.02e-31 gamma 0.158 jit 1.089 fs -> err +0.57 -1.29 -3.94 +0.46  (10 MHz missed)
+  sigma_w  100 fs beta   0.250: h 7.39e-27 gamma 1.395 jit 2.201 fs -> err -0.20 -3.43 -3.73 -0.00  (10 MHz missed)
+  sigma_w  100 fs beta   0.354: h 4.72e-29 gamma 0.810 jit 2.196 fs -> err +0.09 +0.39 -3.79 -0.00
+  sigma_w  100 fs beta   0.500: h 1.81e-30 gamma 0.449 jit 2.187 fs -> err -0.09 -2.69 -3.87 +0.01  (10 MHz missed)
+  sigma_w  100 fs beta   0.707: h 5.15e-31 gamma 0.307 jit 2.171 fs -> err -0.23 -4.46 -3.83 +0.02  (10 MHz missed)
+  sigma_w  100 fs beta   1.000: h 2.43e-31 gamma 0.225 jit 2.138 fs -> err -0.06 -4.64 -3.81 +0.05  (10 MHz missed)
+  sigma_w  100 fs beta   1.414: h 3.25e-31 gamma 0.254 jit 2.074 fs -> err +0.11 -1.81 -3.99 +0.09  (10 MHz missed)
+  sigma_w  100 fs beta   2.000: h 2.51e-31 gamma 0.230 jit 1.951 fs -> err +0.20 -1.32 -4.09 +0.15  (10 MHz missed)
+  sigma_w  100 fs beta   2.828: h 2.67e-31 gamma 0.237 jit 1.670 fs -> err -0.21 -0.51 -4.10 +0.30  (10 MHz missed)
+  sigma_w  100 fs beta   4.000: h 1.98e-31 gamma 0.209 jit 1.134 fs -> err -0.01 -0.43 -4.17 +0.23
+  sigma_w  150 fs beta   0.250: h 2.85e-25 gamma 1.780 jit 2.204 fs -> err -0.03 -5.01 -3.73 -0.00  (10 MHz missed)
+  sigma_w  150 fs beta   0.354: h 1.34e-28 gamma 0.927 jit 2.196 fs -> err -0.03 -0.47 -3.77 -0.00
+  sigma_w  150 fs beta   0.500: h 4.75e-30 gamma 0.557 jit 2.188 fs -> err +0.16 -0.49 -3.89 +0.00
+  sigma_w  150 fs beta   0.707: h 1.18e-30 gamma 0.396 jit 2.172 fs -> err -0.28 -2.01 -3.92 +0.01  (10 MHz missed)
+  sigma_w  150 fs beta   1.000: h 6.05e-31 gamma 0.321 jit 2.139 fs -> err -0.02 -2.00 -3.98 +0.02  (10 MHz missed)
+  sigma_w  150 fs beta   1.414: h 4.25e-31 gamma 0.285 jit 2.079 fs -> err -0.19 -1.34 -4.07 +0.05  (10 MHz missed)
+  sigma_w  150 fs beta   2.000: h 3.26e-31 gamma 0.261 jit 1.962 fs -> err +0.02 -0.48 -4.14 +0.09
+  sigma_w  150 fs beta   2.828: h 2.43e-31 gamma 0.235 jit 1.680 fs -> err +0.23 -0.19 -4.08 +0.26
+  sigma_w  150 fs beta   4.000: h 1.73e-31 gamma 0.202 jit 1.144 fs -> err +0.10 -0.04 -4.10 +0.20
+  sigma_w  200 fs beta   0.250: h 2.13e-23 gamma 2.242 jit 2.205 fs -> err -0.09 -7.29 -3.69 +0.00  (10 MHz missed)
+  sigma_w  200 fs beta   0.354: h 1.68e-27 gamma 1.202 jit 2.200 fs -> err -0.02 -1.73 -3.77 +0.00  (10 MHz missed)
+  sigma_w  200 fs beta   0.500: h 1.59e-29 gamma 0.687 jit 2.190 fs -> err +0.02 +0.02 -3.86 -0.00
+  sigma_w  200 fs beta   0.707: h 3.53e-30 gamma 0.514 jit 2.175 fs -> err -0.13 -0.01 -3.97 -0.00
+  sigma_w  200 fs beta   1.000: h 1.19e-30 gamma 0.394 jit 2.142 fs -> err -0.13 -0.54 -4.04 +0.01  (10 MHz missed)
+  sigma_w  200 fs beta   1.414: h 9.58e-31 gamma 0.367 jit 2.083 fs -> err -0.06 +0.04 -4.13 +0.01
+  sigma_w  200 fs beta   2.000: h 7.92e-31 gamma 0.352 jit 1.969 fs -> err -0.06 +0.68 -4.14 +0.01  (10 MHz missed)
+  sigma_w  200 fs beta   2.828: h 3e-31 gamma 0.262 jit 1.688 fs -> err +0.36 +0.42 -4.04 +0.20
+  sigma_w  200 fs beta   4.000: h 1.75e-31 gamma 0.209 jit 1.154 fs -> err -0.08 +0.17 -4.03 +0.16
+  sigma_w  250 fs beta   0.250: h 2.16e-21 gamma 2.740 jit 2.205 fs -> err -2.07 -12.74 -3.61 -0.00  (10 MHz missed)
+  sigma_w  250 fs beta   0.354: h 4.74e-26 gamma 1.568 jit 2.201 fs -> err -0.06 -3.47 -3.74 +0.00  (10 MHz missed)
+  sigma_w  250 fs beta   0.500: h 6.13e-29 gamma 0.834 jit 2.190 fs -> err +0.11 -0.30 -3.82 +0.00
+  sigma_w  250 fs beta   0.707: h 4.17e-30 gamma 0.538 jit 2.176 fs -> err +0.20 -0.17 -3.92 +0.00
+  sigma_w  250 fs beta   1.000: h 1.89e-30 gamma 0.444 jit 2.143 fs -> err -0.06 +0.02 -4.00 -0.00
+  sigma_w  250 fs beta   1.414: h 1.15e-30 gamma 0.391 jit 2.089 fs -> err +0.07 +0.50 -4.09 +0.00  (10 MHz missed)
+  sigma_w  250 fs beta   2.000: h 8.17e-31 gamma 0.360 jit 1.975 fs -> err -0.04 +0.99 -4.04 -0.00  (10 MHz missed)
+  sigma_w  250 fs beta   2.828: h 4.89e-31 gamma 0.308 jit 1.704 fs -> err +0.04 +0.75 -3.94 +0.12  (10 MHz missed)
+  sigma_w  250 fs beta   4.000: h 2.04e-31 gamma 0.219 jit 1.149 fs -> err -0.02 -0.01 -4.10 +0.18
+  sigma_w  300 fs beta   0.250: h 2.45e-19 gamma 3.000 jit 2.205 fs -> err -15.09 -23.33 -3.53 +0.01  (10 MHz missed)
+  sigma_w  300 fs beta   0.354: h 1.38e-24 gamma 1.938 jit 2.202 fs -> err -0.15 -5.10 -3.71 +0.00  (10 MHz missed)
+  sigma_w  300 fs beta   0.500: h 6.27e-28 gamma 1.088 jit 2.193 fs -> err -0.02 -1.29 -3.79 -0.00  (10 MHz missed)
+  sigma_w  300 fs beta   0.707: h 7.63e-30 gamma 0.608 jit 2.178 fs -> err +0.02 -0.01 -3.89 -0.00
+  sigma_w  300 fs beta   1.000: h 2.22e-30 gamma 0.470 jit 2.149 fs -> err -0.09 +0.07 -3.99 +0.01
+  sigma_w  300 fs beta   1.414: h 9.93e-31 gamma 0.378 jit 2.091 fs -> err +0.07 +0.02 -4.04 +0.00
+  sigma_w  300 fs beta   2.000: h 8.77e-31 gamma 0.363 jit 1.977 fs -> err -0.09 +0.60 -4.06 +0.02  (10 MHz missed)
+  sigma_w  300 fs beta   2.828: h 3.59e-31 gamma 0.277 jit 1.705 fs -> err +0.26 +0.27 -3.96 +0.17
+  sigma_w  300 fs beta   4.000: h 2.68e-31 gamma 0.248 jit 1.169 fs -> err +0.48 +0.14 -3.94 +0.10
+  sigma_w  400 fs beta   0.250: h 6.55e-15 gamma 3.000 jit 2.205 fs -> err -72.90 -18.23 -3.42 +0.02  (10 MHz missed)
+  sigma_w  400 fs beta   0.354: h 1.93e-21 gamma 2.723 jit 2.202 fs -> err -0.67 -10.03 -3.62 +0.00  (10 MHz missed)
+  sigma_w  400 fs beta   0.500: h 7.5e-26 gamma 1.622 jit 2.195 fs -> err -0.04 -3.53 -3.73 -0.00  (10 MHz missed)
+  sigma_w  400 fs beta   0.707: h 1.6e-28 gamma 0.939 jit 2.184 fs -> err -0.06 -0.66 -3.83 -0.00  (10 MHz missed)
+  sigma_w  400 fs beta   1.000: h 7.13e-30 gamma 0.596 jit 2.158 fs -> err -0.07 +0.11 -3.90 -0.00
+  sigma_w  400 fs beta   1.414: h 1.1e-30 gamma 0.401 jit 2.104 fs -> err +0.21 -0.12 -3.98 +0.00
+  sigma_w  400 fs beta   2.000: h 6.46e-31 gamma 0.339 jit 1.991 fs -> err +0.32 +0.30 -4.08 +0.03
+  sigma_w  400 fs beta   2.828: h 4.51e-31 gamma 0.296 jit 1.731 fs -> err -0.34 -0.11 -3.93 +0.14
+  sigma_w  400 fs beta   4.000: h 2.63e-31 gamma 0.245 jit 1.214 fs -> err -0.17 -0.16 -3.96 +0.09
+Traceback (most recent call last):
+  File "/home/ej/Documents/GitHub/PLLSim/validation/v9_castoro2023.py", line 239, in <module>
+    raise SystemExit(main())
+                     ~~~~^^
+  File "/home/ej/Documents/GitHub/PLLSim/validation/v9_castoro2023.py", line 148, in main
+    p, mk = cal[c]
+    ^^^^^
+TypeError: cannot unpack non-iterable NoneType object

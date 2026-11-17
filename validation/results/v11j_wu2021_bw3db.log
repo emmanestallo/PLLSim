@@ -1,0 +1,24 @@
+  run 2: 1.2 MHz read as the closed-loop -3 dB bandwidth; crossover per C2 pole: 1.5 fc -> 0.876 MHz, 2.0 fc -> 0.838 MHz, 3.0 fc -> 0.825 MHz, 4.0 fc -> 0.836 MHz, 6.0 fc -> 0.864 MHz
+=== V11j  Wu et al., JSSC 2021 (journal values): BW 1.2 MHz, XO 257 fs/edge, DTC 102 fs/edge, VCO 1.36 fs/period
+  C2 pole 1.5 fc: white 448 fs (XO 257), 1/f h 3.31e-28 -> marker err +0.06 +0.19 -1.69 +0.29, IPN(100M) 98.4 fs
+  C2 pole 2.0 fc: white 447 fs (XO 257), 1/f h 3.34e-28 -> marker err +0.05 +0.18 -1.19 +0.17, IPN(100M) 95.3 fs
+  C2 pole 3.0 fc: white 451 fs (XO 257), 1/f h 3.3e-28 -> marker err +0.00 +0.20 -0.71 -0.18, IPN(100M) 93.3 fs
+  C2 pole 4.0 fc: white 455 fs (XO 257), 1/f h 3.29e-28 -> marker err +0.07 +0.20 -0.49 -0.69, IPN(100M) 92.9 fs
+  C2 pole 6.0 fc: white 458 fs (XO 257), 1/f h 3.31e-28 -> marker err +0.05 +0.20 -0.29 -1.85, IPN(100M) 93.1 fs
+  calibration valid
+  frozen: C2 pole 6.0 fc, reference-path white 458 fs, 1/f h 3.31e-28
+PASS  P1 IPN dual core vs 83.4 fs (+-15 %)                       93.1 fs
+PASS  P2 IPN one core vs 96.3 fs (+-10 %)                        100.3 fs; step +0.65 dB vs +1.25 dB
+PASS  P3 PN at 10 MHz vs -149.0 dBc/Hz (+-2 dB)                  -147.15 dBc/Hz
+  fvco (MHz)            5200   5400   5600   5800   6000   6200   6400   6600   6800   7000
+  RR on   PLLSim        92.6   91.7   92.0   93.1   92.6   93.0   98.3   92.9   93.0   93.4
+  RR on   measured      84.0   80.0   81.0   83.0   86.0   81.0   86.0   85.0   88.0   93.0
+  RR off  corner A     252.6  184.6  171.1  128.2   98.4  105.4  143.6   95.2   99.7  104.0
+  RR off  corner B     189.0  143.5  115.7  104.7   93.6  103.2  138.1   96.7  100.0  103.1
+  RR off  measured     259.0  226.0  167.0  121.0   96.0   85.0   87.0  107.0  119.0  117.0
+PASS  P4 range reduction on, 10 channels within 15 %             worst 14.9 %
+FAIL  P5 RR off 5.2-6.0 GHz inside the A..B bracket (+-15 %)     5200:in 5400:out 5600:in 5800:in 6000:in
+FAIL  P6 RR off 6.6-7.0 GHz within 15 % (with the full-range INL) worst: A 16.2 %, B 16.0 %
+plot: /home/ej/Documents/GitHub/PLLSim/validation/figures/v11j_wu2021_bw3db.png
+(480 s)
+4 pass, 0 open, 2 fail

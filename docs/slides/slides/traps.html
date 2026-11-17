@@ -1,0 +1,16 @@
+<section id="traps">
+<h2>Traps the engine won’t catch for you</h2>
+<div class="row" style="gap:32px; align-items:stretch;">
+<div class="col" style="gap:24px;">
+<div class="card"><p class="num">MISSPELLED PARAMETER</p><p class="txt">A saved name not in params is dropped silently; the default runs. Check <span class="mono">r.blocks[id]</span> after a run.</p></div>
+<div class="card"><p class="num">RETURN COUNT AND ORDER</p><p class="txt">Return exactly one value per output, in the outputs order. A short tuple leaves the missing outputs at 0.</p></div>
+<div class="card"><p class="num">UNWIRED INPUTS</p><p class="txt">They take defaults (or 0). lf_vco.N is 43 unless a dsm drives it, whatever f0 says.</p></div>
+</div>
+<div class="col" style="gap:24px;">
+<div class="card"><p class="num">ALGEBRAIC LOOP MESSAGE</p><p class="txt">It says “registered=True / delay=True”; the file syntax is <span class="mono">registered = [...]</span>, <span class="mono">delayed = [...]</span>.</p></div>
+<div class="card"><p class="num">WHAT GETS RECORDED</p><p class="txt">digital and voltage: every cycle. time: last pn_cycles only. current and clock: never. Tap a wire if you need it.</p></div>
+<div class="card"><p class="num">LOAD ERRORS ARE RETURNED</p><p class="txt"><span class="mono">lib, errors = load_library(…)</span>: a broken file is left out of lib. Writing <span class="mono">lib, _</span> hides why.</p></div>
+</div>
+</div>
+<aside>Each trap was reproduced by running it: a misspelled gian parameter kept gain at 1.0; a block returning one value for two outputs left the second at 0.0 without an error; an algebraic loop between two blocks gave the message quoted here.</aside>
+</section>

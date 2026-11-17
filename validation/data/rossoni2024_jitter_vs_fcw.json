@@ -1,0 +1,48 @@
+{
+"acz_off": [
+94.2,
+94.9,
+98.9,
+104.6,
+112.3,
+116.8,
+116.6,
+112.8,
+98.9,
+77.6,
+58.8,
+55.3,
+54.8
+],
+"acz_on": [
+57.2,
+56.6,
+56.1,
+55.7,
+55.0,
+55.0,
+55.0,
+54.4,
+54.1,
+50.6,
+50.9,
+51.4,
+51.0
+],
+"fcw_exp": [
+-16,
+-15,
+-14,
+-13,
+-12,
+-11,
+-10,
+-9,
+-8,
+-7,
+-6,
+-5,
+-4
+],
+"source": "Rossoni et al., ISSCC 2024, Fig. 10.1.5 (bottom): measured integrated jitter with spurs (1 kHz-100 MHz) vs FCW fractional part, ACZ OFF/ON; dot centres digitized on the tick scale (50..120 fs)"
+}

@@ -1,0 +1,9 @@
+<section id="takeaways">
+<h2>What this shows</h2>
+<div class="row" style="gap:32px; align-items:stretch;">
+<div class="card in" style="flex:1; --i:0;"><p class="num">LOOP DYNAMICS</p><h3>PLLSim builds the loop you designed</h3><p class="txt">Measured inside the simulator, the reference-to-output transfer follows the hand model on all five chips (−3 dB within 8 %): linear sampling loops, and bang-bang loops where the hand model must also predict the PD jitter that sets the gain (within 15 %). V12, the one paper with published loop gains, lands within 6 % of its stated bandwidth.</p></div>
+<div class="card in" style="flex:1; --i:1;"><p class="num">NOISE</p><h3>Hand budget in, hand budget out</h3><p class="txt">With the same sources, PLLSim’s phase noise sits within 1 dB of the hand budget and its jitter within 5 %. Against the chips, V11 is the clean case (all sources published): they explain 51 % of its jitter power. The rest is in sources the papers don’t give.</p></div>
+<div class="card in" style="flex:1; --i:2;"><p class="num">FUNCTION</p><h3>Spurs, LMS and techniques behave</h3><p class="txt">Spurs sit at k × the offset, doubled by range reduction. The DTC-gain LMS locks to its hand value on every chip. ACZ lowers the spur, three DTCs average the noise, 120° removes h1 and h2 but keeps h3, chopping scrambles the spur and the flicker, and range reduction fixes the saturating channel.</p></div>
+</div>
+<aside>Earlier rounds of this work (digest and journal reruns that tried to reproduce spur levels and exact measured numbers) are kept in validation/results and the slides folder but are not part of this deck: they mostly measured unpublished imperfections rather than the model. The journal-round finding that still matters: when a paper gives its own simulation inputs, PLLSim reproduces the authors' simulation (V10: 9 of 9).</aside>
+</section>

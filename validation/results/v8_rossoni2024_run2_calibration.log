@@ -1,0 +1,97 @@
+
+=== V8  Rossoni et al., ISSCC 2024 (8.75 GHz DTC bang-bang PLL, measured RCVS-DTC INL)
+calibration (ideal DTC, FCWfrac 2^-16, ACZ ON markers):
+  sigma_w  101 fs beta  0.125: h 6.72e-19 gamma 3.000 jit 1.481 fs -> err -20.67 -9.14 -2.03 -0.00
+  sigma_w  101 fs beta  0.177: h 3.6e-25 gamma 1.957 jit 1.479 fs -> err +0.09 -3.22 -2.12 -0.00
+  sigma_w  101 fs beta  0.250: h 8.43e-29 gamma 1.047 jit 1.472 fs -> err +0.04 -0.16 -2.18 -0.00
+  sigma_w  101 fs beta  0.354: h 5.87e-30 gamma 0.749 jit 1.455 fs -> err -0.06 +0.02 -2.18 -0.00
+  sigma_w  101 fs beta  0.500: h 1.88e-30 gamma 0.628 jit 1.422 fs -> err +0.13 -0.10 -2.14 -0.01
+  sigma_w  101 fs beta  0.707: h 1.1e-30 gamma 0.572 jit 1.348 fs -> err +0.02 -0.03 -1.80 -0.01
+  sigma_w  101 fs beta  1.000: h 8.76e-31 gamma 0.545 jit 1.199 fs -> err -0.02 -0.01 -1.33 -0.04
+  sigma_w  101 fs beta  1.414: h 6.64e-31 gamma 0.520 jit 0.917 fs -> err +0.16 +0.00 -0.79 -0.44
+  sigma_w  101 fs beta  2.000: h 6.25e-31 gamma 0.513 jit 0.542 fs -> err +0.14 -0.01 -0.70 -2.01  (10 MHz missed)
+  sigma_w  101 fs beta  2.828: h 4.8e-31 gamma 0.486 jit 0.249 fs -> err +0.10 -0.10 -1.12 -4.61  (10 MHz missed)
+  sigma_w  101 fs beta  4.000: h 5.29e-31 gamma 0.493 jit 0.105 fs -> err -0.23 +0.04 -1.09 -7.40  (10 MHz missed)
+  sigma_w  101 fs beta  5.657: h 4.53e-31 gamma 0.480 jit 0.046 fs -> err +0.13 +0.02 -1.06 -10.04  (10 MHz missed)
+  sigma_w  101 fs beta  8.000: h 6e-31 gamma 0.505 jit 0.022 fs -> err -0.16 -0.08 -0.86 -12.04  (10 MHz missed)
+  sigma_w  150 fs beta  0.125: h 1.73e-16 gamma 3.000 jit 1.482 fs -> err -44.94 -25.46 -1.95 +0.00
+  sigma_w  150 fs beta  0.177: h 1.12e-22 gamma 2.566 jit 1.479 fs -> err -0.06 -5.49 -2.05 +0.00
+  sigma_w  150 fs beta  0.250: h 6.84e-27 gamma 1.521 jit 1.473 fs -> err +0.13 -1.68 -2.13 -0.00
+  sigma_w  150 fs beta  0.354: h 4.57e-29 gamma 0.973 jit 1.459 fs -> err -0.10 -0.26 -2.16 -0.00
+  sigma_w  150 fs beta  0.500: h 4.27e-30 gamma 0.723 jit 1.429 fs -> err +0.01 -0.08 -2.12 +0.00
+  sigma_w  150 fs beta  0.707: h 2.06e-30 gamma 0.642 jit 1.365 fs -> err +0.00 -0.03 -1.89 -0.00
+  sigma_w  150 fs beta  1.000: h 1.17e-30 gamma 0.586 jit 1.232 fs -> err +0.08 +0.05 -1.41 -0.03
+  sigma_w  150 fs beta  1.414: h 8.63e-31 gamma 0.554 jit 0.972 fs -> err +0.10 +0.02 -0.99 -0.29
+  sigma_w  150 fs beta  2.000: h 6.71e-31 gamma 0.528 jit 0.596 fs -> err -0.06 +0.08 -0.94 -1.61  (10 MHz missed)
+  sigma_w  150 fs beta  2.828: h 1.18e-30 gamma 0.575 jit 0.284 fs -> err -0.33 -0.09 -0.71 -4.08  (10 MHz missed)
+  sigma_w  150 fs beta  4.000: h 7.91e-31 gamma 0.538 jit 0.116 fs -> err +0.09 +0.16 -1.16 -6.96  (10 MHz missed)
+  sigma_w  150 fs beta  5.657: h 7.76e-31 gamma 0.536 jit 0.048 fs -> err -0.26 +0.08 -1.11 -9.69  (10 MHz missed)
+  sigma_w  150 fs beta  8.000: h 5.68e-31 gamma 0.507 jit 0.021 fs -> err +0.02 -0.02 -1.42 -12.20  (10 MHz missed)
+  sigma_w  200 fs beta  0.125: h 2.43e-19 gamma 3.000 jit 1.482 fs -> err -16.26 -13.31 -1.93 -0.00
+  sigma_w  200 fs beta  0.177: h 1.65e-20 gamma 3.000 jit 1.479 fs -> err -4.68 -8.09 -2.01 +0.00
+  sigma_w  200 fs beta  0.250: h 6.37e-25 gamma 2.019 jit 1.472 fs -> err -0.04 -3.85 -2.06 +0.00
+  sigma_w  200 fs beta  0.354: h 1.25e-27 gamma 1.332 jit 1.460 fs -> err +0.09 -1.22 -2.15 +0.00
+  sigma_w  200 fs beta  0.500: h 2.7e-29 gamma 0.923 jit 1.431 fs -> err +0.02 -0.32 -2.13 -0.00
+  sigma_w  200 fs beta  0.707: h 6.16e-30 gamma 0.763 jit 1.373 fs -> err -0.11 -0.15 -1.94 +0.01
+  sigma_w  200 fs beta  1.000: h 2.75e-30 gamma 0.679 jit 1.250 fs -> err +0.21 +0.14 -1.63 +0.00
+  sigma_w  200 fs beta  1.414: h 2.31e-30 gamma 0.653 jit 1.007 fs -> err -0.11 +0.05 -1.08 -0.18
+  sigma_w  200 fs beta  2.000: h 1.16e-30 gamma 0.589 jit 0.633 fs -> err +0.21 +0.01 -1.01 -1.36  (10 MHz missed)
+  sigma_w  200 fs beta  2.828: h 1.24e-30 gamma 0.593 jit 0.307 fs -> err -0.03 +0.15 -1.11 -3.78  (10 MHz missed)
+  sigma_w  200 fs beta  4.000: h 1.42e-30 gamma 0.606 jit 0.128 fs -> err -0.06 +0.20 -1.24 -6.62  (10 MHz missed)
+  sigma_w  200 fs beta  5.657: h 1.27e-30 gamma 0.587 jit 0.051 fs -> err -0.04 +0.06 -1.43 -9.48  (10 MHz missed)
+  sigma_w  200 fs beta  8.000: h 1.07e-30 gamma 0.576 jit 0.021 fs -> err -0.01 -0.16 -1.59 -12.09  (10 MHz missed)
+  sigma_w  250 fs beta  0.125: h 1.24e-24 gamma 2.087 jit 1.482 fs -> err -0.41 -15.46 -1.90 +0.00
+  sigma_w  250 fs beta  0.177: h 1.85e-18 gamma 3.000 jit 1.479 fs -> err -25.21 -11.14 -1.97 +0.00
+  sigma_w  250 fs beta  0.250: h 4.91e-23 gamma 2.496 jit 1.473 fs -> err -0.10 -6.04 -2.03 -0.00
+  sigma_w  250 fs beta  0.354: h 2.7e-26 gamma 1.679 jit 1.460 fs -> err +0.15 -2.98 -2.09 -0.00
+  sigma_w  250 fs beta  0.500: h 3.01e-28 gamma 1.187 jit 1.432 fs -> err +0.11 -1.20 -2.17 -0.00
+  sigma_w  250 fs beta  0.707: h 2.59e-29 gamma 0.928 jit 1.377 fs -> err +0.20 -0.32 -2.01 +0.00
+  sigma_w  250 fs beta  1.000: h 6.44e-30 gamma 0.778 jit 1.259 fs -> err +0.28 -0.12 -1.81 -0.01
+  sigma_w  250 fs beta  1.414: h 4.69e-30 gamma 0.735 jit 1.028 fs -> err -0.02 +0.09 -1.48 -0.18
+  sigma_w  250 fs beta  2.000: h 2.35e-30 gamma 0.667 jit 0.666 fs -> err +0.21 -0.09 -1.45 -1.22  (10 MHz missed)
+  sigma_w  250 fs beta  2.828: h 3e-30 gamma 0.688 jit 0.325 fs -> err -0.52 +0.01 -1.79 -3.58  (10 MHz missed)
+  sigma_w  250 fs beta  4.000: h 1.61e-30 gamma 0.631 jit 0.134 fs -> err +0.36 +0.10 -2.26 -6.46  (10 MHz missed)
+  sigma_w  250 fs beta  5.657: h 1.66e-30 gamma 0.635 jit 0.052 fs -> err +0.34 -0.12 -2.24 -9.39  (10 MHz missed)
+  sigma_w  250 fs beta  8.000: h 1.99e-30 gamma 0.646 jit 0.021 fs -> err +0.21 +0.08 -2.20 -12.09  (10 MHz missed)
+  sigma_w  300 fs beta  0.125: h 1.59e-27 gamma 1.365 jit 1.482 fs -> err -1.16 -17.88 -1.89 -0.00
+  sigma_w  300 fs beta  0.177: h 1.27e-16 gamma 3.000 jit 1.480 fs -> err -43.60 -23.28 -1.93 -0.00
+  sigma_w  300 fs beta  0.250: h 2.01e-21 gamma 2.922 jit 1.473 fs -> err -0.16 -7.91 -2.00 +0.00
+  sigma_w  300 fs beta  0.354: h 6.36e-25 gamma 2.036 jit 1.459 fs -> err -0.08 -4.64 -2.07 +0.00
+  sigma_w  300 fs beta  0.500: h 2.4e-27 gamma 1.429 jit 1.433 fs -> err +0.09 -2.11 -2.16 -0.00
+  sigma_w  300 fs beta  0.707: h 1.42e-28 gamma 1.118 jit 1.379 fs -> err +0.04 -1.10 -2.11 -0.00
+  sigma_w  300 fs beta  1.000: h 2.91e-29 gamma 0.941 jit 1.262 fs -> err +0.17 -0.44 -1.91 -0.02
+  sigma_w  300 fs beta  1.414: h 1.01e-29 gamma 0.828 jit 1.035 fs -> err -0.07 -0.31 -1.73 -0.17
+  sigma_w  300 fs beta  2.000: h 8.46e-30 gamma 0.806 jit 0.673 fs -> err -0.06 -0.28 -1.80 -1.18  (10 MHz missed)
+  sigma_w  300 fs beta  2.828: h 4.42e-30 gamma 0.741 jit 0.333 fs -> err -0.22 -0.42 -2.55 -3.54  (10 MHz missed)
+  sigma_w  300 fs beta  4.000: h 3.47e-30 gamma 0.722 jit 0.137 fs -> err +0.52 -0.45 -3.12 -6.43  (10 MHz missed)
+  sigma_w  300 fs beta  5.657: h 3.47e-30 gamma 0.723 jit 0.053 fs -> err +0.34 -0.31 -3.34 -9.37  (10 MHz missed)
+  sigma_w  300 fs beta  8.000: h 3.43e-30 gamma 0.719 jit 0.021 fs -> err +0.31 -0.06 -3.30 -12.14  (10 MHz missed)
+  sigma_w  350 fs beta  0.125: h 9.6e-32 gamma 0.411 jit 1.485 fs -> err +1.39 -20.75 -1.88 -0.02
+  sigma_w  350 fs beta  0.177: h 1.57e-19 gamma 3.000 jit 1.479 fs -> err -14.61 -14.21 -1.92 +0.00
+  sigma_w  350 fs beta  0.250: h 7.13e-20 gamma 3.000 jit 1.473 fs -> err -11.24 -9.62 -1.98 -0.00
+  sigma_w  350 fs beta  0.354: h 7.17e-24 gamma 2.325 jit 1.460 fs -> err +0.00 -6.13 -2.05 +0.00
+  sigma_w  350 fs beta  0.500: h 2.19e-26 gamma 1.681 jit 1.434 fs -> err -0.30 -3.50 -2.11 +0.00
+  sigma_w  350 fs beta  0.707: h 6.51e-28 gamma 1.294 jit 1.380 fs -> err -0.01 -2.04 -2.14 -0.01
+  sigma_w  350 fs beta  1.000: h 2.04e-28 gamma 1.155 jit 1.265 fs -> err -0.02 -1.31 -2.04 -0.01
+  sigma_w  350 fs beta  1.414: h 4.08e-29 gamma 0.988 jit 1.037 fs -> err -0.09 -0.71 -1.93 -0.17
+  sigma_w  350 fs beta  2.000: h 1.44e-29 gamma 0.883 jit 0.679 fs -> err +0.00 -0.77 -2.27 -1.19  (10 MHz missed)
+  sigma_w  350 fs beta  2.828: h 1.99e-29 gamma 0.909 jit 0.336 fs -> err -0.50 -0.58 -3.13 -3.52  (10 MHz missed)
+  sigma_w  350 fs beta  4.000: h 8.28e-30 gamma 0.826 jit 0.139 fs -> err -0.33 -0.80 -3.91 -6.43  (10 MHz missed)
+  sigma_w  350 fs beta  5.657: h 1.37e-29 gamma 0.874 jit 0.054 fs -> err +0.02 -0.83 -4.31 -9.36  (10 MHz missed)
+  sigma_w  350 fs beta  8.000: h 1.96e-29 gamma 0.903 jit 0.020 fs -> err -0.28 -0.58 -4.41 -12.23  (10 MHz missed)
+  sigma_w  400 fs beta  0.125: h 1.08e-41 gamma 0.000 jit 1.486 fs -> err +4.01 -22.15 -1.88 -0.02
+  sigma_w  400 fs beta  0.177: h 1.6e-23 gamma 2.365 jit 1.479 fs -> err -0.87 -15.74 -1.90 -0.00
+  sigma_w  400 fs beta  0.250: h 3.33e-18 gamma 3.000 jit 1.473 fs -> err -27.81 -12.47 -1.97 +0.00
+  sigma_w  400 fs beta  0.354: h 1.16e-22 gamma 2.637 jit 1.461 fs -> err -0.35 -7.54 -2.04 +0.00
+  sigma_w  400 fs beta  0.500: h 1.87e-25 gamma 1.927 jit 1.434 fs -> err -0.13 -4.76 -2.10 +0.00
+  sigma_w  400 fs beta  0.707: h 6.96e-27 gamma 1.560 jit 1.380 fs -> err +0.07 -3.12 -2.14 -0.00
+  sigma_w  400 fs beta  1.000: h 7.97e-28 gamma 1.315 jit 1.266 fs -> err +0.17 -2.04 -2.08 -0.01
+  sigma_w  400 fs beta  1.414: h 1.43e-28 gamma 1.140 jit 1.041 fs -> err -0.40 -1.62 -2.14 -0.18
+  sigma_w  400 fs beta  2.000: h 5.59e-29 gamma 1.044 jit 0.686 fs -> err -0.75 -1.46 -2.62 -1.17  (10 MHz missed)
+  sigma_w  400 fs beta  2.828: h 5.47e-29 gamma 1.036 jit 0.339 fs -> err -0.33 -1.48 -3.77 -3.48  (10 MHz missed)
+  sigma_w  400 fs beta  4.000: h 3.61e-29 gamma 0.995 jit 0.140 fs -> err -0.60 -1.41 -4.71 -6.41  (10 MHz missed)
+  sigma_w  400 fs beta  5.657: h 2.71e-29 gamma 0.966 jit 0.054 fs -> err -0.32 -1.50 -5.23 -9.37  (10 MHz missed)
+  sigma_w  400 fs beta  8.000: h 4.62e-29 gamma 1.018 jit 0.020 fs -> err -0.21 -1.60 -5.34 -12.29  (10 MHz missed)
+  frozen A: sigma_w 101 fs, h 6.64e-31, gamma 0.520, beta 1.414 (kdco 10 kHz, alpha = beta/128), DCO jitter 0.917 fs; markers -110.49 -115.02 -119.24 -137.81
+/usr/lib/python3.14/multiprocessing/resource_tracker.py:396: UserWarning: resource_tracker: There appear to be 6 leaked semaphore objects to clean up at shutdown: {'/mp-oy3k09zp', '/mp-u_hxdb01', '/mp-eqgzmfk7', '/mp-129hkech', '/mp-l7nlgax6', '/mp-jeuqap24'}
+  warnings.warn(

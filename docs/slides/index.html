@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Writing your own PLLSim blocks</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;700&family=JetBrains+Mono:wght@400;700&display=swap">
+<style>
+:root {
+  --bg: #FBFCFE;
+  --panel: #EEF4FC;
+  --panel-line: #C9D8EE;
+  --ink: #0F1B2D;
+  --body: #3D4B61;
+  --muted: #5E6B80;
+  --blue: #1F6FEB;
+  --blue-dark: #0A3069;
+  --blue-pale: #DCEBFF;
+}
+body { font-family: 'DM Sans', Arial, sans-serif; color: var(--body); }
+section { background: var(--bg); padding: 128px; display: flex; flex-direction: column; gap: 40px; counter-increment: page; }
+h1 { font-family: 'DM Sans', Arial, sans-serif; font-size: 96px; font-weight: 700; color: var(--ink); line-height: 1.05; letter-spacing: -1px; }
+h2 { font-family: 'DM Sans', Arial, sans-serif; font-size: 60px; font-weight: 700; color: var(--ink); line-height: 1.1; letter-spacing: -0.5px; }
+h3 { font-family: 'DM Sans', Arial, sans-serif; font-size: 36px; font-weight: 700; color: var(--ink); line-height: 1.2; }
+p { font-size: 30px; line-height: 1.4; color: var(--body); }
+.eyebrow { font-size: 24px; font-weight: 700; letter-spacing: 3px; color: var(--blue); }
+.lead { font-size: 36px; line-height: 1.35; color: var(--body); }
+.small { font-size: 24px; line-height: 1.4; color: var(--muted); }
+.bar { width: 120px; height: 10px; background: var(--blue); }
+.row { display: flex; flex-direction: row; gap: 56px; }
+.col { display: flex; flex-direction: column; gap: 24px; flex: 1; }
+.code { font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 24px; line-height: 1.45; color: var(--ink); background: var(--panel); border-left: 8px solid var(--blue); padding: 28px 32px; border-radius: 8px; }
+.code .c { color: #5E6B80; }
+.code .k { color: #1F6FEB; }
+.card { background: var(--panel); border-radius: 12px; padding: 28px 32px; display: flex; flex-direction: column; gap: 12px; }
+.card .num { font-size: 24px; font-weight: 700; color: var(--blue); letter-spacing: 2px; }
+.card .txt { font-size: 26px; line-height: 1.4; }
+.callouts { display: flex; flex-direction: column; gap: 22px; flex: 1; }
+.callout { border-left: 6px solid var(--blue); padding: 4px 0 4px 24px; display: flex; flex-direction: column; gap: 6px; }
+.callout .t { font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 26px; font-weight: 700; color: var(--blue-dark); }
+.callout .d { font-size: 26px; line-height: 1.35; }
+table { font-size: 26px; color: var(--body); width: 100%; }
+.mono { font-family: 'JetBrains Mono', 'Courier New', monospace; color: var(--blue-dark); }
+.flow { display: flex; flex-direction: row; align-items: center; gap: 0px; }
+.node { background: var(--bg); border: 3px solid var(--blue); border-radius: 12px; padding: 20px 24px; display: flex; flex-direction: column; gap: 4px; align-items: center; }
+.node .t { font-family: 'JetBrains Mono', 'Courier New', monospace; font-size: 26px; font-weight: 700; color: var(--blue-dark); }
+.node .s { font-size: 24px; color: var(--muted); }
+.note { background: var(--blue-pale); }
+@keyframes rise { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: translateY(0px); } }
+.in { animation: rise 500ms ease-out both; animation-delay: calc(var(--i) * 120ms); }
+
+/* preview page: each slide on its 1920x1080 canvas, scaled to the window */
+html, body { margin: 0; background: #E4EAF3; }
+.deck { display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 24px 16px 64px; }
+.frame { width: calc(1920px * var(--s)); height: calc(1080px * var(--s)); overflow: hidden;
+  box-shadow: 0 2px 10px rgba(15, 27, 45, 0.18); border-radius: 6px; background: #FBFCFE; }
+.frame > section { box-sizing: border-box; width: 1920px; height: 1080px; transform: scale(var(--s));
+  transform-origin: top left; position: relative; overflow: hidden; }
+.frame p, .frame h1, .frame h2, .frame h3 { margin: 0; }
+.frame aside { display: none; }
+.in { animation: none; }
+x-connector { display: block; border-top: 3px solid #1F6FEB; }
+.meta { width: calc(1920px * var(--s)); font: 13px/1.5 'DM Sans', Arial, sans-serif; color: #3D4B61; }
+.meta b { color: #0F1B2D; }
+</style>
+</head>
+<body>
+<div class="deck" id="deck">
+<div class="frame"><section id="cover" style="justify-content:center; gap:36px;">
+<div class="bar in" style="--i:0"></div>
+<p class="eyebrow in" style="--i:1">PLLSIM · FIELD GUIDE</p>
+<h1 class="in" style="--i:2; width:1500px;">Writing your own PLLSim blocks</h1>
+<p class="lead in" style="--i:3; width:1400px;">Anatomy, timing, noise and testing, with worked examples that were checked against published PLLs.</p>
+<p class="small in" style="--i:4">Examples live in validation/blocks/ · every snippet here was run through pllsim.run</p>
+<aside>This deck is for writing new block types for PLLSim. Every code snippet on these slides was executed through load_block_file and run before it went on a slide.</aside>
+</section>
+</div>
+<div class="meta"><b>1 / 15</b> · This deck is for writing new block types for PLLSim. Every code snippet on these slides was executed through load_block_file and run before it went on a slide.</div>
+<div class="frame"><section id="anatomy">
+<h2>A block is one Python file</h2>
+<div class="row" style="align-items:flex-start;">
+<p class="code" style="width:860px;"><span class="c">"""Transconductor: i = gm * (v - vref)."""</span><br><br>inputs&#160;= {"v": "voltage"}<br>outputs = {"i": "current"}<br>params&#160;= {"gm": 1e-3, "vref": 0.5}<br><br><span class="k">def</span> reset(b):&#160;&#160;&#160;&#160;&#160;&#160;&#160;<span class="c"># optional</span><br>&#160;&#160;&#160;&#160;b.count = 0<br><br><span class="k">def</span> step(b, v):&#160;&#160;&#160;&#160;&#160;<span class="c"># every cycle</span><br>&#160;&#160;&#160;&#160;b.count += 1<br>&#160;&#160;&#160;&#160;<span class="k">return</span> b.gm * (v - b.vref)</p>
+<div class="callouts">
+<div class="callout"><p class="t">docstring</p><p class="d">The tooltip in the GUI library.</p></div>
+<div class="callout"><p class="t">inputs / outputs</p><p class="d">Pins: name → kind. Their order is the order of step() arguments and return values.</p></div>
+<div class="callout"><p class="t">params</p><p class="d">Defaults; each becomes b.&lt;name&gt; and is editable in PROPERTIES.</p></div>
+<div class="callout"><p class="t">reset(b)</p><p class="d">Before every run: set state, pre-draw noise.</p></div>
+<div class="callout"><p class="t">step(b, …)</p><p class="d">Once per reference cycle. Returns one value per output.</p></div>
+</div>
+</div>
+<aside>Drop the file in blocks/ (or use New block type in the GUI). The file name is the block type. The engine checks at load time that step takes b plus one argument per input, in the order the inputs dict lists them.</aside>
+</section>
+</div>
+<div class="meta"><b>2 / 15</b> · Drop the file in blocks/ (or use New block type in the GUI). The file name is the block type. The engine checks at load time that step takes b plus one argument per input, in the order the inputs dict lists them.</div>
+<div class="frame"><section id="cycle">
+<h2>One step per reference cycle, in signal-flow order</h2>
+<p class="lead" style="width:1600px;">Each cycle k the engine calls every block’s step() once, each after the blocks that drive it, and passes the values along the wires.</p>
+<div class="flow">
+<div class="node"><p class="t">reference</p><p class="s">edge time</p></div>
+<x-connector style="width:72px; height:2px; color:#1F6FEB; border-width:3px;" head="end"></x-connector>
+<div class="node"><p class="t">dtc</p><p class="s">delayed edge</p></div>
+<x-connector style="width:72px; height:2px; color:#1F6FEB; border-width:3px;" head="end"></x-connector>
+<div class="node"><p class="t">spd</p><p class="s">sample, V</p></div>
+<x-connector style="width:72px; height:2px; color:#1F6FEB; border-width:3px;" head="end"></x-connector>
+<div class="node"><p class="t">gm</p><p class="s">current, A</p></div>
+<x-connector style="width:72px; height:2px; color:#1F6FEB; border-width:3px;" head="end"></x-connector>
+<div class="node" style="border-style:dashed;"><p class="t">z⁻¹ · lf_vco</p><p class="s">divider edge → spd</p></div>
+</div>
+<div class="row" style="gap:40px;">
+<div class="card" style="flex:1;"><p class="num">ORDER</p><p class="txt">Blocks are sorted so each one runs after its drivers. A wire into a <b>delayed</b> input, or out of a <b>registered</b> output, does not count as a dependency.</p></div>
+<div class="card" style="flex:1;"><p class="num">FEEDBACK</p><p class="txt">Every loop needs one z⁻¹: lf_vco reads its current with one cycle of delay (delayed = ["i"]). Without one, the run stops with “algebraic loop”.</p></div>
+<div class="card" style="flex:1;"><p class="num">LATENCY IS REAL</p><p class="txt">Each z⁻¹ is one sample of loop delay, and it shows in the step response and phase margin. Put it where the circuit has it.</p></div>
+</div>
+<aside>The canvas marks delayed inputs and registered outputs with z^-1. The feedback edge here closes from lf_vco.t back to spd.div.</aside>
+</section>
+</div>
+<div class="meta"><b>3 / 15</b> · The canvas marks delayed inputs and registered outputs with z^-1. The feedback edge here closes from lf_vco.t back to spd.div.</div>
+<div class="frame"><section id="kinds">
+<h2>Five wire kinds</h2>
+<table style="font-size:28px;">
+<tr><th style="width:16%;">Kind</th><th style="width:30%;">Carries</th><th style="width:22%;">Units</th><th style="width:32%;">Recorded and plotted</th></tr>
+<tr><td>time</td><td>absolute edge time</td><td>seconds</td><td>last pn_cycles → phase noise, dBc/Hz</td></tr>
+<tr><td>digital</td><td>a number (code, ±1, N)</td><td>÷ fullscale in plots</td><td>every cycle → dBFS/Hz</td></tr>
+<tr><td>voltage</td><td>a sampled voltage</td><td>volts</td><td>every cycle → dBV/Hz</td></tr>
+<tr><td>current</td><td>a current for the next interval</td><td>amperes</td><td>not recorded</td></tr>
+<tr><td>clock</td><td>(period, rms period jitter)</td><td>a tuple, seconds</td><td>not recorded; oscillator → divider</td></tr>
+</table>
+<div class="row" style="gap:40px;">
+<div class="card" style="flex:1;"><p class="num">TIME IS ABSOLUTE</p><p class="txt">Return t, not t − k·T. A delay adds to the edge: <span class="mono">return t + delay</span>.</p></div>
+<div class="card" style="flex:1;"><p class="num">CLOCK IS ONE TUPLE</p><p class="txt">A clock output returns <span class="mono">(T, jitter)</span> as a single value; the divider unpacks it.</p></div>
+<div class="card" style="flex:1;"><p class="num">TAP A TIME WIRE</p><p class="txt">Need a time wire every cycle? Copy it onto a digital wire with a one-line probe (validation/blocks/tap.py).</p></div>
+</div>
+<aside>Only digital and voltage outputs are stored every cycle. Time outputs are stored over the last pn_cycles cycles, which is what the phase-noise plots use.</aside>
+</section>
+</div>
+<div class="meta"><b>4 / 15</b> · Only digital and voltage outputs are stored every cycle. Time outputs are stored over the last pn_cycles cycles, which is what the phase-noise plots use.</div>
+<div class="frame"><section id="state">
+<h2>What b holds</h2>
+<div class="row" style="align-items:flex-start;">
+<div class="col">
+<div class="card"><p class="num">YOUR PARAMETERS</p><p class="txt"><span class="mono">b.gm</span>, <span class="mono">b.vref</span>: the params defaults, overridden by the values saved in the diagram.</p></div>
+<div class="card"><p class="num">YOUR STATE</p><p class="txt">Anything you set on b. Create it in reset(), update it in step(): <span class="mono">b.integ += b.alpha * e</span>.</p></div>
+<div class="card"><p class="num">PHASE-NOISE EDGES</p><p class="txt">Keep <span class="mono">b.edges</span> (a list of edge-time arrays) and the block gets a phase-noise plot, as divider and lf_vco do.</p></div>
+</div>
+<div class="col">
+<h3>b.sim, the run settings</h3>
+<table style="font-size:28px;">
+<tr><th style="width:34%;">Field</th><th>Meaning</th></tr>
+<tr><td>fref, tref</td><td>reference frequency, period</td></tr>
+<tr><td>n</td><td>cycles in this run</td></tr>
+<tr><td>k</td><td>this cycle, 0 … n−1</td></tr>
+<tr><td>rng</td><td>seeded numpy Generator</td></tr>
+<tr><td>pn_cycles</td><td>cycles kept for spectra</td></tr>
+</table>
+<p class="small">Draw noise from b.sim.rng only, so a seed reproduces a run.</p>
+</div>
+</div>
+</section>
+</div>
+<div class="meta"><b>5 / 15</b></div>
+<div class="frame"><section id="extras">
+<h2>Optional lines in the same file</h2>
+<table style="font-size:28px;">
+<tr><th style="width:36%;">Line</th><th>What it does</th></tr>
+<tr><td>defaults = {"N": 43}</td><td>value of an input with nothing wired to it (otherwise 0)</td></tr>
+<tr><td>fullscale = {"code": 2**19}</td><td>plot scale of a digital output; a number or a function of b</td></tr>
+<tr><td>delayed = ["e"]</td><td>these inputs read last cycle’s value</td></tr>
+<tr><td>registered = ["div"]</td><td>every reader sees this output one cycle later</td></tr>
+<tr><td>noise = {"jitter": 0.0}</td><td>noise parameters and the value that turns each off</td></tr>
+</table>
+<p class="lead" style="width:1600px;">Every run uses <b>noise</b> for its noise components: it re-runs the diagram once per entry, with every other entry at its off value.</p>
+</section>
+</div>
+<div class="meta"><b>6 / 15</b></div>
+<div class="frame"><section id="latency">
+<h2>delayed or registered: where the z⁻¹ sits</h2>
+<div class="row" style="align-items:stretch;">
+<div class="col card">
+<p class="num">DELAYED INPUT</p>
+<p class="code" style="background:#FBFCFE;">delayed = ["i"]</p>
+<p class="txt">This block reads the value its driver produced <b>last</b> cycle. Use it when the block acts on an earlier sample: lf_vco’s current comes from the previous sampling instant; the LMS uses the previous PD decision.</p>
+</div>
+<div class="col card">
+<p class="num">REGISTERED OUTPUT</p>
+<p class="code" style="background:#FBFCFE;">registered = ["div"]</p>
+<p class="txt">Every reader sees this output <b>one cycle later</b>. Use it when the output belongs to the next reference period: the divider edge computed in cycle k is compared with reference edge k+1.</p>
+</div>
+</div>
+<div class="card note"><p class="txt"><b>Check it.</b> In the validation, lf_vco’s delayed current gives exactly Gardner’s one-sample loop: the fitted closed-loop poles match the z-domain polynomial to 1e-5 in both sampling modes. An extra or missing z⁻¹ would move them visibly.</p></div>
+<aside>Rule of thumb: put the delay where the hardware has it. A sampler output that drives the next interval is a delayed input on the block that integrates it.</aside>
+</section>
+</div>
+<div class="meta"><b>7 / 15</b> · Rule of thumb: put the delay where the hardware has it. A sampler output that drives the next interval is a delayed input on the block that integrates it.</div>
+<div class="frame"><section id="noise">
+<h2>Noise sources: right level, right units</h2>
+<div class="row" style="align-items:flex-start; gap:48px;">
+<table style="font-size:26px; width:1000px;">
+<tr><th style="width:36%;">Source</th><th>Per-cycle draw</th></tr>
+<tr><td>white phase floor L (dBc/Hz)</td><td>edge jitter √(10^(L/10)·fref) / (2π fref)</td></tr>
+<tr><td>white FM, period jitter σ</td><td>σ per period, so L(f) = f0³σ² / f²</td></tr>
+<tr><td>sampler kT/C</td><td>voltage √(kT/C) on each sample</td></tr>
+<tr><td>DTC quantization</td><td>automatic; rms Tres / √12</td></tr>
+</table>
+<div class="col">
+<p class="code">def reset(b):<br>&#160;&#160;&#160;&#160;s = b.sim<br>&#160;&#160;&#160;&#160;b.z = (s.rng.standard_normal(s.n)<br>&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;* b.sigma).tolist()<br><br>def step(b, t):<br>&#160;&#160;&#160;&#160;return t + b.z[b.sim.k]</p>
+<p class="small">Pre-draw in reset() as a list: one draw per cycle, fast, reproducible.</p>
+</div>
+</div>
+<div class="card"><p class="txt"><b>Conventions in PLLSim:</b> L(f) is the one-sided Sφ/2, which equals the two-sided Sφ; jitter = √(2∫L df)/(2π f0). Add <span class="mono">noise = {"sigma": 0.0}</span> so each run’s noise components can switch the source off.</p></div>
+</section>
+</div>
+<div class="meta"><b>8 / 15</b></div>
+<div class="frame"><section id="ex1">
+<p class="eyebrow">EXAMPLE 1</p>
+<h2>A linear sampling PD in eight lines</h2>
+<div class="row" style="align-items:flex-start;">
+<p class="code" style="width:900px;"><span class="c">"""Linear sampling PD: v = vcm + kt*(div - ref)."""</span><br>import math<br><br>inputs&#160;= {"ref": "time", "div": "time"}<br>outputs = {"v": "voltage"}<br>params&#160;= {"kt": 2 * math.pi * 150e6 * 0.5,<br>&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;"vcm": 0.5}<br><br><span class="k">def</span> step(b, ref, div):<br>&#160;&#160;&#160;&#160;<span class="k">return</span> b.vcm + b.kt * (div - ref)</p>
+<div class="callouts">
+<div class="callout"><p class="t">kt = 2π·fref·amp</p><p class="d">The same gain as spd near lock, without the sine’s curvature.</p></div>
+<div class="callout"><p class="t">time in, voltage out</p><p class="d">Takes two absolute edge times and returns the held sample.</p></div>
+<div class="callout"><p class="t">no reset()</p><p class="d">A block without state or noise needs only step().</p></div>
+<div class="callout"><p class="t">what it was for</p><p class="d">Validation V3 swaps it in to see the ΔΣ noise pass a time-invariant loop (Riley 1993).</p></div>
+</div>
+</div>
+<aside>File: validation/blocks/lin_pd.py. The slide text was run and gives bit-identical output to the file.</aside>
+</section>
+</div>
+<div class="meta"><b>9 / 15</b> · File: validation/blocks/lin_pd.py. The slide text was run and gives bit-identical output to the file.</div>
+<div class="frame"><section id="ex2">
+<h2>Example 2 · Wu’s ramp SPD with a two-stage sampler</h2>
+<div class="row" style="align-items:flex-start; gap:48px;">
+<p class="code" style="width:1010px; font-size:24px; line-height:1.35; padding:24px 32px;">inputs&#160;= {"ref": "time", "div": "time"}<br>outputs = {"v": "voltage"}<br>params&#160;= {"kslope": 5e9, "vcm": 0.5, "vmax": 1.0,<br>&#160;&#160;&#160;"cs1": 200e-15, "cs2": 200e-15, "temp": 300.0,<br>&#160;&#160;&#160;"ktc": 1.0}<br>noise&#160;&#160;= {"ktc": 0.0}<br><span class="k">def</span> reset(b):<br>&#160;&#160;&#160;&#160;kT, n = 1.380649e-23 * b.temp, b.sim.n<br>&#160;&#160;&#160;&#160;g = b.sim.rng.standard_normal<br>&#160;&#160;&#160;&#160;b.n1 = (g(n) * (kT / b.cs1) ** .5 * b.ktc).tolist()<br>&#160;&#160;&#160;&#160;b.n2 = (g(n) * (kT / (b.cs1 + b.cs2)) ** .5<br>&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;* b.ktc).tolist()<br>&#160;&#160;&#160;&#160;b.lam, b.v2 = b.cs1 / (b.cs1 + b.cs2), b.vcm<br><span class="k">def</span> step(b, ref, div):<br>&#160;&#160;&#160;&#160;k = b.sim.k<br>&#160;&#160;&#160;&#160;v1 = min(max(b.vcm + b.kslope * (div - ref), 0),<br>&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;b.vmax) + b.n1[k]<br>&#160;&#160;&#160;&#160;b.v2 = b.lam * v1 + (1 - b.lam) * b.v2 + b.n2[k]<br>&#160;&#160;&#160;&#160;<span class="k">return</span> b.v2</p>
+<div class="callouts">
+<div class="callout"><p class="t">eq. 1</p><p class="d">K_SPD = K_slope/(2π fref): the ramp slope × time error.</p></div>
+<div class="callout"><p class="t">eq. 5</p><p class="d">Charge sharing cs1 → cs2 is the IIR v2 = λ·v1 + (1−λ)·v2, λ = cs1/(cs1+cs2).</p></div>
+<div class="callout"><p class="t">kT/C, twice</p><p class="d">kT/cs1 on the sample, kT/(cs1+cs2) left after sharing.</p></div>
+<div class="callout"><p class="t">ktc switch</p><p class="d">noise = {"ktc": 0} lets each run’s noise components isolate it.</p></div>
+</div>
+</div>
+<aside>W. Wu et al., IEEE JSSC 54(5), May 2019. File: validation/blocks/ramp_spd.py; this is its body with the docstring trimmed, run and checked bit-identical to the file.</aside>
+</section>
+</div>
+<div class="meta"><b>10 / 15</b> · W. Wu et al., IEEE JSSC 54(5), May 2019. File: validation/blocks/ramp_spd.py; this is its body with the docstring trimmed, run and checked bit-identical to the file.</div>
+<div class="frame"><section id="wire">
+<h2>Example 3 · Wire your block into a PLL and run it</h2>
+<div class="row" style="align-items:flex-start; gap:48px;">
+<p class="code" style="width:1040px; font-size:24px; line-height:1.35;">lib, _ = load_library("blocks")<br>lib["ramp_spd"] = load_block_file("validation/blocks/ramp_spd.py")<br><br>B = lambda i, t, **p: {"id": i, "type": t, "params": p}<br>W = lambda s, d: {"src": s.split("."), "dst": d.split(".")}<br>d = {"sim": {"fref": 104e6, "cycles": 60_000, "pn_cycles": 40_000},<br>&#160;"blocks": [B("ref", "reference", pn_dbc=-151),<br>&#160;&#160;&#160;&#160;B("spd", "ramp_spd", kslope=5e9),<br>&#160;&#160;&#160;&#160;B("gm", "gm", gm=1e-5),<br>&#160;&#160;&#160;&#160;B("vco", "lf_vco", r=4770, c1=222e-12, c2=0,<br>&#160;&#160;&#160;&#160;&#160;&#160;f0=60 * 104e6, kvco=100e6, jitter=3.5e-15),<br>&#160;&#160;&#160;&#160;B("n", "dsm", n_int=60, order=0)],<br>&#160;"wires": [W("ref.t", "spd.ref"), W("vco.t", "spd.div"),<br>&#160;&#160;&#160;&#160;W("spd.v", "gm.v"), W("gm.i", "vco.i"), W("n.N", "vco.N")]}<br><br>r = run(d, lib)<br>f, L, jit, f0 = phase_noise(r.edges["vco"], 10e3, 10e6)</p>
+<div class="callouts">
+<div class="callout"><p class="t">load_block_file</p><p class="d">Add a block from any folder to the library dict.</p></div>
+<div class="callout"><p class="t">"block.port"</p><p class="d">Wires name an output and an input; an input takes one driver.</p></div>
+<div class="callout"><p class="t">wire N</p><p class="d">lf_vco.N defaults to 43 when unwired: set it with a dsm, even at integer N.</p></div>
+<div class="callout"><p class="t">results</p><p class="d">r.signals, r.times, r.edges, r.blocks[id] (final state).</p></div>
+</div>
+</div>
+<aside>This ran as shown from the repo root: 6.24 GHz, about 121 fs from 10 kHz to 10 MHz at this short record. In the GUI the same diagram is built by dragging blocks; custom block files go in blocks/.</aside>
+</section>
+</div>
+<div class="meta"><b>11 / 15</b> · This ran as shown from the repo root: 6.24 GHz, about 121 fs from 10 kHz to 10 MHz at this short record. In the GUI the same diagram is built by dragging blocks; custom block files go in blocks/.</div>
+<div class="frame"><section id="testing">
+<h2>Test a block before you trust it</h2>
+<div class="row" style="gap:32px; align-items:stretch;">
+<div class="card in" style="flex:1; --i:0;"><p class="num">1 · ALONE</p><h3>Run it in a 2-block diagram</h3><p class="txt">Feed known inputs (a reference, a probe) and read r.signals. Check the sign, units and the value at lock.</p></div>
+<div class="card in" style="flex:1; --i:1;"><p class="num">2 · NOISE LEVEL</p><h3>Compare with the closed form</h3><p class="txt">One source on, the rest off. Compare band power with the formula, within the estimator scatter (V1, V5).</p></div>
+<div class="card in" style="flex:1; --i:2;"><p class="num">3 · DYNAMICS</p><h3>Step it, fit the poles</h3><p class="txt">Noise off, a tiny reference step (ref_step). The error must follow the z-domain loop you expect (V2).</p></div>
+<div class="card in" style="flex:1; --i:3;"><p class="num">4 · ATTRIBUTION</p><h3>Read the components</h3><p class="txt">Every run re-runs each noise entry alone (METRICS). They add up only in a linear loop: a gap points to a nonlinearity.</p></div>
+</div>
+<div class="card note"><p class="txt"><b>Keep the step small.</b> A large step leaves the linear range: the sine PD curves, and in reference sampling the sampling instant itself moves. Shrink it until the residual stops shrinking.</p></div>
+<aside>The validation/ folder has a script per check that can be copied as a template: v1_conventions (noise level), v2_gardner (step response and poles), v5_sampler_dtc (one source at a time).</aside>
+</section>
+</div>
+<div class="meta"><b>12 / 15</b> · The validation/ folder has a script per check that can be copied as a template: v1_conventions (noise level), v2_gardner (step response and poles), v5_sampler_dtc (one source at a time).</div>
+<div class="frame"><section id="traps">
+<h2>Traps the engine won’t catch for you</h2>
+<div class="row" style="gap:32px; align-items:stretch;">
+<div class="col" style="gap:24px;">
+<div class="card"><p class="num">MISSPELLED PARAMETER</p><p class="txt">A saved name not in params is dropped silently; the default runs. Check <span class="mono">r.blocks[id]</span> after a run.</p></div>
+<div class="card"><p class="num">RETURN COUNT AND ORDER</p><p class="txt">Return exactly one value per output, in the outputs order. A short tuple leaves the missing outputs at 0.</p></div>
+<div class="card"><p class="num">UNWIRED INPUTS</p><p class="txt">They take defaults (or 0). lf_vco.N is 43 unless a dsm drives it, whatever f0 says.</p></div>
+</div>
+<div class="col" style="gap:24px;">
+<div class="card"><p class="num">ALGEBRAIC LOOP MESSAGE</p><p class="txt">It says “registered=True / delay=True”; the file syntax is <span class="mono">registered = [...]</span>, <span class="mono">delayed = [...]</span>.</p></div>
+<div class="card"><p class="num">WHAT GETS RECORDED</p><p class="txt">digital and voltage: every cycle. time: last pn_cycles only. current and clock: never. Tap a wire if you need it.</p></div>
+<div class="card"><p class="num">LOAD ERRORS ARE RETURNED</p><p class="txt"><span class="mono">lib, errors = load_library(…)</span>: a broken file is left out of lib. Writing <span class="mono">lib, _</span> hides why.</p></div>
+</div>
+</div>
+<aside>Each trap was reproduced by running it: a misspelled gian parameter kept gain at 1.0; a block returning one value for two outputs left the second at 0.0 without an error; an algebraic loop between two blocks gave the message quoted here.</aside>
+</section>
+</div>
+<div class="meta"><b>13 / 15</b> · Each trap was reproduced by running it: a misspelled gian parameter kept gain at 1.0; a block returning one value for two outputs left the second at 0.0 without an error; an algebraic loop between two blocks gave the message quoted here.</div>
+<div class="frame"><section id="trust">
+<h2>What the engine has been checked against</h2>
+<table style="font-size:26px;">
+<tr><th style="width:8%;">Check</th><th style="width:34%;">Published reference</th><th style="width:22%;">Architecture</th><th>Result</th></tr>
+<tr><td>V1</td><td>white-FM limit; estimator rules</td><td>all</td><td>within 4σ; spur dBc rule exact</td></tr>
+<tr><td>V2</td><td>Gardner 1980, stability and poles</td><td>RS and SS</td><td>24/24 points, ≤ 1e-4</td></tr>
+<tr><td>V3</td><td>Riley et al., JSSC 1993, ΔΣ noise</td><td>RS fractional-N</td><td>within 4σ; one explained excess</td></tr>
+<tr><td>V4</td><td>Tertinek et al., TCAS-I 2010</td><td>bang-bang</td><td>8/8 within 4σ; worst +2.3 %</td></tr>
+<tr><td>V5</td><td>Gao, Sharma, Wu: kT/C and DTC QN</td><td>SS, RS, DTC</td><td>within 4σ</td></tr>
+<tr><td>V6</td><td>Wu et al., JSSC 2019, measured chip</td><td>DTC sampling PLL</td><td>doubler gains match; jitter 22 % low</td></tr>
+</table>
+<p class="lead" style="width:1600px;">Half of V6’s gap is non-white close-in reference noise, which no block models (all are white). A colored-noise source is a good first block to write.</p>
+<aside>Full report with figures: the PLLSim validation report artifact; scripts in validation/. The other half of V6’s gap sits near the loop bandwidth, where the paper’s loop zero is not published. V3’s excess is consistent with non-uniform sampling in fractional-N reference sampling; it shrinks as Tvco/T shrinks. An independent code review found no physics errors; in the GUI, read spur dBc with fs/nperseg, not the displayed resolution, or spurs read up to 3 dB low.</aside>
+</section>
+</div>
+<div class="meta"><b>14 / 15</b> · Full report with figures: the PLLSim validation report artifact; scripts in validation/. The other half of V6’s gap sits near the loop bandwidth, where the paper’s loop zero is not published. V3’s excess is consistent with non-uniform sampling in fractional-N reference sampling; it shrinks as Tvco/T shrinks. An independent code review found no physics errors; in the GUI, read spur dBc with fs/nperseg, not the displayed resolution, or spurs read up to 3 dB low.</div>
+<div class="frame"><section id="next">
+<h2>Templates to copy</h2>
+<table style="font-size:28px;">
+<tr><th style="width:40%;">File</th><th>Use it for</th></tr>
+<tr><td>blocks/gm.py, reference.py</td><td>the smallest stateless and noise-source blocks</td></tr>
+<tr><td>blocks/dlf.py, dsm.py</td><td>state kept on b across cycles</td></tr>
+<tr><td>blocks/divider.py</td><td>registered outputs, b.edges for phase noise</td></tr>
+<tr><td>validation/blocks/ramp_spd.py</td><td>a published circuit with two noise sources</td></tr>
+<tr><td>validation/blocks/lin_pd.py, tap.py</td><td>test fixtures: linear PD, time-wire probe</td></tr>
+<tr><td>validation/v2_gardner.py</td><td>step-response check against a z-domain model</td></tr>
+<tr><td>validation/v5_sampler_dtc.py</td><td>noise-level check against a closed form</td></tr>
+</table>
+<p class="small">README → “Writing a block” has the same rules in short form. The GUI’s New block type… (Ctrl+Shift+N) starts from the template on slide 2.</p>
+</section>
+</div>
+<div class="meta"><b>15 / 15</b></div>
+</div>
+<script>
+function fit() {
+  var s = Math.min(1, (window.innerWidth - 32) / 1920);
+  document.documentElement.style.setProperty('--s', s);
+}
+fit();
+window.addEventListener('resize', fit);
+</script>
+</body>
+</html>

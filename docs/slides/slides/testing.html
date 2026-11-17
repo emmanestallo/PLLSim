@@ -1,0 +1,11 @@
+<section id="testing">
+<h2>Test a block before you trust it</h2>
+<div class="row" style="gap:32px; align-items:stretch;">
+<div class="card in" style="flex:1; --i:0;"><p class="num">1 · ALONE</p><h3>Run it in a 2-block diagram</h3><p class="txt">Feed known inputs (a reference, a probe) and read r.signals. Check the sign, units and the value at lock.</p></div>
+<div class="card in" style="flex:1; --i:1;"><p class="num">2 · NOISE LEVEL</p><h3>Compare with the closed form</h3><p class="txt">One source on, the rest off. Compare band power with the formula, within the estimator scatter (V1, V5).</p></div>
+<div class="card in" style="flex:1; --i:2;"><p class="num">3 · DYNAMICS</p><h3>Step it, fit the poles</h3><p class="txt">Noise off, a tiny reference step (ref_step). The error must follow the z-domain loop you expect (V2).</p></div>
+<div class="card in" style="flex:1; --i:3;"><p class="num">4 · ATTRIBUTION</p><h3>Read the components</h3><p class="txt">Every run re-runs each noise entry alone (METRICS). They add up only in a linear loop: a gap points to a nonlinearity.</p></div>
+</div>
+<div class="card note"><p class="txt"><b>Keep the step small.</b> A large step leaves the linear range: the sine PD curves, and in reference sampling the sampling instant itself moves. Shrink it until the residual stops shrinking.</p></div>
+<aside>The validation/ folder has a script per check that can be copied as a template: v1_conventions (noise level), v2_gardner (step response and poles), v5_sampler_dtc (one source at a time).</aside>
+</section>

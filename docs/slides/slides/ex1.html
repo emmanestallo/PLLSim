@@ -1,0 +1,14 @@
+<section id="ex1">
+<p class="eyebrow">EXAMPLE 1</p>
+<h2>A linear sampling PD in eight lines</h2>
+<div class="row" style="align-items:flex-start;">
+<p class="code" style="width:900px;"><span class="c">"""Linear sampling PD: v = vcm + kt*(div - ref)."""</span><br>import math<br><br>inputs&#160;= {"ref": "time", "div": "time"}<br>outputs = {"v": "voltage"}<br>params&#160;= {"kt": 2 * math.pi * 150e6 * 0.5,<br>&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;"vcm": 0.5}<br><br><span class="k">def</span> step(b, ref, div):<br>&#160;&#160;&#160;&#160;<span class="k">return</span> b.vcm + b.kt * (div - ref)</p>
+<div class="callouts">
+<div class="callout"><p class="t">kt = 2π·fref·amp</p><p class="d">The same gain as spd near lock, without the sine’s curvature.</p></div>
+<div class="callout"><p class="t">time in, voltage out</p><p class="d">Takes two absolute edge times and returns the held sample.</p></div>
+<div class="callout"><p class="t">no reset()</p><p class="d">A block without state or noise needs only step().</p></div>
+<div class="callout"><p class="t">what it was for</p><p class="d">Validation V3 swaps it in to see the ΔΣ noise pass a time-invariant loop (Riley 1993).</p></div>
+</div>
+</div>
+<aside>File: validation/blocks/lin_pd.py. The slide text was run and gives bit-identical output to the file.</aside>
+</section>

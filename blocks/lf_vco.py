@@ -2,7 +2,7 @@
 
 Each step runs from one sampling instant to the next:
 - Sub-sampling: wire `stop` to the reference. The interval ends at the reference edge, and `phi` is the VCO phase there (cycles, 0..1; the VCO edge is at phi = 0). Feed phi to an sspd.
-- Reference sampling: leave `stop` unconnected. The interval ends at the N-th VCO edge, which is the divider edge on `t`. Feed t to an spd as its div input.
+- Reference sampling: leave `stop` unconnected. The interval ends at the N-th VCO edge, which is the divider edge on `t`. Feed t to an spd as its div input. N may be a half-integer (N + 0.5): the interval then ends half a period later, on the falling edge of an ideal 50 %-duty VCO (the half-period divider of DTC range reduction).
 The current i (from gm) flows for tp seconds from the sampling instant (tp = 0: the whole interval). The filter is C2 in parallel with R + C1, plus an optional R3-C3 section in front of the VCO (r3 = 0: none). VCO: f = f0 + kvco (v - v0). jitter is the rms period jitter per VCO cycle (white FM, L = f0^3 jitter^2 / f^2).
 Every VCO edge in the last pn_cycles cycles is kept for the phase-noise plot. v is the control voltage at the sampling instant.
 """
@@ -44,7 +44,7 @@ def step(b, i, stop, N):
         dn = b.z[k] * math.sqrt(b.rate * s1)
         theta1 = b.theta + dth + dn
     else:
-        theta1 = float(int(N))
+        theta1 = float(N)                     # a half-integer N ends on the falling edge (50 % duty)
         s1 = loop.cross(b.y, i, tp, b.theta, theta1, b.slast, b.z[k], b.rate)
         y1, _, _ = loop.run(b.y, i, tp, s1)
         dn = b.z[k] * math.sqrt(b.rate * s1)

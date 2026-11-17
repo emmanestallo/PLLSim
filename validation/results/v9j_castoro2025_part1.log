@@ -1,0 +1,16 @@
+=== V9j  Castoro et al., JSSC (Fig. 4 / Fig. 10 simulation inputs): f0 10.00006 GHz, spur 60.01 kHz, a2 -0.030, ref 250 fs, DCO 1.26 fs/period, beta 2.500
+part 1: linear PD
+  MASH 1-1 code range -0.999 .. 0.999; dtc a2 -0.030, swept-code bow 1.25 ps pp
+  single       : h1..h3   -47.9   -59.7   -66.4 dBc, worst -47.9 dBc at 60 kHz, discrete 94.4 fs
+  aligned      : h1..h3   -47.9   -59.7   -66.4 dBc, worst -47.9 dBc at 60 kHz, discrete 94.4 fs
+  120          : h1..h3     nan     nan   -66.4 dBc, worst -66.4 dBc at 180 kHz, discrete 11.3 fs
+  120 mismatch : h1..h3   -72.7   -84.5   -66.4 dBc, worst -66.4 dBc at 180 kHz, discrete 12.5 fs
+PASS  lin C1 conventional h1 vs -49.3 dBc                  -47.9 dBc
+PASS  lin C2 conventional h2 vs -60.6 dBc                  -59.7 dBc
+PASS  lin C3 conventional discrete jitter vs 103 fs        94.4 fs
+FAIL  lin C4 120 deg worst residual vs -68.4 dBc, at h3    -66.4 dBc at 180 kHz
+FAIL  lin C5 120 deg discrete jitter vs 18 fs              11.3 fs
+PASS  lin C6 mismatch residual h1 vs -74.0 dBc             -72.7 dBc
+FAIL  lin C7 mismatch residual h2 <= -89 dBc               -84.5 dBc
+(29 s)
+4 pass, 0 open, 3 fail

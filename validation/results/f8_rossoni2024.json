@@ -1,0 +1,101 @@
+{
+ "rows": [
+  [
+   "B1 |H| vs hand within 0.5 dB in band; -3 dB, crossover within 15 %",
+   "PASS",
+   "in band +0.07 dB; -3 dB 2.56 vs 2.76 MHz; crossover 2.26 vs 2.39 MHz"
+  ],
+  [
+   "B2 sigma_PD in PLLSim vs hand (15 %)",
+   "PASS",
+   "107 vs 104 fs"
+  ],
+  [
+   "N1 ideal DTC: PLLSim vs hand, PN at 100 kHz / 1 MHz within 1.5 dB; jitter within 15 %",
+   "PASS",
+   "PN -125.6 / -123.0 vs hand -126.4 / -123.2 dBc/Hz; jitter 35.4 vs 35.1 fs"
+  ],
+  [
+   "N2 PLLSim vs chip (reported)",
+   "INFO",
+   "chip minus PLLSim at 10k / 100k / 1M / 10M: +15.3 +10.5 +2.9 -2.7 dB; jitter 35.4 vs 50.5 fs (random)"
+  ],
+  [
+   "S1 ACZ OFF: lines at 61 and 122 kHz",
+   "PASS",
+   "61.0 kHz, 122.1 kHz"
+  ],
+  [
+   "T1 ACZ ON: the 61 kHz line drops by more than 6 dB",
+   "PASS",
+   "12.2 dB lower (chip, 3.8 kHz channel: 15.4 dB)"
+  ],
+  [
+   "L1 LMS from 0.9 settles to 1/(1+s) of the measured INL within 0.5 %",
+   "PASS",
+   "final 1.0004 vs 1.0005; settled (1 %) by cycle 227,500"
+  ]
+ ],
+ "design": {
+  "beta": 1.6887598599570568,
+  "sig_pd": 1.039405785485433e-13,
+  "fbw": 2755524.5602430142
+ },
+ "bw": {
+  "pllsim_3db": 2556424.2106504412,
+  "pllsim_cross": 2260362.9933133335,
+  "hand_3db": 2755524.9460982494,
+  "hand_cross": 2387336.435892239,
+  "inband_db": 0.07319176717502437
+ },
+ "noise": {
+  "pn": [
+   -125.634938458431,
+   -125.55743691842208,
+   -122.95282383657755,
+   -135.5693043985024
+  ],
+  "hand": [
+   -126.42079009871387,
+   -123.17296292560201
+  ],
+  "j": 3.5406915555030174e-14,
+  "j_hand": 3.514930245674773e-14,
+  "chip": {
+   "mk": [
+    -110.33,
+    -115.02,
+    -120.03,
+    -138.25
+   ],
+   "j": 50.5
+  }
+ },
+ "acz_drop": 12.206444949218351,
+ "lms": {
+  "final": 1.00041495247314,
+  "hand": 1.0004523238959602
+ },
+ "lines_off": [
+  [
+   61035.15624999999,
+   -49.438087594503514
+  ],
+  [
+   305175.78124999994,
+   -64.69129372636499
+  ],
+  [
+   122070.31249999999,
+   -69.33742237895815
+  ],
+  [
+   610351.5624999999,
+   -72.62837783107257
+  ],
+  [
+   183105.46874999997,
+   -73.09991487556867
+  ]
+ ]
+}

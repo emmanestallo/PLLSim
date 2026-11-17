@@ -1,0 +1,21 @@
+=== F11 Wu JSSC 2021: crossover 0.836 MHz (-3 dB 1.2 MHz), white at the PD 295 fs (XO 257, DTC 102, quantization 90, kT/C 50), VCO 1.36 fs/period, LMS target 1.0159
+  ran main (8 s)
+  ran near off (17 s)
+  ran near on (25 s)
+  ran 5.2 on (33 s)
+  ran 5.2 off (42 s)
+  ran 6.2 off (50 s)
+  ran 6.2 off ideal (59 s)
+  output time error rms 60 fs (sanity: sub-ps)
+PASS  B1 |H| vs hand in band (10-200 kHz) within 0.3 dB; -3 dB, crossover within 10 % in band -0.14 dB; -3 dB 1.27 vs 1.27 MHz; crossover 0.82 vs 0.79 MHz
+PASS  B2 PLLSim -3 dB vs paper 1.2 MHz (15 %)                      1.27 MHz
+PASS  N1 PLLSim vs hand: PN at 100k / 1M / 10M within 1 dB, jitter within 10 % PN diff -0.59 -0.57 +0.02 dB; jitter 59.6 vs hand 59.6 fs
+INFO  N2 PLLSim vs chip (reported)                                 59.6 fs vs chip 83.4 fs; chip minus PLLSim at 100k / 1M / 10M: +6.7 +3.3 -0.1 dB
+  near off: expected 300, 600, 900 kHz; found 300.0, 600.0, 900.0; strongest lines 300.0, 1204.7, 600.0, 2409.4 kHz
+  near on: expected 600, 1200, 1800 kHz; found 600.0, 1202.3, -; strongest lines 1202.3, 600.0, 2404.7, 3607.0 kHz
+PASS  S1 spurs at k x 300 kHz (RR off) and k x 600 kHz (RR on), first two harmonics RR off yes, RR on yes
+PASS  L1 LMS from 0.9 settles to 1/(1+a2) = 1.0159 within 0.5 %    final 1.0158, settled (1 %) by cycle 205,400
+  diagnostic: 6.2 GHz without RR, ideal DTC: 58 fs (with the INL 80, with RR 60): clipping is not the cause; the INL over the doubled code range is
+FAIL  T1 range reduction: 5.2 GHz jitter falls > 2x; 6.2 GHz within 25 % 5.2 GHz 204 -> 60 fs (chip 259 -> 84); 6.2 GHz 80 -> 60 (85 -> 81)
+(60 s)
+5 pass, 0 open, 1 fail

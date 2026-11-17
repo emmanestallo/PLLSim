@@ -1,0 +1,12 @@
+=== F10 Moleri JSSC 2026: DTC white 85 fs, chopped INL 71 fs, chopped flicker 15 fs -> sources 112 fs; DCO 1.53 fs/period (virtual); hand sigma_PD 130 fs, beta 1.476; LMS target 1.0138
+  ran chopping ON (15 s)
+PASS  B1 |H| vs hand in band within 0.5 dB; -3 dB and crossover within 15 % in band +0.12 dB; -3 dB 0.95 vs 1.00 MHz; crossover 0.90 vs 0.81 MHz
+PASS  B2 sigma_PD in PLLSim vs hand (15 %)                         148 vs 130 fs
+PASS  N1 ON: PLLSim vs hand, PN at 100 kHz / 1 MHz within 1.5 dB; jitter within 15 % PN -117.2 / -114.7 vs hand -117.8 / -115.0 dBc/Hz (9.275 GHz); jitter 73.0 vs 69.9 fs
+INFO  N2 ON: PLLSim vs chip (reported)                             chip minus PLLSim at 10k / 100k / 1M / 10M: +12.2 +6.0 -1.1 -0.4 dB; jitter 73.0 vs 79.3 fs
+  ran chopping OFF (30 s)
+PASS  S1 OFF: lines at k x 42.7 kHz, first two harmonics           42.7 kHz, 85.4 kHz, -
+PASS  T1 ON: no 42.7 kHz line; 1 kHz PN lower with chopping        line gone; 1 kHz ON - OFF -19.3 dB (hand -21.2, chip -3.8)
+PASS  L1 LMS from 0.9 settles to 1/(1+a2) within 0.5 % (ON and OFF) ON 1.0138, OFF 1.0136 vs 1.0138; settled (1 %) by cycle 263,500 / 255,500
+(31 s)
+6 pass, 0 fail (N2 reported)

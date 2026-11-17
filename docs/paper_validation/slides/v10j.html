@@ -1,0 +1,28 @@
+<section id="v10j" style="gap:18px; padding-top:88px;">
+<p class="eyebrow">V10j · MOLERI ET AL., JSSC 2026 · AUTHORS’ SIMULATION INPUTS, MEASURED STATIC INL, DTC FLICKER</p>
+<h2>Authors’ sims 9 of 9; the chip spur is dynamic INL</h2>
+<div class="row" style="gap:36px; align-items:flex-start;">
+<div class="col" style="gap:14px; width:900px;">
+<img class="fig" src="figures/v10j_moleri2026_part1.png" style="width:827px; height:310px;" alt="Authors' INL-only and flicker-only simulations reproduced: phase noise with and without chopping">
+<table style="font-size:20px;">
+<tr><th>Authors’ simulation (Sec. III, V-A)</th><th>Paper</th><th>PLLSim</th><th></th></tr>
+<tr><td>Even INL: worst spur / jitter / chopped jitter</td><td>−52.9 dBc / 57.2 / 20.7 fs</td><td>−52.7 / 58.7 / 20.9</td><td><span class="pill pass">3 PASS</span></td></tr>
+<tr><td>Full INL: spur, chopped spur, jitter OFF / ON</td><td>−52.8 / −68.0 dBc; 57.9 / 22.8 fs</td><td>−52.6 / −68.0; 59.5 / 23.1</td><td><span class="pill pass">3 PASS</span></td></tr>
+<tr><td>DTC flicker: jitter OFF · <i>fixes the carrier</i> / chopped</td><td>18.1 / 3.6 fs</td><td>19.9 / 3.7</td><td><span class="pill pass">2 PASS</span></td></tr>
+<tr><td>Static INL, 342 kHz channel: linear / closed loop</td><td>−60.5 dBc</td><td>−59.5 / −58.5</td><td><span class="pill pass">2 PASS</span></td></tr>
+</table>
+</div>
+<div class="col" style="gap:14px; width:700px;">
+<table style="font-size:20px;">
+<tr><th>Chip (closed loop)</th><th>Chip</th><th>PLLSim</th><th></th></tr>
+<tr><td>Jitter, chopping OFF (±10 %)</td><td>93.0 fs</td><td>82.1</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>PN at 1 MHz, ON − OFF (±1 dB)</td><td>+1.6 dB</td><td>+0.2</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>PN at 1 kHz, ON − OFF (±1.5 dB)</td><td>−3.8 dB</td><td>−7.9</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td><i>rerun, Sec. V-A flicker (after the fact)</i></td><td>−3.8 dB</td><td>−4.1</td><td><span class="pill pass">PASS</span></td></tr>
+</table>
+<p class="kv"><b>Why the spur fails:</b> the journal says the −52.0 dBc spur comes from <i>dynamic</i> INL (bondwire supply ripple, memory, 457 fs pp). The measured <i>static</i> INL (359.5 fs pp) gives −58.2 dBc here. The spur shortfall accounts for the OFF-jitter miss. The missing memory spread is the likely cause of the 1 MHz miss: chopped static INL is only ≈ 80 fs of white noise. The digest run’s fitted 0.7 ps INL was standing in for the dynamic part.</p>
+<p class="kv"><b>Flicker:</b> the paper gives two levels 5 dB apart. Sec. III uses −135 dBc/Hz at 1 kHz, “consistent with” DTC simulations. Sec. V-A gives a −163 dBc/Hz floor with a 200 kHz corner, i.e. −140. Run 1 used −135; −140 gives −4.1 dB. I found the second value after run 1.</p>
+</div>
+</div>
+<aside>Part 1 feeds the authors' stated inputs (MASH 1-1 code from PLLSim's dsm block, the cubic INL fit a0..a3 at T_fix = 180 ps, the offset removed by an ideal OOC) through a 1 MHz second-order low-pass (shape assumed) and reads lines with the same discrete-jitter rule as everywhere else. The carrier of the -135 dBc/Hz flicker is not stated: the 175 MHz DTC edge gives 19.9 fs (paper 18.1), the 9.275 GHz carrier would give 0.4 fs, so A7 only fixes that reading. Part 2 is V10's closed loop with the measured INL (a2 = -0.0136, no longer fitted) and the DTC flicker riding on the DTC. Its calibration bracket collapsed: only sigma_w = 0 fits the 1 MHz marker (-0.73 dB), so corners A and B are the same point. Part 3 changes only the flicker level, with the calibration frozen. Script: validation/v10j_moleri2026.py.</aside>
+</section>

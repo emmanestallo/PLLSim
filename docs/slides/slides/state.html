@@ -1,0 +1,22 @@
+<section id="state">
+<h2>What b holds</h2>
+<div class="row" style="align-items:flex-start;">
+<div class="col">
+<div class="card"><p class="num">YOUR PARAMETERS</p><p class="txt"><span class="mono">b.gm</span>, <span class="mono">b.vref</span>: the params defaults, overridden by the values saved in the diagram.</p></div>
+<div class="card"><p class="num">YOUR STATE</p><p class="txt">Anything you set on b. Create it in reset(), update it in step(): <span class="mono">b.integ += b.alpha * e</span>.</p></div>
+<div class="card"><p class="num">PHASE-NOISE EDGES</p><p class="txt">Keep <span class="mono">b.edges</span> (a list of edge-time arrays) and the block gets a phase-noise plot, as divider and lf_vco do.</p></div>
+</div>
+<div class="col">
+<h3>b.sim, the run settings</h3>
+<table style="font-size:28px;">
+<tr><th style="width:34%;">Field</th><th>Meaning</th></tr>
+<tr><td>fref, tref</td><td>reference frequency, period</td></tr>
+<tr><td>n</td><td>cycles in this run</td></tr>
+<tr><td>k</td><td>this cycle, 0 … n−1</td></tr>
+<tr><td>rng</td><td>seeded numpy Generator</td></tr>
+<tr><td>pn_cycles</td><td>cycles kept for spectra</td></tr>
+</table>
+<p class="small">Draw noise from b.sim.rng only, so a seed reproduces a run.</p>
+</div>
+</div>
+</section>

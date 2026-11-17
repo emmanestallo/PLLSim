@@ -1,0 +1,19 @@
+<section id="v10" style="gap:24px; padding-top:100px;">
+<p class="eyebrow">V10 · MOLERI ET AL., VLSI 2024 · 9.275 GHz DTC BANG-BANG PLL WITH DTC CHOPPING</p>
+<h2>Chopping removes the spur; the 1 MHz change is missed</h2>
+<div class="row" style="gap:40px; align-items:flex-start;">
+<img class="fig" src="figures/v10_moleri2024.png" style="width:900px; height:560px;" alt="PLLSim phase noise with chopping off and on, two corners, and the measured markers">
+<div class="col" style="gap:18px;">
+<table style="font-size:23px;">
+<tr><th>Prediction</th><th>Chip</th><th>A / B</th><th></th></tr>
+<tr><td>Jitter, chopping OFF (±10 %) · <i>from a fit</i></td><td>93.0 fs</td><td>94.8 / 98.8</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>42.7 kHz line, ON (≤ −62.6) · <i>by construction</i></td><td>−63.6</td><td>gone / −91.6</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td><b>PN at 1 MHz, ON − OFF (±1 dB)</b></td><td>+1.6 dB</td><td>+0.3 / +0.2</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>Jitter ON (calibrated)</td><td>79.3 fs</td><td>76.0 / 80.1</td><td></td></tr>
+</table>
+<p class="kv"><b>Model:</b> two core DTCs (+code on the reference, −code on the divider) and a random switch. The INL is a pure parabola sized to the −52.0 dBc OFF line on the 9.275 GHz carrier (≈ 0.7 ps pp). Range reduction is modelled as a virtual DCO at 2 f₀.</p>
+<p class="kv"><b>Reading:</b> the OFF jitter mostly follows from the fitted line (≈ 61 of 93 fs); the one discriminating check, the 1 MHz rise, fails.</p>
+</div>
+</div>
+<aside>The paper's spot-noise table is trace 1, which its integrated-noise table identifies as chopping ON (79.262 fs; trace 2 is OFF, 93.045 fs). So the random part is calibrated on the ON state (with a first-guess INL), then the INL bow is fitted to the OFF line, and the OFF state is predicted. Corner A: no white PD noise, h/f^0.32, beta 4; corner B: 300 fs white, h/f^0.56, beta 4; both miss the 1 MHz marker by 0.9-1.1 dB. Run 1 (kept in validation/results) read the line on the virtual 18.55 GHz carrier, 6 dB high, so its INL was half size, and calibrated on the ON trace as if it were OFF; the independent review caught both.</aside>
+</section>

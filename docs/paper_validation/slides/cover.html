@@ -1,0 +1,8 @@
+<section id="cover" style="justify-content:center; gap:36px;">
+<div class="bar in" style="--i:0"></div>
+<p class="eyebrow in" style="--i:1">PLLSIM · FUNCTIONAL VALIDATION · FIVE PUBLISHED DTC PLLs</p>
+<h1 class="in" style="--i:2; width:1600px;">Does PLLSim behave like the published loops?</h1>
+<p class="lead in" style="--i:3; width:1500px;">Three DTC bang-bang PLLs and two DTC sampling PLLs, rebuilt from their ISSCC / JSSC papers with only the noise sources a designer can compute by hand. For each: the loop bandwidth, the noise against a hand budget, where the spurs sit, whether the LMS locks, and whether the paper’s technique does what it claims.</p>
+<p class="small in" style="--i:4">Scripts: validation/f8_rossoni2024.py … f12_mercandelli2022.py · results: validation/results/f*_*.json · November 2026</p>
+<aside>Not checked, on purpose: spur levels and exact measured numbers, which depend on real-world imperfections (dynamic INL, supply coupling, mismatch) that a simple model leaves out. Every number on these slides comes from the result files the scripts write; tolerances were fixed in each script before its first run, and the read-out fixes made after a first run are recorded in the script docstrings.</aside>
+</section>

@@ -1,0 +1,93 @@
+{
+ "rows": [
+  [
+   "B1 one path: |H| vs hand within 0.5 dB in band; -3 dB, crossover within 15 %",
+   "PASS",
+   "in band -0.13 dB; -3 dB 1.24 vs 1.27 MHz; crossover 0.97 vs 1.01 MHz"
+  ],
+  [
+   "B2 sigma_PD in PLLSim vs hand (15 %)",
+   "PASS",
+   "256 vs 253 fs"
+  ],
+  [
+   "N1 one path: PLLSim vs hand, PN at 100 kHz / 1 MHz within 1.5 dB; jitter within 15 %",
+   "PASS",
+   "PN -116.5 / -116.3 vs hand -117.4 / -116.4 dBc/Hz; jitter 54.2 vs 54.0 fs"
+  ],
+  [
+   "T1 averaging: in-band drop, 3 aligned paths vs 1, within 1 dB of hand",
+   "PASS",
+   "3.15 dB vs hand 2.96 dB (white sources alone 4.59; PD jitter 261 / 259 fs); chip: about 4.8 dB"
+  ],
+  [
+   "S1 one path: lines at 60, 120, 180 kHz",
+   "FAIL",
+   "60.1, 120.2, - kHz"
+  ],
+  [
+   "T2 120 deg: 60 and 120 kHz lines gone, 180 kHz line stays",
+   "PASS",
+   "60: gone, 120: gone, 180: present"
+  ],
+  [
+   "L1 LMS gains (1 path; 3 paths) from 0.9 settle to 1/(1+2 a2 G) within 0.5 %",
+   "PASS",
+   "1.0253 1.0255 1.0255 1.0255 vs 1.0256; settled (1 %) by cycle 289,000"
+  ]
+ ],
+ "design": {
+  "beta": 1.9047823515539164,
+  "sig_pd": 2.5263979942481035e-13
+ },
+ "bw": {
+  "pllsim_3db": 1240864.5311934662,
+  "pllsim_cross": 969752.3114511771,
+  "hand_3db": 1269999.4695080533,
+  "hand_cross": 1005703.674486299,
+  "inband_db": -0.12584532797504938
+ },
+ "noise": {
+  "pn": [
+   -116.53433815391952,
+   -116.30302147484662
+  ],
+  "hand": [
+   -117.36297234515104,
+   -116.42451068093519
+  ],
+  "j": 5.418139622662905e-14,
+  "j_hand": 5.40302920769521e-14
+ },
+ "averaging": {
+  "drop": 3.151437937082008,
+  "hand": 2.9564140768859346,
+  "white_only": 4.592371774890199,
+  "chip": 4.8
+ },
+ "lms": {
+  "final": [
+   1.025346612785871,
+   1.0254505431502694,
+   1.0254794147037174,
+   1.0254946150546098
+  ],
+  "hand": 1.0256408678327236
+ },
+ "lines_single": [
+  [
+   60081.48193359374,
+   -45.6277888965337
+  ],
+  [
+   120162.96386718749,
+   -69.41839100861532
+  ]
+ ],
+ "lines_120": [
+  [
+   180244.44580078122,
+   -71.13024116416024
+  ]
+ ]
+}

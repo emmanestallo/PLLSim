@@ -1,0 +1,22 @@
+=== V11j  Wu et al., JSSC 2021 (journal values): BW 1.2 MHz, XO 257 fs/edge, DTC 102 fs/edge, VCO 1.36 fs/period
+  C2 pole 1.5 fc: white 474 fs (XO 257), 1/f h 3.3e-28 -> marker err +0.05 +0.22 -3.92 -0.34, IPN(100M) 110.7 fs
+  C2 pole 2.0 fc: white 479 fs (XO 257), 1/f h 3.3e-28 -> marker err +0.09 +0.18 -3.36 -0.90, IPN(100M) 109.8 fs
+  C2 pole 3.0 fc: white 478 fs (XO 257), 1/f h 3.36e-28 -> marker err +0.07 +0.17 -2.62 -2.06, IPN(100M) 108.1 fs
+  C2 pole 4.0 fc: white 479 fs (XO 257), 1/f h 3.41e-28 -> marker err +0.08 +0.11 -2.28 -3.16, IPN(100M) 107.6 fs
+  C2 pole 6.0 fc: white 479 fs (XO 257), 1/f h 3.41e-28 -> marker err +0.09 +0.10 -1.92 -4.86, IPN(100M) 106.8 fs
+  frozen: C2 pole 6.0 fc, reference-path white 479 fs, 1/f h 3.41e-28
+FAIL  P1 IPN dual core vs 83.4 fs (+-15 %)                       106.8 fs
+FAIL  P2 IPN one core vs 96.3 fs (+-10 %)                        111.6 fs; step +0.38 dB vs +1.25 dB
+FAIL  P3 PN at 10 MHz vs -149.0 dBc/Hz (+-2 dB)                  -144.14 dBc/Hz
+  fvco (MHz)            5200   5400   5600   5800   6000   6200   6400   6600   6800   7000
+  RR on   PLLSim       107.1  105.7  105.6  107.2  105.9  106.7  111.8  106.1  106.3  106.4
+  RR on   measured      84.0   80.0   81.0   83.0   86.0   81.0   86.0   85.0   88.0   93.0
+  RR off  corner A     294.6  220.1  203.9  151.1  114.2  122.4  163.6  109.5  114.7  120.0
+  RR off  corner B     220.1  169.8  138.4  121.2  108.2  119.8  157.2  110.7  115.0  118.5
+  RR off  measured     259.0  226.0  167.0  121.0   96.0   85.0   87.0  107.0  119.0  117.0
+FAIL  P4 range reduction on, 10 channels within 15 %             worst 32.1 %
+PASS  P5 RR off 5.2-6.0 GHz inside the A..B bracket (+-15 %)     5200:in 5400:in 5600:in 5800:in 6000:in
+PASS  P6 RR off 6.6-7.0 GHz within 15 % (with the full-range INL) worst: A 3.6 %, B 3.4 %
+plot: /home/ej/Documents/GitHub/PLLSim/validation/figures/v11j_wu2021.png
+(490 s)
+2 pass, 0 open, 4 fail

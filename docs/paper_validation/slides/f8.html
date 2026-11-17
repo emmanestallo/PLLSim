@@ -1,0 +1,16 @@
+<section id="f8" style="gap:12px; padding-top:72px;">
+<p class="eyebrow">V8 · ROSSONI, ISSCC / JSSC 2024 · 8.75 GHZ DTC BANG-BANG PLL, REVERSE-CONCAVITY DTC WITH ACZ</p>
+<h2>Loop, noise, LMS as hand model; ACZ drops the spur</h2>
+<img class="fig" src="figures/f8_rossoni2024.png" style="width:1660px; height:341px;" alt="V8: loop transfer measured in PLLSim against the hand model, phase noise from hand-calculable sources, and LMS or technique panel">
+<table style="font-size:16px; width:1660px;">
+<tr><th style="width:17%;">Check</th><th>PLLSim result (tolerance in the script, fixed before the run)</th><th style="width:7%;"></th></tr>
+<tr><td>Loop vs hand model</td><td class='small'>in band +0.07 dB; -3 dB 2.56 vs 2.76 MHz; crossover 2.26 vs 2.39 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>PD jitter vs hand</td><td class='small'>107 vs 104 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs hand budget</td><td class='small'>PN -125.6 / -123.0 vs hand -126.4 / -123.2 dBc/Hz; jitter 35.4 vs 35.1 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs chip</td><td class='small'>chip minus PLLSim at 10k / 100k / 1M / 10M: +15.3 +10.5 +2.9 -2.7 dB; jitter 35.4 vs 50.5 fs (random)</td><td><span class="pill open">INFO</span></td></tr>
+<tr><td>Spur positions</td><td class='small'>61.0 kHz, 122.1 kHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>ACZ off → on</td><td class='small'>12.2 dB lower (chip, 3.8 kHz channel: 15.4 dB)</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>LMS lock</td><td class='small'>final 1.0004 vs 1.0005; settled (1 %) by cycle 227,500</td><td><span class="pill pass">PASS</span></td></tr>
+</table>
+<aside>No bandwidth or loop gains are published: the loop is designed for the hand minimum-jitter bandwidth (2.76 MHz), so only PLLSim against the hand model is checked. The ACZ loop itself is not modelled; its two converged states are the measured INL tables. Hand sources: DTC floor 101 fs, DCO from the 10 MHz marker. 6 pass, 0 fail. Script: validation/f8_rossoni2024.py; results: validation/results/f8_rossoni2024.json.</aside>
+</section>

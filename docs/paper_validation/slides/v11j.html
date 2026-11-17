@@ -1,0 +1,21 @@
+<section id="v11j" style="gap:20px; padding-top:90px;">
+<p class="eyebrow">V11j · WU ET AL., JSSC 2021 · BANDWIDTH, XO / DTC / VCO NOISE AND DTC INL FROM THE JOURNAL</p>
+<h2>−3 dB reading: noise checks pass narrowly, RR off misses</h2>
+<div class="row" style="gap:36px; align-items:center;">
+<img class="fig" src="figures/v11j_wu2021_bw3db.png" style="width:1132px; height:410px;" alt="Run 2: PLLSim phase noise at 6.2 GHz, dual and single core, with the markers; jitter against fvco with and without range reduction, measured and PLLSim">
+<div class="col" style="gap:12px; width:492px; font-size:22px;">
+<p class="kv"><b>Run 1</b> took 1.2 MHz as the open-loop crossover. No C2 pole met the 1 MHz marker (≥ 1.9 dB high), so <b>none of it is scored</b>.</p>
+<p class="kv"><b>Run 2</b> reads it as the closed-loop −3 dB bandwidth (crossover ≈ 0.86 MHz). That reading was chosen after run 1 failed, so run 2 is <b>reported apart</b>.</p>
+<p class="kv"><b>Left over:</b> the in-band noise needs 458 fs at the reference, against 276 fs from the published XO and DTC.</p>
+</div>
+</div>
+<table style="font-size:20px; width:1660px;">
+<tr><th>Prediction</th><th>Chip</th><th>Run 1: crossover</th><th>Run 2: −3 dB</th><th></th></tr>
+<tr><td>IPN, dual / one core (±15 / ±10 %)</td><td>83.4 / 96.3 fs</td><td>106.8 / 111.6</td><td>93.1 / 100.3</td><td><span class="pill pass">2 PASS</span></td></tr>
+<tr><td>PN at 10 MHz (±2 dB)</td><td>−149.0</td><td>−144.1</td><td>−147.2</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Range reduction on, 10 channels (±15 %)</td><td>80–93 fs</td><td>worst 32 %</td><td>worst 14.9 %</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>RR off, 5.2–6.0 GHz inside the A..B bracket</td><td>Fig. 18(b)</td><td>5 of 5</td><td>4 of 5 (5.4 GHz out)</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>RR off, 6.6–7.0 GHz (±15 %)</td><td>107–119 fs</td><td>3.6 / 3.4 %</td><td>16.2 / 16.0 %</td><td><span class="pill fail">FAIL</span></td></tr>
+</table>
+<aside>Journal inputs: loop bandwidth 1.2 MHz (which bandwidth is not said), XO floor -160 dBc/Hz at 76.8 MHz (257 fs per sample after doubling), DTC -162 dBc/Hz at 153.6 MHz (102 fs per edge), dual-core VCO -149.6 dBc/Hz at 10 MHz at 3 GHz, DTC INL an inverted parabola of 4 LSB pp, code centred with and without range reduction. Bracketed: DTC full scale 320 / 338 ps and sampler linear range +-100 / +-30 ps (corners A / B). Calibrated at 6.2 GHz with range reduction on: reference-path white + 1/f to the 10 k / 100 kHz markers, and a C2 pole on a grid, to the 1 MHz marker. Run 2's calibration meets 10 k, 100 k and 1 MHz within 0.5 dB (1 MHz -0.29 dB at the 6 fc pole). Its passes are narrow: range reduction on 14.9 % against a 15 % tolerance, 10 MHz 1.85 dB against 2 dB. Run 1's rule also let the 10 MHz marker go unchecked; its RR-off passes are not counted, because its base jitter was 28 % high. Both runs show a bump at 6.4 GHz without range reduction (138-164 fs) that the chip does not have (87 fs); it is not in a scored band. Script: validation/v11j_wu2021.py (--bw3db for run 2).</aside>
+</section>

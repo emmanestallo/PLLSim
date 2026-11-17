@@ -1,0 +1,17 @@
+<section id="noise">
+<h2>Noise sources: right level, right units</h2>
+<div class="row" style="align-items:flex-start; gap:48px;">
+<table style="font-size:26px; width:1000px;">
+<tr><th style="width:36%;">Source</th><th>Per-cycle draw</th></tr>
+<tr><td>white phase floor L (dBc/Hz)</td><td>edge jitter √(10^(L/10)·fref) / (2π fref)</td></tr>
+<tr><td>white FM, period jitter σ</td><td>σ per period, so L(f) = f0³σ² / f²</td></tr>
+<tr><td>sampler kT/C</td><td>voltage √(kT/C) on each sample</td></tr>
+<tr><td>DTC quantization</td><td>automatic; rms Tres / √12</td></tr>
+</table>
+<div class="col">
+<p class="code">def reset(b):<br>&#160;&#160;&#160;&#160;s = b.sim<br>&#160;&#160;&#160;&#160;b.z = (s.rng.standard_normal(s.n)<br>&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;&#160;* b.sigma).tolist()<br><br>def step(b, t):<br>&#160;&#160;&#160;&#160;return t + b.z[b.sim.k]</p>
+<p class="small">Pre-draw in reset() as a list: one draw per cycle, fast, reproducible.</p>
+</div>
+</div>
+<div class="card"><p class="txt"><b>Conventions in PLLSim:</b> L(f) is the one-sided Sφ/2, which equals the two-sided Sφ; jitter = √(2∫L df)/(2π f0). Add <span class="mono">noise = {"sigma": 0.0}</span> so each run’s noise components can switch the source off.</p></div>
+</section>

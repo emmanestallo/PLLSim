@@ -1,0 +1,17 @@
+<section id="v11" style="gap:20px; padding-top:88px; padding-bottom:56px;">
+<p class="eyebrow">V11 · WU ET AL., ISSCC 2021 · 14 nm ANALOG SAMPLING PLL WITH DTC RANGE REDUCTION</p>
+<h2>Below 6.25 GHz the chip sits in the predicted band</h2>
+<img class="fig" src="figures/v11_wu2021.png" style="width:1050px; height:380px;" alt="Phase noise at 6.2 GHz with one and two VCO cores, and jitter vs fvco with and without range reduction">
+<div class="row" style="gap:32px; align-items:flex-start;">
+<table style="font-size:21px; flex:1.3;">
+<tr><th>Prediction</th><th>Chip</th><th>PLLSim</th><th></th></tr>
+<tr><td>One VCO core (±10 %)</td><td>91.5 fs (+1.2 dB)</td><td>96.9 fs (+0.6 dB)</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Range reduction on, 10 ch. (±15 %) · <i>from a fit</i></td><td>80–93 fs</td><td>worst 11.9 %</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Off, 5.2–6.0 GHz inside offset bracket (±15 %)</td><td>259 → 96 fs</td><td>5 of 5</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Off, cliff: &gt; 10 % extra at ≤ 6.0, none at 6.2</td><td>+12 % at 6.0</td><td>+19 % / +6 %</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>Off, 6.6–7.0 GHz (±15 %, expected miss)</td><td>107–119 fs</td><td>91 fs</td><td><span class="pill fail">FAIL</span></td></tr>
+</table>
+<p class="kv" style="flex:1; font-size:23px;"><b>Built</b> from library blocks plus a half-period MASH: <span class="mono">dtc</span> with the new <span class="mono">sat</span>, <span class="mono">lf_vco</span> with half-integer N, sign-LMS DTC gain. <b>Caveats:</b> the one-core PASS hides two offsetting errors (baseline 90.1 vs 79.8 fs, step +0.6 vs +1.2 dB). The strict cliff test fails on the centred offset at 6.0 GHz (+6 %), and above 6.4 GHz the chip loses 20 % that the model can’t, as its DTC noise doesn’t grow with the code range.</p>
+</div>
+<aside>The DTC offset (where the error sits in the 320 ps) is not published, so the no-range-reduction curve is run both ways: one-sided (code 0 = shortest delay; only the top clips) and centred (both ends clip); the shaded band spans them, and the chip lies inside it at every channel below 6.25 GHz. Calibration (range reduction on, dual core, 6.2 GHz): bandwidth 1.0 MHz with a C2 pole at 3x, reference-path noise 388 fs white plus 1/f, VCO 1.27 fs; the four markers fit within 0.3 dB, but it integrates to 90.1 fs vs the measured 79.8 fs. Run 1 (kept) had a single-pole loop that could not meet its own markers and a 16-bit MASH that repeated on short cycles at 5.4 and 6.0 GHz.</aside>
+</section>

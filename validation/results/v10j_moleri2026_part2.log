@@ -1,0 +1,80 @@
+=== V10j  Moleri et al., JSSC (journal inputs): measured static INL a2 = -0.0136 (359.5 fs pp), DTC flicker h = 5.23e-29 s^2
+part 2: the chip with journal inputs
+  sigma_w    0 fs beta   0.250: h 9.41e-16 gamma 3.000 jit 1.514 fs -> err -51.80 -24.13 -1.53 +0.01  (10 MHz missed)
+  sigma_w    0 fs beta   0.354: h 1.61e-18 gamma 3.000 jit 1.511 fs -> err -23.04 -12.76 -1.60 +0.00  (10 MHz missed)
+  sigma_w    0 fs beta   0.500: h 1.81e-24 gamma 2.119 jit 1.506 fs -> err -0.03 -5.88 -1.57 -0.00  (10 MHz missed)
+  sigma_w    0 fs beta   0.707: h 2.26e-28 gamma 1.124 jit 1.496 fs -> err +0.10 -1.38 -1.35 +0.00  (10 MHz missed)
+  sigma_w    0 fs beta   1.000: h 3.74e-30 gamma 0.679 jit 1.476 fs -> err -0.04 -0.05 -1.25 -0.00
+  sigma_w    0 fs beta   1.414: h 9.38e-31 gamma 0.529 jit 1.435 fs -> err -0.09 -0.02 -1.14 -0.00
+  sigma_w    0 fs beta   2.000: h 2.61e-31 gamma 0.402 jit 1.354 fs -> err +0.12 -0.07 -1.11 +0.02
+  sigma_w    0 fs beta   2.828: h 2.56e-31 gamma 0.387 jit 1.172 fs -> err -0.17 +0.04 -0.73 +0.06
+  sigma_w    0 fs beta   4.000: h 8.48e-32 gamma 0.279 jit 0.822 fs -> err +0.34 -0.07 -1.08 -0.21
+  sigma_w  100 fs beta   0.250: h 2.44e-16 gamma 3.000 jit 1.528 fs -> err -45.60 -25.08 -1.36 +0.00  (10 MHz missed)
+  sigma_w  100 fs beta   0.354: h 8.32e-18 gamma 3.000 jit 1.525 fs -> err -30.81 -15.25 -1.44 -0.00  (10 MHz missed)
+  sigma_w  100 fs beta   0.500: h 1.41e-22 gamma 2.588 jit 1.522 fs -> err -0.03 -7.94 -1.51 +0.00  (10 MHz missed)
+  sigma_w  100 fs beta   0.707: h 8.96e-27 gamma 1.512 jit 1.512 fs -> err -0.01 -2.99 -1.49 -0.00  (10 MHz missed)
+  sigma_w  100 fs beta   1.000: h 1.29e-29 gamma 0.800 jit 1.492 fs -> err -0.20 -0.27 -1.39 +0.00
+  sigma_w  100 fs beta   1.414: h 5.09e-31 gamma 0.469 jit 1.454 fs -> err +0.03 -0.07 -1.57 +0.01
+  sigma_w  100 fs beta   2.000: h 2.17e-31 gamma 0.370 jit 1.376 fs -> err -0.24 -0.28 -1.67 +0.03
+  sigma_w  100 fs beta   2.828: h 1.64e-31 gamma 0.335 jit 1.200 fs -> err -0.04 -0.35 -1.57 +0.06
+  sigma_w  100 fs beta   4.000: h 1.53e-31 gamma 0.326 jit 0.854 fs -> err +0.02 +0.11 -1.36 -0.22
+  sigma_w  200 fs beta   0.250: h 6.06e-22 gamma 2.736 jit 1.528 fs -> err -6.37 -22.44 -1.37 -0.00  (10 MHz missed)
+  sigma_w  200 fs beta   0.354: h 4.5e-16 gamma 3.000 jit 1.526 fs -> err -48.28 -27.13 -1.38 +0.01  (10 MHz missed)
+  sigma_w  200 fs beta   0.500: h 5.24e-19 gamma 3.000 jit 1.521 fs -> err -18.71 -11.50 -1.48 +0.00  (10 MHz missed)
+  sigma_w  200 fs beta   0.707: h 6.73e-24 gamma 2.246 jit 1.512 fs -> err -0.20 -6.48 -1.51 +0.00  (10 MHz missed)
+  sigma_w  200 fs beta   1.000: h 7.77e-28 gamma 1.267 jit 1.495 fs -> err -0.07 -2.53 -1.52 +0.00  (10 MHz missed)
+  sigma_w  200 fs beta   1.414: h 4.63e-30 gamma 0.711 jit 1.459 fs -> err -0.14 -0.41 -1.48 +0.00
+  sigma_w  200 fs beta   2.000: h 6.11e-31 gamma 0.489 jit 1.386 fs -> err +0.11 -0.12 -1.48 +0.02
+  sigma_w  200 fs beta   2.828: h 1.33e-31 gamma 0.335 jit 1.219 fs -> err +0.02 +0.11 -1.51 +0.07
+  sigma_w  200 fs beta   4.000: h 1.27e-31 gamma 0.327 jit 0.890 fs -> err -0.24 +0.27 -1.29 -0.20
+  sigma_w  300 fs beta   0.250: h 2.74e-27 gamma 1.403 jit 1.528 fs -> err -5.78 -23.58 -1.35 +0.00  (10 MHz missed)
+  sigma_w  300 fs beta   0.354: h 1.33e-23 gamma 2.321 jit 1.526 fs -> err -3.03 -20.64 -1.39 +0.00  (10 MHz missed)
+  sigma_w  300 fs beta   0.500: h 1.79e-15 gamma 3.000 jit 1.521 fs -> err -54.39 -30.92 -1.35 +0.02  (10 MHz missed)
+  sigma_w  300 fs beta   0.707: h 6.85e-21 gamma 3.000 jit 1.513 fs -> err -1.02 -9.70 -1.50 +0.00  (10 MHz missed)
+  sigma_w  300 fs beta   1.000: h 4.83e-25 gamma 1.983 jit 1.497 fs -> err -0.08 -5.62 -1.53 +0.00  (10 MHz missed)
+  sigma_w  300 fs beta   1.414: h 3.03e-28 gamma 1.186 jit 1.462 fs -> err +0.21 -2.22 -1.50 +0.00  (10 MHz missed)
+  sigma_w  300 fs beta   2.000: h 5.26e-30 gamma 0.739 jit 1.391 fs -> err -0.44 -0.80 -1.41 +0.02  (10 MHz missed)
+  sigma_w  300 fs beta   2.828: h 2.71e-31 gamma 0.436 jit 1.236 fs -> err +0.13 -0.12 -1.36 +0.06
+  sigma_w  300 fs beta   4.000: h 1.02e-31 gamma 0.333 jit 0.913 fs -> err +0.19 -0.00 -1.34 -0.11
+  sigma_w  400 fs beta   0.250: h 7.78e-30 gamma 0.768 jit 1.528 fs -> err -5.30 -23.63 -1.35 +0.00  (10 MHz missed)
+  sigma_w  400 fs beta   0.354: h 1.18e-28 gamma 1.061 jit 1.527 fs -> err -3.73 -22.98 -1.38 -0.00  (10 MHz missed)
+  sigma_w  400 fs beta   0.500: h 2.99e-19 gamma 3.000 jit 1.523 fs -> err -16.28 -17.78 -1.42 +0.00  (10 MHz missed)
+  sigma_w  400 fs beta   0.707: h 2.59e-17 gamma 3.000 jit 1.514 fs -> err -35.76 -14.77 -1.47 -0.00  (10 MHz missed)
+  sigma_w  400 fs beta   1.000: h 1.15e-22 gamma 2.608 jit 1.496 fs -> err -0.00 -8.32 -1.50 +0.00  (10 MHz missed)
+  sigma_w  400 fs beta   1.414: h 4.56e-26 gamma 1.749 jit 1.462 fs -> err +0.10 -4.97 -1.53 +0.00  (10 MHz missed)
+  sigma_w  400 fs beta   2.000: h 8.51e-29 gamma 1.074 jit 1.394 fs -> err -0.06 -2.31 -1.46 +0.01  (10 MHz missed)
+  sigma_w  400 fs beta   2.828: h 3.38e-30 gamma 0.715 jit 1.243 fs -> err +0.10 -0.85 -1.31 +0.06  (10 MHz missed)
+  sigma_w  400 fs beta   4.000: h 2.61e-31 gamma 0.445 jit 0.927 fs -> err +0.00 +0.00 -1.28 -0.07
+  sigma_w  500 fs beta   0.250: h 3.63e-24 gamma 2.183 jit 1.528 fs -> err -6.38 -23.12 -1.32 +0.00  (10 MHz missed)
+  sigma_w  500 fs beta   0.354: h 1.98e-30 gamma 0.619 jit 1.527 fs -> err -4.37 -24.21 -1.36 -0.00  (10 MHz missed)
+  sigma_w  500 fs beta   0.500: h 2.91e-22 gamma 2.657 jit 1.523 fs -> err -3.35 -20.42 -1.41 -0.00  (10 MHz missed)
+  sigma_w  500 fs beta   0.707: h 2.09e-15 gamma 3.000 jit 1.514 fs -> err -54.91 -32.58 -1.37 +0.03  (10 MHz missed)
+  sigma_w  500 fs beta   1.000: h 3.23e-20 gamma 3.000 jit 1.497 fs -> err -7.01 -10.70 -1.47 +0.00  (10 MHz missed)
+  sigma_w  500 fs beta   1.414: h 2.85e-24 gamma 2.221 jit 1.463 fs -> err -0.33 -6.86 -1.52 +0.00  (10 MHz missed)
+  sigma_w  500 fs beta   2.000: h 2e-27 gamma 1.451 jit 1.392 fs -> err +0.31 -4.14 -1.52 +0.01  (10 MHz missed)
+  sigma_w  500 fs beta   2.828: h 4.11e-29 gamma 1.019 jit 1.247 fs -> err -0.09 -2.53 -1.43 +0.05  (10 MHz missed)
+  sigma_w  500 fs beta   4.000: h 7.7e-30 gamma 0.814 jit 0.932 fs -> err -0.24 -1.40 -1.44 -0.06  (10 MHz missed)
+  sigma_w  600 fs beta   0.250: h 4.24e-20 gamma 3.000 jit 1.528 fs -> err -9.67 -22.42 -1.32 -0.00  (10 MHz missed)
+  sigma_w  600 fs beta   0.354: h 1.16e-30 gamma 0.561 jit 1.527 fs -> err -4.55 -24.31 -1.35 -0.00  (10 MHz missed)
+  sigma_w  600 fs beta   0.500: h 1.85e-25 gamma 1.859 jit 1.523 fs -> err -3.78 -22.45 -1.39 -0.00  (10 MHz missed)
+  sigma_w  600 fs beta   0.707: h 4.23e-16 gamma 3.000 jit 1.515 fs -> err -47.94 -25.90 -1.44 +0.01  (10 MHz missed)
+  sigma_w  600 fs beta   1.000: h 1.07e-18 gamma 3.000 jit 1.497 fs -> err -21.90 -12.78 -1.47 -0.00  (10 MHz missed)
+  sigma_w  600 fs beta   1.414: h 6.86e-23 gamma 2.604 jit 1.464 fs -> err -0.59 -8.89 -1.52 +0.00  (10 MHz missed)
+  sigma_w  600 fs beta   2.000: h 4.05e-26 gamma 1.803 jit 1.395 fs -> err +0.27 -5.89 -1.53 +0.01  (10 MHz missed)
+  sigma_w  600 fs beta   2.828: h 8.07e-28 gamma 1.371 jit 1.245 fs -> err -0.43 -4.24 -1.52 +0.05  (10 MHz missed)
+  sigma_w  600 fs beta   4.000: h 1.03e-28 gamma 1.121 jit 0.935 fs -> err -0.51 -2.76 -1.60 -0.08  (10 MHz missed)
+  frozen A: sigma_w 0 fs, h 2.56e-31, gamma 0.387, beta 2.828; marker err -0.17 +0.04 -0.73 +0.06
+    21.3 kHz channel, chopping OFF: line  -58.2 dBc, jitter   82.1 fs, markers 1k..10M (9.275 GHz) -99.02 -106.10 -111.42 -115.13 -134.34
+    21.3 kHz channel, chopping ON : line    nan dBc, jitter   75.5 fs, markers 1k..10M (9.275 GHz) -106.94 -108.81 -111.89 -114.94 -134.31
+    342 kHz channel, chopping OFF: line at 684.0 kHz -58.5 dBc, jitter 81.6 fs
+  frozen B: sigma_w 0 fs, h 2.56e-31, gamma 0.387, beta 2.828; marker err -0.17 +0.04 -0.73 +0.06
+    21.3 kHz channel, chopping OFF: line  -58.2 dBc, jitter   82.1 fs, markers 1k..10M (9.275 GHz) -99.02 -106.10 -111.42 -115.13 -134.34
+    21.3 kHz channel, chopping ON : line    nan dBc, jitter   75.5 fs, markers 1k..10M (9.275 GHz) -106.94 -108.81 -111.89 -114.94 -134.31
+    342 kHz channel, chopping OFF: line at 684.0 kHz -58.5 dBc, jitter 81.6 fs
+PASS  P1 342 kHz, OFF, static INL: spur vs -60.5 dBc (+-2 dB)  A -58.5 dBc, B -58.5 dBc
+FAIL  P2 21.3 kHz, OFF jitter vs 93.0 fs (+-10 %)              A 82.1 fs, B 82.1 fs
+FAIL  P3 PN at 1 MHz, ON - OFF vs +1.6 dB (+-1 dB)             A +0.19 dB, B +0.19 dB
+FAIL  P4 PN at 1 kHz, ON - OFF vs -3.8 dB (+-1.5 dB)           A -7.92 dB, B -7.92 dB
+  reported: 21.3 kHz OFF spur from the static INL A -58.2, B -58.2 dBc vs measured -52.0 (dynamic INL, per the paper); ON line A nan, B nan dBc; ON jitter A 75.5, B 75.5 fs (79.3 measured, calibrated)
+(720 s)
+1 pass, 0 open, 3 fail

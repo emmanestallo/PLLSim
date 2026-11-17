@@ -1,0 +1,16 @@
+<section id="f10" style="gap:12px; padding-top:72px;">
+<p class="eyebrow">V10 · MOLERI, VLSI 2024 / JSSC 2026 · 9.275 GHZ DTC BANG-BANG PLL WITH DTC CHOPPING</p>
+<h2>Loop, noise, LMS as hand; chopping kills the spur</h2>
+<img class="fig" src="figures/f10_moleri2026.png" style="width:1660px; height:341px;" alt="V10: loop transfer measured in PLLSim against the hand model, phase noise from hand-calculable sources, and LMS or technique panel">
+<table style="font-size:16px; width:1660px;">
+<tr><th style="width:17%;">Check</th><th>PLLSim result (tolerance in the script, fixed before the run)</th><th style="width:7%;"></th></tr>
+<tr><td>Loop vs hand model</td><td class='small'>in band +0.12 dB; -3 dB 0.95 vs 1.00 MHz; crossover 0.90 vs 0.81 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>PD jitter vs hand</td><td class='small'>148 vs 130 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs hand budget (ON)</td><td class='small'>PN -117.2 / -114.7 vs hand -117.8 / -115.0 dBc/Hz (9.275 GHz); jitter 73.0 vs 69.9 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs chip (ON)</td><td class='small'>chip minus PLLSim at 10k / 100k / 1M / 10M: +12.2 +6.0 -1.1 -0.4 dB; jitter 73.0 vs 79.3 fs</td><td><span class="pill open">INFO</span></td></tr>
+<tr><td>Spur positions (OFF)</td><td class='small'>42.7 kHz, 85.4 kHz, -</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Chopping on</td><td class='small'>line gone; 1 kHz ON - OFF -19.3 dB (hand -21.2, chip -3.8)</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>LMS lock (ON, OFF)</td><td class='small'>ON 1.0138, OFF 1.0136 vs 1.0138; settled (1 %) by cycle 263,500 / 255,500</td><td><span class="pill pass">PASS</span></td></tr>
+</table>
+<aside>Hand sources from Sec. V-A: DTC floor −163 dBc/Hz (85 fs), flicker −140 dBc/Hz at 1 kHz, measured static INL; DCO from the 10 MHz marker. Loop designed for the paper’s ~1 MHz; the measured H is noisy in band (the 85 fs source is ~30 % coherent), so its −3 dB is approximate. The chip’s extra 1/f (unpublished) is why its 1 kHz drop is 3.8 dB, not ~19 dB. Offset calibration (OOC): ideal. 6 pass, 0 fail. Script: validation/f10_moleri2026.py; results: validation/results/f10_moleri2026.json.</aside>
+</section>

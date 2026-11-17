@@ -1,0 +1,15 @@
+=== V9j  Castoro et al., JSSC (Fig. 4 / Fig. 10 simulation inputs): f0 10.00006 GHz, spur 60.01 kHz, a2 -0.030, ref 250 fs, DCO 1.26 fs/period, beta 2.500
+part 2: closed loop, bang-bang
+  single       : h1..h3   -45.6   -69.8   -76.4 dBc, worst -45.6 dBc at 60 kHz, discrete 117.8 fs, total 131.0 fs, LMS g1 (at skip, end) 1.0254 1.0253
+  aligned      : h1..h3   -45.6   -69.8   -75.3 dBc, worst -45.6 dBc at 60 kHz, discrete 117.8 fs, total 131.0 fs, LMS g1 (at skip, end) 1.0254 1.0254 1.0254 1.0254 1.0254 1.0254
+  120          : h1..h3   -89.5   -89.5   -72.7 dBc, worst -72.7 dBc at 180 kHz, discrete 5.2 fs, total 52.2 fs, LMS g1 (at skip, end) 1.0254 1.0254 1.0257 1.0257 1.0256 1.0256
+  120 mismatch : h1..h3   -63.8   -74.3   -71.2 dBc, worst -63.8 dBc at 60 kHz, discrete 16.4 fs, total 55.1 fs, LMS g1 (at skip, end) 1.0228 1.0227 1.0258 1.0259 1.0280 1.0279
+FAIL  BB C1 conventional h1 vs -49.3 dBc                  -45.6 dBc
+FAIL  BB C2 conventional h2 vs -60.6 dBc                  -69.8 dBc
+PASS  BB C3 conventional discrete jitter vs 103 fs        117.8 fs
+FAIL  BB C4 120 deg worst residual vs -68.4 dBc, at h3    -72.7 dBc at 180 kHz
+FAIL  BB C5 120 deg discrete jitter vs 18 fs              5.2 fs
+FAIL  BB C6 mismatch residual h1 vs -74.0 dBc             -63.8 dBc
+FAIL  BB C7 mismatch residual h2 <= -89 dBc               -74.3 dBc
+(62 s)
+1 pass, 0 open, 6 fail

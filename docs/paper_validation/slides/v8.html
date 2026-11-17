@@ -1,0 +1,10 @@
+<section id="v8" style="gap:28px;">
+<p class="eyebrow">V8 · ROSSONI ET AL., ISSCC 2024 · 8.75 GHz DTC BANG-BANG PLL</p>
+<h2>The chip’s own INL, read off the figure, predicts its spurs</h2>
+<img class="fig" src="figures/v8_rossoni2024.png" style="width:1664px; height:486px;" alt="Measured INL, simulated phase noise at FCWfrac 2^-16, and jitter vs channel, measured vs PLLSim">
+<div class="row" style="gap:40px;">
+<p class="kv" style="flex:1;"><b>Inputs:</b> 250 MHz, N = 35 + 2⁻¹⁶, MASH 1-1, DTC 0–232 ps, the two measured INL curves (ACZ OFF 1.2 ps pp, ON 242 fs pp).</p>
+<p class="kv" style="flex:1;"><b>Calibrated:</b> noise and bandwidth on four ACZ-ON markers, ideal DTC (within 0.2–0.8 dB). <b>Not fitted:</b> everything on the right-hand plot and every spur.</p>
+</div>
+<aside>Left: the INL curves digitized at 400 dpi (axes on the tick marks; ACZ OFF 1189 fs pp vs the paper's 1.2 ps, ACZ ON 225 fs vs 242 fs). Middle: PLLSim phase noise at FCWfrac 2^-16 for both corners (A solid, B dashed); triangles are the measured spurs converted to the plot's dBc/Hz scale. Right: jitter with spurs (1 kHz-100 MHz) vs channel; PLLSim is RSS(the measured 50 fs random part, PLLSim's discrete jitter); the band spans corner A to corner B.</aside>
+</section>

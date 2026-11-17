@@ -1,0 +1,17 @@
+<section id="latency">
+<h2>delayed or registered: where the z⁻¹ sits</h2>
+<div class="row" style="align-items:stretch;">
+<div class="col card">
+<p class="num">DELAYED INPUT</p>
+<p class="code" style="background:#FBFCFE;">delayed = ["i"]</p>
+<p class="txt">This block reads the value its driver produced <b>last</b> cycle. Use it when the block acts on an earlier sample: lf_vco’s current comes from the previous sampling instant; the LMS uses the previous PD decision.</p>
+</div>
+<div class="col card">
+<p class="num">REGISTERED OUTPUT</p>
+<p class="code" style="background:#FBFCFE;">registered = ["div"]</p>
+<p class="txt">Every reader sees this output <b>one cycle later</b>. Use it when the output belongs to the next reference period: the divider edge computed in cycle k is compared with reference edge k+1.</p>
+</div>
+</div>
+<div class="card note"><p class="txt"><b>Check it.</b> In the validation, lf_vco’s delayed current gives exactly Gardner’s one-sample loop: the fitted closed-loop poles match the z-domain polynomial to 1e-5 in both sampling modes. An extra or missing z⁻¹ would move them visibly.</p></div>
+<aside>Rule of thumb: put the delay where the hardware has it. A sampler output that drives the next interval is a delayed input on the block that integrates it.</aside>
+</section>

@@ -1,0 +1,20 @@
+<section id="v8b" style="gap:22px; padding-top:96px; padding-bottom:80px;">
+<p class="eyebrow">V8 · RESULTS</p>
+<h2>ACZ on matches; ACZ off runs 17–26 % high</h2>
+<table style="font-size:22px;">
+<tr><th style="width:44%;">Prediction (tolerance)</th><th style="width:20%;">Measured</th><th style="width:24%;">PLLSim A / B</th><th>Verdict</th></tr>
+<tr><td>ACZ OFF spur at 3.81 kHz (±3 dB)</td><td>−50.9 dBc</td><td>−48.4 / −49.0</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>ACZ ON spur at 3.81 kHz (±4 dB)</td><td>−66.3 dBc</td><td>−61.8 / −61.9</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>ACZ ON 5th harmonic, 19.1 kHz (±4 dB)</td><td>−63.4 dBc</td><td>−65.7 / −65.6</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>ACZ OFF discrete jitter (±15 %)</td><td>80.1 fs</td><td>101.3 / 93.7</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>ACZ ON discrete jitter (±30 %)</td><td>27.2 fs</td><td>29.6 / 29.6</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>ACZ OFF jitter vs channel, 13 points (each ±15 %)</td><td>94 → 117 → 55 fs</td><td>worst 18.0 / 19.8 %</td><td><span class="pill fail">FAIL</span></td></tr>
+<tr><td>ACZ ON jitter vs channel, 13 points (each ±15 %)</td><td>57 → 51 fs</td><td>worst 7.6 / 8.0 %</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Random noise, OFF − ON at 0.1/1/10 MHz (±1 dB)</td><td>−0.3 −0.3 +0.1</td><td>within 0.6 dB</td><td><span class="pill pass">PASS</span></td></tr>
+</table>
+<div class="row" style="gap:32px;">
+<div class="card" style="flex:1; padding:20px 28px;"><p class="num">WHY ACZ OFF RUNS HIGH</p><p class="txt" style="font-size:23px;">A bang-bang PD follows the <b>median</b> of its input; the MASH toggles the 1.2 ps INL between two branches, so that input is bimodal. Adding white PD noise moves the line from −48.2 to −51.0 dBc (0 → 600 fs); open loop gives −51.5. The chip’s PD noise is not published.</p></div>
+<div class="card" style="flex:1; padding:20px 28px;"><p class="num">WHY ACZ ON 3.8 kHz MISSES</p><p class="txt" style="font-size:23px;">With no loop at all, the digitized 242 fs INL already gives −61.8 dBc (−61.1 to −61.8 over digitization errors), so the loop is not the cause; the curve as read and the mapping of the DTC code onto its delay axis remain.</p></div>
+</div>
+<aside>Corner A: white PD noise 101 fs (the paper's simulated DTC floor, Fig. 10.1.2, read as referred to the 250 MHz DTC edge) plus h/f^0.52; corner B: 200 fs plus h/f^0.65. Both: beta 1.414 (kdco 10 kHz, alpha = beta/128), DCO jitter 0.92 / 1.01 fs. The chip's ACZ-OFF jitter rises from 94 fs at 2^-16 to 117 fs at 2^-11 where the open-loop residual is flat at 72.8 fs; neither a loop shape that also rolls off near 2 MHz nor PLLSim explains that rise: left unexplained. Run 1 (zero white PD noise, a calibration that missed the 10 MHz marker by 2.5 dB) and run 2 (before the spur read-out fix from the review; the same verdicts, numbers within 0.3 dB) are kept in validation/results.</aside>
+</section>

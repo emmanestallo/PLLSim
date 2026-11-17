@@ -1,0 +1,13 @@
+<section id="wire">
+<h2>Example 3 · Wire your block into a PLL and run it</h2>
+<div class="row" style="align-items:flex-start; gap:48px;">
+<p class="code" style="width:1040px; font-size:24px; line-height:1.35;">lib, _ = load_library("blocks")<br>lib["ramp_spd"] = load_block_file("validation/blocks/ramp_spd.py")<br><br>B = lambda i, t, **p: {"id": i, "type": t, "params": p}<br>W = lambda s, d: {"src": s.split("."), "dst": d.split(".")}<br>d = {"sim": {"fref": 104e6, "cycles": 60_000, "pn_cycles": 40_000},<br>&#160;"blocks": [B("ref", "reference", pn_dbc=-151),<br>&#160;&#160;&#160;&#160;B("spd", "ramp_spd", kslope=5e9),<br>&#160;&#160;&#160;&#160;B("gm", "gm", gm=1e-5),<br>&#160;&#160;&#160;&#160;B("vco", "lf_vco", r=4770, c1=222e-12, c2=0,<br>&#160;&#160;&#160;&#160;&#160;&#160;f0=60 * 104e6, kvco=100e6, jitter=3.5e-15),<br>&#160;&#160;&#160;&#160;B("n", "dsm", n_int=60, order=0)],<br>&#160;"wires": [W("ref.t", "spd.ref"), W("vco.t", "spd.div"),<br>&#160;&#160;&#160;&#160;W("spd.v", "gm.v"), W("gm.i", "vco.i"), W("n.N", "vco.N")]}<br><br>r = run(d, lib)<br>f, L, jit, f0 = phase_noise(r.edges["vco"], 10e3, 10e6)</p>
+<div class="callouts">
+<div class="callout"><p class="t">load_block_file</p><p class="d">Add a block from any folder to the library dict.</p></div>
+<div class="callout"><p class="t">"block.port"</p><p class="d">Wires name an output and an input; an input takes one driver.</p></div>
+<div class="callout"><p class="t">wire N</p><p class="d">lf_vco.N defaults to 43 when unwired: set it with a dsm, even at integer N.</p></div>
+<div class="callout"><p class="t">results</p><p class="d">r.signals, r.times, r.edges, r.blocks[id] (final state).</p></div>
+</div>
+</div>
+<aside>This ran as shown from the repo root: 6.24 GHz, about 121 fs from 10 kHz to 10 MHz at this short record. In the GUI the same diagram is built by dragging blocks; custom block files go in blocks/.</aside>
+</section>

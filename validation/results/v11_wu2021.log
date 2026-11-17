@@ -1,0 +1,38 @@
+=== V11  Wu et al., ISSCC 2021 (14 nm analog sampling PLL, DTC range reduction)
+calibration (range reduction on, dual core, 6.2 GHz):
+  fc  0.71 MHz, pole 1.0 fc: sigma  345.2 fs h 4.61e-28 jit 1.443 fs -> err -0.01 +0.05 +1.94 -0.00, IPN 95.1 fs
+  fc  0.71 MHz, pole 1.5 fc: sigma  356.4 fs h 4.58e-28 jit 1.433 fs -> err +0.01 +0.14 +1.13 -0.00, IPN 90.2 fs
+  fc  0.71 MHz, pole 2.0 fc: sigma  360.2 fs h 4.57e-28 jit 1.423 fs -> err -0.01 +0.14 +1.04 -0.00, IPN 87.6 fs
+  fc  0.71 MHz, pole 3.0 fc: sigma  361.5 fs h 4.54e-28 jit 1.397 fs -> err +0.02 +0.20 +1.42 -0.01, IPN 84.4 fs
+  fc  1.00 MHz, pole 1.0 fc: sigma  385.0 fs h 4.54e-28 jit 1.420 fs -> err +0.00 +0.26 -1.80 -0.01, IPN 99.6 fs
+  fc  1.00 MHz, pole 1.5 fc: sigma  392.9 fs h 4.57e-28 jit 1.392 fs -> err -0.01 +0.22 -1.62 -0.02, IPN 96.1 fs
+  fc  1.00 MHz, pole 2.0 fc: sigma  393.6 fs h 4.55e-28 jit 1.358 fs -> err +0.02 +0.20 -1.08 -0.04, IPN 93.7 fs
+  fc  1.00 MHz, pole 3.0 fc: sigma  387.8 fs h 4.57e-28 jit 1.269 fs -> err -0.01 +0.22 -0.22 -0.07, IPN 90.1 fs
+  fc  1.41 MHz, pole 1.0 fc: sigma  407.5 fs h 4.54e-28 jit 1.353 fs -> err +0.01 +0.26 -4.13 -0.04, IPN 108.8 fs
+  fc  1.41 MHz, pole 1.5 fc: sigma  407.1 fs h 4.51e-28 jit 1.251 fs -> err +0.02 +0.27 -2.81 -0.09, IPN 104.8 fs
+  fc  1.41 MHz, pole 2.0 fc: sigma  405.6 fs h 4.57e-28 jit 1.111 fs -> err -0.01 +0.23 -2.05 -0.15, IPN 102.2 fs
+  fc  1.41 MHz, pole 3.0 fc: sigma  404.1 fs h 4.54e-28 jit 0.727 fs -> err -0.01 +0.24 -1.21 -0.48, IPN 98.4 fs
+  fc  2.00 MHz, pole 1.0 fc: sigma  416.0 fs h 4.48e-28 jit 1.086 fs -> err +0.05 +0.32 -3.66 -0.21, IPN 121.9 fs
+  fc  2.00 MHz, pole 1.5 fc: sigma  417.2 fs h 4.51e-28 jit 0.645 fs -> err +0.01 +0.28 -2.65 -0.77, IPN 118.0 fs  (10 MHz missed)
+  fc  2.00 MHz, pole 2.0 fc: sigma  414.7 fs h 4.51e-28 jit 0.315 fs -> err +0.02 +0.30 -2.16 -2.28, IPN 115.7 fs  (10 MHz missed)
+  fc  2.00 MHz, pole 3.0 fc: sigma  412.0 fs h 4.56e-28 jit 0.092 fs -> err -0.03 +0.27 -1.70 -5.11, IPN 114.0 fs  (10 MHz missed)
+  fc  2.83 MHz, pole 1.0 fc: sigma  418.4 fs h 4.54e-28 jit 0.271 fs -> err -0.02 +0.27 -2.53 -2.64, IPN 141.1 fs  (10 MHz missed)
+  fc  2.83 MHz, pole 1.5 fc: sigma  419.6 fs h 4.53e-28 jit 0.067 fs -> err +0.02 +0.26 -2.12 -5.91, IPN 139.0 fs  (10 MHz missed)
+  fc  2.83 MHz, pole 2.0 fc: sigma  416.4 fs h 4.55e-28 jit 0.026 fs -> err -0.01 +0.28 -1.82 -8.05, IPN 136.9 fs  (10 MHz missed)
+  fc  2.83 MHz, pole 3.0 fc: sigma  410.9 fs h 4.55e-28 jit 0.007 fs -> err -0.00 +0.30 -1.49 -10.62, IPN 133.8 fs  (10 MHz missed)
+  frozen: fc 1.00 MHz, C2 pole at 3.0 fc, white 387.8 fs, 1/f h 4.57e-28, VCO period jitter 1.269 fs; IPN 90.1 fs (measured 79.8 fs: a consequence of the markers, not a check)
+PASS  P1 one-core VCO: IPN 91.5 fs (+-10 %)                          96.9 fs (+5.9 %); dual core 90.1 fs
+  fvco (MHz)            5200   5400   5600   5800   6000   6200   6400   6600   6800   7000
+  RR on   PLLSim        89.1   89.5   89.6   90.0   91.5   90.1   91.9   90.9   90.7   91.8
+  RR on   measured      84.0   80.0   81.0   83.0   86.0   81.0   86.0   85.0   88.0   93.0
+  RR off  one-sided    928.5  669.6  291.1  180.7  108.8   90.5   92.2   91.0   91.6   91.2
+  RR off  centred      243.1  175.8  150.9  106.0   96.8   90.5   92.2   91.1   91.6   91.3
+  RR off  measured     259.0  226.0  167.0  121.0   96.0   85.0   87.0  107.0  119.0  117.0
+  LMS g1 (RR off, one-sided) 1.007 1.002 1.001 1.000 1.000 1.000 1.000 1.000 1.000 1.000
+PASS  P2 range reduction on: 10 channels each within 15 %            worst 11.9 %
+FAIL  P3 cliff: no extra jitter at 6.2/6.4 GHz, > 10 % extra at <= 6.0 GHz ratio RR-off / RR-on at 5.2..6.4 GHz: one-sided 10.42 7.48 3.25 2.01 1.19 1.00 1.00; centred 2.73 1.96 1.68 1.18 1.06 1.00 1.00
+PASS  P4 RR off 5.2..6.0 GHz: measured inside the offset bracket (+-15 %) 5200:in 5400:in 5600:in 5800:in 6000:in
+FAIL  P5 RR off 6.6..7.0 GHz within 15 % (expected miss, see docstring) worst 23.1 %
+plot: /home/ej/Documents/GitHub/PLLSim/validation/figures/v11_wu2021.png
+(2201 s)
+FAILURES

@@ -1,0 +1,93 @@
+{
+ "rows": [
+  [
+   "B1 |H| vs hand in band within 0.5 dB; -3 dB and crossover within 15 %",
+   "PASS",
+   "in band +0.12 dB; -3 dB 0.95 vs 1.00 MHz; crossover 0.90 vs 0.81 MHz"
+  ],
+  [
+   "B2 sigma_PD in PLLSim vs hand (15 %)",
+   "PASS",
+   "148 vs 130 fs"
+  ],
+  [
+   "N1 ON: PLLSim vs hand, PN at 100 kHz / 1 MHz within 1.5 dB; jitter within 15 %",
+   "PASS",
+   "PN -117.2 / -114.7 vs hand -117.8 / -115.0 dBc/Hz (9.275 GHz); jitter 73.0 vs 69.9 fs"
+  ],
+  [
+   "N2 ON: PLLSim vs chip (reported)",
+   "INFO",
+   "chip minus PLLSim at 10k / 100k / 1M / 10M: +12.2 +6.0 -1.1 -0.4 dB; jitter 73.0 vs 79.3 fs"
+  ],
+  [
+   "S1 OFF: lines at k x 42.7 kHz, first two harmonics",
+   "PASS",
+   "42.7 kHz, 85.4 kHz, -"
+  ],
+  [
+   "T1 ON: no 42.7 kHz line; 1 kHz PN lower with chopping",
+   "PASS",
+   "line gone; 1 kHz ON - OFF -19.3 dB (hand -21.2, chip -3.8)"
+  ],
+  [
+   "L1 LMS from 0.9 settles to 1/(1+a2) within 0.5 % (ON and OFF)",
+   "PASS",
+   "ON 1.0138, OFF 1.0136 vs 1.0138; settled (1 %) by cycle 263,500 / 255,500"
+  ]
+ ],
+ "design": {
+  "beta": 1.4761535127990641,
+  "sig_pd": 1.3030727553905816e-13,
+  "sig_src": 1.1175963520575228e-13,
+  "s_inl": 7.078433504539046e-14,
+  "s_fl": 1.5012728299627662e-14
+ },
+ "bw": {
+  "pllsim_3db": 951769.9453006723,
+  "pllsim_cross": 902088.8255217186,
+  "hand_3db": 999999.976850171,
+  "hand_cross": 806193.0144485087,
+  "inband_db": 0.11538100899490455,
+  "paper": 1000000.0
+ },
+ "sig_pd": {
+  "on": 1.4775682620750003e-13,
+  "off": 1.2898556157674403e-13
+ },
+ "noise": {
+  "pn": [
+   -118.67537857440455,
+   -115.01526883588735,
+   -111.18917131251698,
+   -108.6403505160085,
+   -127.84102050702373
+  ],
+  "hand": [
+   -111.75090515218042,
+   -108.97540704630717
+  ],
+  "j": 7.298112567759721e-14,
+  "j_hand": 6.992487757472688e-14
+ },
+ "d1k": {
+  "pllsim": -19.307821688947925,
+  "hand": -21.199623566585515,
+  "chip": -3.8
+ },
+ "lms": {
+  "on": 1.0137940511121502,
+  "off": 1.0136426425266,
+  "hand": 1.0137953171477343
+ },
+ "lines_off": [
+  [
+   42724.609375,
+   -51.79954337921763
+  ],
+  [
+   85449.21875,
+   -67.23796854226
+  ]
+ ]
+}

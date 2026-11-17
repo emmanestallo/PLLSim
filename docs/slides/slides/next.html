@@ -1,0 +1,14 @@
+<section id="next">
+<h2>Templates to copy</h2>
+<table style="font-size:28px;">
+<tr><th style="width:40%;">File</th><th>Use it for</th></tr>
+<tr><td>blocks/gm.py, reference.py</td><td>the smallest stateless and noise-source blocks</td></tr>
+<tr><td>blocks/dlf.py, dsm.py</td><td>state kept on b across cycles</td></tr>
+<tr><td>blocks/divider.py</td><td>registered outputs, b.edges for phase noise</td></tr>
+<tr><td>validation/blocks/ramp_spd.py</td><td>a published circuit with two noise sources</td></tr>
+<tr><td>validation/blocks/lin_pd.py, tap.py</td><td>test fixtures: linear PD, time-wire probe</td></tr>
+<tr><td>validation/v2_gardner.py</td><td>step-response check against a z-domain model</td></tr>
+<tr><td>validation/v5_sampler_dtc.py</td><td>noise-level check against a closed form</td></tr>
+</table>
+<p class="small">README → “Writing a block” has the same rules in short form. The GUI’s New block type… (Ctrl+Shift+N) starts from the template on slide 2.</p>
+</section>

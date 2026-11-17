@@ -5,11 +5,12 @@ qacc: accumulated quantization error of the N values already applied, in oscilla
 qnext: the same, including this cycle's N. Use it with lf_vco, whose divider edge is read in the same cycle.
 frac is rounded to a bits-bit word: with 16 bits, frac = 1e-5 becomes 1/65536 = 1.526e-5, and the fractional spur sits at that times fref (2.29 kHz).
 order 0 gives integer-N (frac is ignored).
+phase (0..1) preloads the first accumulator with round(phase * 2^bits), the same as adding a one-cycle phase-control word to the input: the quantization-error sequence is the same one shifted in phase (phase = 1/3: 120 degrees of the fractional spur). qacc and qnext then start at -preload / 2^bits, so they stay c2 - a1 / 2^bits, in the same range as with no preload (a phase shift, no DC shift). Default 0.
 """
 
 inputs = {}
 outputs = {"N": "digital", "qacc": "digital", "qnext": "digital"}
-params = {"n_int": 43, "frac": 11 / 65536, "order": 2, "bits": 16}
+params = {"n_int": 43, "frac": 11 / 65536, "order": 2, "bits": 16, "phase": 0.0}
 fullscale = {"N": 64}
 
 
@@ -17,8 +18,9 @@ def reset(b):
     b.M = 2 ** int(b.bits)
     b.F = round(b.frac * b.M)          # fractional word
     b.a1 = b.a2 = b.a3 = 0             # accumulators
+    b.a1 = round(b.phase * b.M) % b.M  # phase-control preload (0 by default)
     b.c2d = b.c3d = b.c3dd = 0         # delayed carries
-    b.qacc = 0.0
+    b.qacc = -b.a1 / b.M if b.a1 else 0.0   # qacc = c2 - a1/M from the start (0 without a preload)
 
 
 def step(b):

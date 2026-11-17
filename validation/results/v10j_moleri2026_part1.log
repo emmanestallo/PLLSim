@@ -1,0 +1,21 @@
+=== V10j  Moleri et al., JSSC (journal inputs): measured static INL a2 = -0.0136 (359.5 fs pp), DTC flicker h = 5.23e-29 s^2
+part 1: the authors' linear simulations
+  MASH 1-1 code: min -0.999, max 0.999
+  even            : jitter   58.7 fs, worst line   -52.7 dBc (35 lines)
+  even chopped    : jitter   20.9 fs, worst line     nan dBc (0 lines)
+  full            : jitter   59.5 fs, worst line   -52.6 dBc (35 lines)
+  full chopped    : jitter   23.1 fs, worst line   -68.0 dBc (2 lines)
+  flicker         : jitter   19.9 fs, worst line     nan dBc (0 lines)
+  flicker chopped : jitter    3.7 fs, worst line     nan dBc (0 lines)
+  static INL, 342 kHz channel: line at 684.0 kHz -59.5 dBc, worst -59.5 dBc
+PASS  A1 even INL: worst spur vs -52.9 dBc           -52.7 dBc
+PASS  A2 even INL: jitter vs 57.2 fs                 58.7 fs
+PASS  A3 even INL chopped: jitter vs 20.7 fs         20.9 fs
+PASS  A4 full INL: worst spur vs -52.8 dBc           -52.6 dBc
+PASS  A5 full INL chopped: worst spur vs -68.0 dBc   -68.0 dBc
+PASS  A6 full INL: jitter vs 57.9 fs, chopped vs 22.8 fs 59.5 fs, 23.1 fs
+PASS  A7 DTC flicker: jitter vs 18.1 fs              19.9 fs
+PASS  A8 DTC flicker chopped: jitter vs 3.6 fs       3.7 fs
+PASS  A9 static INL, 342 kHz channel: spur vs -60.5 dBc -59.5 dBc
+(8 s)
+9 pass, 0 open, 0 fail

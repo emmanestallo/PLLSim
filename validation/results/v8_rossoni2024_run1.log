@@ -1,0 +1,40 @@
+
+=== V8  Rossoni et al., ISSCC 2024 (8.75 GHz DTC bang-bang PLL, measured RCVS-DTC INL)
+calibration (ideal DTC, FCWfrac 2^-16, ACZ ON markers):
+  beta   0.125: h 5.48e-22 gamma 2.790 jit 1.486 fs -> markers -110.20 -108.16 -117.99 -138.25  err -0.13 -6.86 -2.04 +0.00
+  beta   0.177: h 1.12e-28 gamma 1.103 jit 1.480 fs -> markers -110.32 -114.60 -118.17 -138.25  err -0.01 -0.42 -1.86 +0.00
+  beta   0.250: h 1.95e-30 gamma 0.649 jit 1.468 fs -> markers -110.38 -115.27 -117.73 -138.25  err +0.05 +0.25 -2.30 -0.00
+  beta   0.354: h 6.89e-31 gamma 0.546 jit 1.448 fs -> markers -110.56 -115.25 -117.66 -138.24  err +0.23 +0.23 -2.37 -0.01
+  beta   0.500: h 3.55e-31 gamma 0.479 jit 1.408 fs -> markers -110.33 -115.10 -117.67 -138.25  err +0.00 +0.08 -2.36 -0.00
+  beta   0.707: h 2.86e-31 gamma 0.454 jit 1.325 fs -> markers -110.35 -114.99 -117.94 -138.24  err +0.02 -0.03 -2.09 -0.01
+  beta   1.000: h 1.98e-31 gamma 0.420 jit 1.155 fs -> markers -110.35 -115.00 -118.35 -138.20  err +0.02 -0.02 -1.68 -0.05
+  beta   1.414: h 2.17e-31 gamma 0.424 jit 0.847 fs -> markers -110.25 -115.02 -118.87 -137.65  err -0.08 -0.00 -1.16 -0.60
+  beta   2.000: h 2.81e-31 gamma 0.448 jit 0.469 fs -> markers -110.20 -115.05 -119.52 -135.75  err -0.13 +0.03 -0.51 -2.50
+  beta   2.828: h 2.8e-31 gamma 0.447 jit 0.213 fs -> markers -110.31 -115.09 -119.68 -133.07  err -0.02 +0.07 -0.35 -5.18
+  beta   4.000: h 2.4e-31 gamma 0.431 jit 0.091 fs -> markers -110.48 -115.09 -119.37 -130.45  err +0.15 +0.07 -0.66 -7.80
+  beta   5.657: h 2.96e-31 gamma 0.449 jit 0.042 fs -> markers -110.38 -115.16 -119.67 -128.16  err +0.05 +0.14 -0.36 -10.09
+  beta   8.000: h 3.35e-31 gamma 0.460 jit 0.022 fs -> markers -110.26 -115.11 -119.73 -126.35  err -0.07 +0.09 -0.30 -11.90
+  frozen: PD-input noise S = h / f^gamma, h 2.81e-31, gamma 0.448; beta 2.000 (kdco 10 kHz, alpha = beta/128); DCO period jitter 0.469 fs; markers -110.20 -115.05 -119.52 -135.75
+
+FCWfrac 2^-16, PLLSim with the measured INL (LMS gain g1: OFF 1.00011, ON 1.00008)
+  ACZ OFF: spurs h1..h5   -48.2   -62.2   -67.5   -83.8   -66.3 dBc | jitter total 115.5 fs, discrete 104.0 fs, random 50.3 fs | markers -110.91 -115.55 -119.42 -136.80
+  ACZ ON: spurs h1..h5   -61.7   -66.5   -72.0   -75.7   -65.2 dBc | jitter total 59.0 fs, discrete 29.6 fs, random 51.0 fs | markers -110.96 -115.63 -119.61 -135.88
+PASS  P1 ACZ OFF spur at 3.81 kHz vs -50.9 dBc (+-3 dB)            -48.2 dBc
+FAIL  P1 ACZ ON spur at 3.81 kHz vs -66.3 dBc (+-4 dB)             -61.7 dBc
+PASS  P1 ACZ ON 5th harmonic at 19.1 kHz vs -63.4 dBc (+-4 dB)     -65.2 dBc
+FAIL  P2 ACZ OFF discrete jitter vs 80.11 fs (+-15 %)              104.0 fs (+30 %); with the measured random part: 115.3 fs vs 94.2 fs published
+PASS  P2 ACZ ON discrete jitter vs 27.17 fs (+-30 %)               29.6 fs (+9 %); with the measured random part: 58.5 fs vs 57.3 fs published
+  P3 alpha/beta = 1/128 ACZ OFF pred 115.0 107.7 102.6 101.6 101.1 102.5 105.5 108.9 105.3  86.1  64.7  54.6  51.4
+                               meas  94.2  94.9  98.9 104.6 112.3 116.8 116.6 112.8  98.9  77.6  58.8  55.3  54.8
+  P3 alpha/beta = 1/128 ACZ ON  pred  58.7  58.2  58.4  58.5  58.7  58.9  59.0  58.3  56.5  53.8  51.4  50.4  50.2
+                               meas  57.2  56.6  56.1  55.7  55.0  55.0  55.0  54.4  54.1  50.6  50.9  51.4  51.0
+  P3 alpha/beta = 1/64 ACZ OFF pred 114.9 107.6 102.5 101.3 100.7 101.9 104.0 109.9 116.6  93.3  65.7  54.7  51.4
+  P3 alpha/beta = 1/64 ACZ ON  pred  58.7  58.2  58.4  58.4  58.7  59.0  59.4  59.1  57.8  54.5  51.5  50.5  50.2
+  P3 alpha/beta = 1/256 ACZ OFF pred 115.1 107.7 102.7 101.8 101.6 103.5 105.3 104.8  99.2  83.3  64.3  54.6  51.4
+  P3 alpha/beta = 1/256 ACZ ON  pred  58.7  58.2  58.5  58.5  58.6  58.7  58.6  57.6  55.9  53.5  51.4  50.4  50.2
+FAIL  P3 ACZ OFF jitter vs FCW, 13 channels, every point within 15 % worst 22.1 % (alpha/beta 1/64: 22.0 %, 1/256: 22.2 %)
+PASS  P3 ACZ ON jitter vs FCW, 13 channels, every point within 15 % worst 7.3 % (alpha/beta 1/64: 8.7 %, 1/256: 6.8 %)
+FAIL  P4 random markers OFF - ON (100k/1M/10M) within 1 dB of measured PLLSim +0.08 +0.18 -0.93 dB; measured -0.29 -0.26 +0.12
+plot: /home/ej/Documents/GitHub/PLLSim/validation/figures/v8_rossoni2024.png
+(396 s)
+FAILURES

@@ -1,0 +1,15 @@
+<section id="f12" style="gap:12px; padding-top:72px;">
+<p class="eyebrow">V12 · MERCANDELLI, ISSCC 2020 / JSSC 2022 · 12.5 GHZ TYPE-I SAMPLING PLL WITH A DTC</p>
+<h2>Published loop: crossover within 6 % of the paper</h2>
+<img class="fig" src="figures/f12_mercandelli2022.png" style="width:1660px; height:341px;" alt="V12: loop transfer measured in PLLSim against the hand model, phase noise from hand-calculable sources, and LMS or technique panel">
+<table style="font-size:16px; width:1660px;">
+<tr><th style="width:17%;">Check</th><th>PLLSim result (tolerance in the script, fixed before the run)</th><th style="width:7%;"></th></tr>
+<tr><td>Loop vs hand model</td><td class='small'>in band +0.19 dB; crossover 5.46 vs 5.57 MHz; -3 dB 8.57 vs 8.69 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Loop vs paper (5.77 MHz)</td><td class='small'>5.46 MHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs hand budget</td><td class='small'>PN -123.3 / -125.8 vs hand -123.0 / -126.0 dBc/Hz; jitter 45.5 vs 45.1 fs</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Noise vs chip</td><td class='small'>chip -120.5 / -124.4 dBc/Hz, 58.2 fs; PLLSim -123.3 / -125.8, 45.5 fs: hand sources sit +2.8 dB under the chip at 1 MHz</td><td><span class="pill open">INFO</span></td></tr>
+<tr><td>Spur positions</td><td class='small'>122.1 kHz, 244.1 kHz, 366.2 kHz</td><td><span class="pill pass">PASS</span></td></tr>
+<tr><td>Sign-LMS lock</td><td class='small'>final 1.0480 vs 1.0494, settled (1 %) by cycle 135,800</td><td><span class="pill pass">PASS</span></td></tr>
+</table>
+<aside>Loop fully published (K_PD, K_F, C1, C2); RC pole assumed 50 MHz: the one independent bandwidth check. Hand in-band source is only the sampler kT/C (19 fs, paper: &lt; 20 fs); the SAW reference and DTC noise are unpublished, so 1–10 MHz is VCO-limited and the in-band gap is large. 5 pass, 0 fail. Script: validation/f12_mercandelli2022.py; results: validation/results/f12_mercandelli2022.json.</aside>
+</section>
