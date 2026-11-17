@@ -205,8 +205,8 @@ def slope_lock(p, vref, fref=None):
       "ramp reset"   kT/c exp(-2 t / tau)                                     (ideal source: kT/c)
       "sampler"      kT/cs - kT/c for tapping cs off the ramp node, plus kT (1/cq + 1/ch) for the charge sharing
                      (lam kT/ch on ch, entering after the factor lam)
-    The ramp is v(t) = vf + (v0 - vf) exp(-t / tau): see blocks/slope_spd.py. fref is needed only to check the
-    free-running window (gate = 0).
+    The ramp is v(t) = vf + (v0 - vf) exp(-t / tau): see blocks/slope_spd.py. fref is needed only to check that
+    the lock point is inside the ramp's window (before its reset at win / fref).
     """
     kT = KB * p["temp"]
     c, v0, vtop = p["c"], p["v0"], p["vtop"]
@@ -230,7 +230,7 @@ def slope_lock(p, vref, fref=None):
     if not t > 0 or beyond:
         raise ValueError(f"slope_spd: the ramp never reaches the lock level vref = {vref} V "
                          f"(v0 = {v0} V, vtop = {vtop} V)")
-    if not p["gate"] and fref and t >= p["win"] / fref:
+    if fref and t >= p["win"] / fref:
         raise ValueError(f"slope_spd: the lock point ({t * 1e9:.3f} ns) is after the ramp's reset (win / fref)")
     d = 1.0 if tau == 0 else math.exp(-2 * t / tau)
     src = 0.0

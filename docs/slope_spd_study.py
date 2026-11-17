@@ -2,7 +2,7 @@
 
     python3 docs/slope_spd_study.py characteristic   # the characteristics over one period (no simulation)
     python3 docs/slope_spd_study.py noise            # ramp noise vs capacitance and vs t_res, I/C against RC
-    python3 docs/slope_spd_study.py pullin           # acquisition from a frequency offset, PFD-gated vs free-running
+    python3 docs/slope_spd_study.py pullin           # acquisition from a frequency offset (and with the gm current limited)
     python3 docs/slope_spd_study.py all
 
 Reference design: examples/rspll_frac.json (fref 150 MHz, N = 43.002, DTC with LMS, loop fc = 3.1 MHz). The sine PD
@@ -55,7 +55,7 @@ def lib():
 def slope_params(shape="ic", c=1e-12, t_res=None, v0=0.25, vtop=1.0, ro=0.0, **kw):
     """slope_spd parameters with slope K at the lock level VREF; t_res (s), if given, sets v0."""
     p = {"shape": shape, "c": c, "vtop": vtop, "vth": VREF, "gamma": 1.0, "rst": 1, "ktc": 1, "temp": 300.0,
-         "gate": 1, "win": 0.5, "cs": 0.0, "ch": 0.0, "ro": ro, "r": 1e3, "i": 5e-4, "gsrc": 5e-3}
+         "win": 0.5, "cs": 0.0, "ch": 0.0, "ro": ro, "r": 1e3, "i": 5e-4, "gsrc": 5e-3}
     if shape == "rc":
         tau = (vtop - VREF) / K
         p["r"] = tau / c
@@ -101,8 +101,7 @@ def base(kind, cycles=1_000_000, pn=100_000, freeze=True, gm_imax=None, **pd):
 
 # ------------------------------------------------------------------------------ characteristic
 CHAR = [("sine", {}, "sine, amp 0.5 V", "#1f77b4", "-"),
-        ("slope", {}, "I/C ideal, gate 1 (PFD)", "#d62728", "-"),
-        ("slope", {"gate": 0}, "I/C ideal, gate 0 (reset at T/2)", "#ff9896", "--"),
+        ("slope", {}, "I/C ideal (reset at T/2)", "#d62728", "-"),
         ("slope", {"ro": 3e3}, "I/C, r_out = 3 kΩ", "#9467bd", "-"),
         ("slope", {"shape": "rc"}, "RC (vtop = 1 V)", "#2ca02c", "-")]
 
@@ -311,14 +310,12 @@ def pull_one(args):
 
 
 VARIANTS = [("sine", {}, "sine"),
-            ("slope", {}, "I/C, gate 1 (PFD)"),
-            ("slope", {"gate": 0}, "I/C, gate 0 (reset at T/2)"),
-            ("slope", {"shape": "rc"}, "RC, gate 1 (PFD)")]
+            ("slope", {}, "I/C"),
+            ("slope", {"shape": "rc"}, "RC")]
 # the same with the gm current limited to 0.1 mA: R * imax * KVCO = 30 MHz, so large offsets slip cycles
 VARIANTS_SLOW = [("sine", {"gm_imax": 1e-4}, "sine, gm limit 0.1 mA"),
-                 ("slope", {"gm_imax": 1e-4}, "I/C, gate 1, gm limit 0.1 mA"),
-                 ("slope", {"gate": 0, "gm_imax": 1e-4}, "I/C, gate 0, gm limit 0.1 mA"),
-                 ("slope", {"shape": "rc", "gm_imax": 1e-4}, "RC, gate 1, gm limit 0.1 mA")]
+                 ("slope", {"gm_imax": 1e-4}, "I/C, gm limit 0.1 mA"),
+                 ("slope", {"shape": "rc", "gm_imax": 1e-4}, "RC, gm limit 0.1 mA")]
 
 
 def pullin(results, cycles=400_000, variants=None, key="pullin"):

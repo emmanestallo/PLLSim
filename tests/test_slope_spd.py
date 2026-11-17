@@ -2,7 +2,7 @@
 published equations it is built from, and the linear model.
 
 A. The block alone: the ramp (ideal I/C, I/C with output resistance, RC) against v(t) = vf + (v0 - vf) e^(-t/tau);
-   the lock point and slope; the window (gate 1: PFD order, no wrap; gate 0: free-running ramp reset at win T);
+   the lock point and slope; the window (a ramp started by every reference edge and reset at win T);
    the compliance rail; the comparator sign; charge sharing; that switching a source off leaves the random stream.
 B. Noise: the per-cycle variance of each source (Monte Carlo of the block) against the Ornstein-Uhlenbeck closed
    form, and the closed form against an Euler-Maruyama simulation of C dv/dt = I(v) + i_n from the circuit equation
@@ -23,7 +23,7 @@ C. Published equations:
      half-cycle delay); "200 fF ... keep the sampler PN floor below -170 dBc/Hz".
 D. Linear model: pd_model / slope_lock against the block at lock; the IIR in the loop gain; the in-band levels.
 E. Closed loop, every noise source off: the response to a reference phase step against 1 / (1 + L(z)) of the linear
-   model (as tests/test_step.py), for ideal I/C, I/C with r_out, RC, the free-running window, and with charge
+   model (as tests/test_step.py), for ideal I/C, I/C with r_out, RC, a ramp reset at T/4, and with charge
    sharing (Jin et al.'s 1 pF into 0.17 pF; Wu et al.'s CS1 = CS2).
 
     python3 tests/test_slope_spd.py           (about 1 minute)
@@ -146,66 +146,16 @@ def main():
            and sample(b, L["t_res"] - 1e-12)[1] == -1)
     p = slope_params("ic", K, **QUIET)
     b = make(**p)
-    ck("ic: divider edge first (gate 1) reads the reset level v0", sample(b, -0.3e-9)[0] == p["v0"])
-    ck("ic: stops at the compliance limit vtop", sample(b, 4e-9)[0] == p["vtop"],
+    ck("a divider edge just before the reference edge reads the reset level v0", sample(b, -0.3e-9)[0] == p["v0"])
+    ck("ic: stops at the compliance limit vtop", sample(b, 2e-9)[0] == p["vtop"],
        f"(vtop - v0) C / I = {(p['vtop'] - p['v0']) / K * 1e9:.2f} ns")
-    ck("gate 1: an edge a period late reads the end of its ramp (the PFD then slips)", sample(b, 0.3e-9 + T)[0] == p["vtop"])
-    b0 = make(**dict(p, gate=0, win=0.5))
-    ck("gate 0: (div - ref) mod T, so dt and dt + T read the same", abs(sample(b0, 0.3e-9)[0] - sample(b0, 0.3e-9 + T)[0]) < 1e-6)
-    ck("gate 0: past win T the ramp is in reset (v0); just before, on the ramp",
-       sample(b0, 0.5 * T + 1e-12)[0] == p["v0"] and sample(b0, 0.5 * T - 1e-12)[0] == p["vtop"]
-       and sample(b0, -0.3e-9)[0] == p["v0"])
-    # gate 1 slips like a 3-state PFD: the divider falls behind by 0.37 T per cycle (a VCO too slow)
-    bs = make(**p)
-    ks = np.arange(40)
-    errs, vs = [], []
-    for k in ks:
-        errs.append(0.37 * T * k - bs.nslip * T)                       # the error the PFD measures this cycle
-        vs.append(sample(bs, 0.37 * T * k, k)[0])
-    errs, vs = np.array(errs), np.array(vs)
-    ck("gate 1, divider falling behind: the PFD slips one period at a time, the error stays in 0 .. 1.37 T",
-       errs.min() >= 0 and errs.max() < 1.37 * T + 1e-15,
-       f"{bs.nslip} slips in 40 cycles, {np.mean(vs >= p['vth']) * 100:.0f} % of samples above the lock level")
-    # against an independent event-driven 3-state PFD: a reference edge sets UP and starts the ramp (ignored if UP
-    # is set already); a divider edge in UP samples ramp(t - t_up) and resets; a divider edge with no UP pending
-    # reads v0 and sets DN; a reference edge in DN resets. One output per divider edge, compared cycle by cycle.
-    # The drifts are not round fractions of T, so no divider edge coincides with a reference edge (which edge of a
-    # tie counts as first is arbitrary in both models).
-    def pfd_events(ref_t, div_t):
-        state, t_up, out = 0, 0.0, []
-        for t, is_div in sorted([(x, 0) for x in ref_t] + [(x, 1) for x in div_t]):
-            if not is_div:
-                if state == 0:
-                    state, t_up = 1, t
-                elif state == -1:
-                    state = 0
-            elif state == 1:
-                out.append(min(float(closed_ramp(p, t - t_up)), p["vtop"]))
-                state = 0
-            else:
-                out.append(p["v0"])
-                state = -1
-        return np.array(out)
-    worst, nk = 0.0, 400
-    kk = np.arange(nk)
-    phases = [0.1234 * T + d * T * kk for d in (0.00213, -0.00213, 0.0213, -0.0213, 0.3711, -0.3711, 0.9037,
-                                                 -0.6023, -0.9037)]
-    phases += [0.1234 * T + a * T * np.sin(2 * np.pi * kk / 200.3) for a in (0.6, 1.2, 3.0)]
-    for ph in phases:
-        ref_t, div_t = kk * T, kk * T + ph
-        bp = make(**p)
-        got = []
-        for k in kk:
-            bp.sim.k = int(k)
-            got.append(TYP.step(bp, ref_t[k], div_t[k])[0])
-        ref_all = np.arange(nk + int(np.ceil(max(ph.max(), 0) / T)) + 2) * T     # the event model needs every
-        worst = max(worst, float(np.max(np.abs(np.array(got) - pfd_events(ref_all, div_t)))))   # edge up to the last divider edge
-    ck("gate 1 vs an event-driven 3-state PFD: 9 constant drifts and 3 phase swings, 400 cycles each",
-       worst < 1e-9, f"max difference {worst:.1e} V over {len(phases) * nk} cycles")
-    bs = make(**p)
-    vd = np.array([sample(bs, -0.37 * T * k, k)[0] for k in ks])
-    ck("gate 1, divider running ahead: every sample reads v0 (push down), slips the other way",
-       np.all(vd[1:] == p["v0"]) and bs.nslip < 0, f"{bs.nslip} slips")
+    ck("the sample is taken at (div - ref) mod T: dt and dt + T read the same",
+       abs(sample(b, 0.3e-9)[0] - sample(b, 0.3e-9 + T)[0]) < 1e-6)
+    ck("past win T the ramp is in reset (v0); just before, it is on the ramp",
+       sample(b, 0.5 * T + 1e-12)[0] == p["v0"] and sample(b, 0.5 * T - 1e-12)[0] == p["vtop"])
+    bw = make(**dict(p, win=0.25))
+    ck("win = 0.25 moves the reset to T/4", sample(bw, 0.25 * T + 1e-12)[0] == p["v0"]
+       and sample(bw, 0.25 * T - 1e-12)[0] == p["vtop"] and sample(bw, 0.3e-9)[0] == sample(b, 0.3e-9)[0])
     pf = dict(p, i=-p["i"], v0=0.75, vtop=0.0, vth=0.5)              # a discharge
     bf = make(**pf)
     tl = slope_lock(pf, 0.5, FREF)["t_res"]
@@ -412,7 +362,7 @@ def main():
     todo = [("ideal I/C", "ic", False, False, {}),
             ("I/C, r_out = 3 kohm", "ic_ro", True, True, {}),
             ("RC", "rc", False, True, {}),
-            ("I/C, free-running window (gate 0)", "ic", True, False, {"gate": 0, "win": 0.5}),
+            ("I/C, reset at T/4 (win = 0.25)", "ic", True, False, {"win": 0.25}),
             ("I/C, 1 pF into 0.17 pF (Jin)", "ic", True, True, {"ch": 0.17e-12}),
             ("RC, CS1 = CS2 = 200 fF (Wu)", "rc", False, False, {"cs": 0.2e-12, "ch": 0.2e-12})]
     for label, kind, wide, pulsed, extra in todo:

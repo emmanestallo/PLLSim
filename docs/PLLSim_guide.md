@@ -182,13 +182,13 @@ when it is sampled. That is Liao and Dai's t_res = (V_charge − V_ref)/S: a con
 | `r` | 1 kΩ | rc: charging resistor |
 | `c` | 1 pF | ramp capacitance, everything on the ramp node while it charges (including `cs`) |
 | `v0`, `vtop` | 0.2 V, 1.0 V | reset level; ic: compliance limit where the source stops, rc: the supply it charges toward |
-| `gate`, `win` | 1, 0.5 | the window, below |
+| `win` | 0.5 | the fraction of the period the ramp runs before its reset (the window, below) |
 | `cs`, `ch` | 0, 0 | sampling and hold capacitors, below |
 | `vth` | 0.5 V | comparator threshold for `e`: set it to `gm.vref` |
 | `gsrc`, `gamma` | 5 mS, 1 | ic: transconductance of the current source (2I/V_eff for a MOS); excess noise factor of the charging element (1 for a resistor). `gamma = 0` switches its noise off |
 | `rst`, `ktc` | 1, 1 | kT/c of the ramp reset; kT/C of the sampling and hold stages (acts only with `cs` or `ch` > 0) |
 
-- **The window (far from lock).** `gate = 1` is sequential, as in Jin et al.'s timing logic (Figs. 3, 4): the ramp starts on the reference edge, stops at the sample and is reset only after it, and a 3-state PFD decides which edge came first. A divider edge before the reference edge reads `v0` and a late one reads the ramp, up to its end (`vtop` for ic). Like a 3-state PFD it slips a cycle when the error passes a full period (the next reference edge is dropped), so the error it measures stays within ±T and keeps the right sign. `gate = 0` is a free-running ramp, started by every reference edge and reset `win`·T later: the divider edge samples whatever is there, so an edge more than `win`·T late reads `v0` and pushes the wrong way (the dashed curve above).
+- **The window (far from lock).** Every reference edge starts a ramp, which is reset `win`·T later; the divider edge samples whatever is there, (div − ref) mod T into the ramp, or `v0` past the reset. This is the plain sampling PD of Wu et al. and Mercandelli et al.: no PFD in front. A divider edge more than `win`·T late reads `v0` and pushes the wrong way, so the capture range is finite, and as in those designs frequency acquisition belongs to a separate loop (Mercandelli et al.'s all-digital coarse tuning). Jin et al.'s PFD gating is not modelled.
 - **Noise.** Each cycle the ramp restarts from its reset, so the noise is white from cycle to cycle. The ramp node is an Ornstein–Uhlenbeck process: current noise of one-sided density S into c, with the node's own time constant τ. At the sample,
 
       var(t) = kT/c·e^(−2t/τ)  +  S·τ/(4c²)·(1 − e^(−2t/τ))
@@ -203,7 +203,7 @@ when it is sampled. That is Liao and Dai's t_res = (V_charge − V_ref)/S: a con
 
 ### 5.3 Checks against the references (all pass)
 
-`tests/test_slope_spd.py` (52 checks, about 1 min) and `tests/slope_crosscheck.py` (about 5 min):
+`tests/test_slope_spd.py` (49 checks, about 1 min) and `tests/slope_crosscheck.py` (about 5 min):
 
 | Check | Result |
 |---|---|
@@ -221,10 +221,8 @@ when it is sampled. That is Liao and Dai's t_res = (V_charge − V_ref)/S: a con
 | Wu et al.: "200 fF … keep the sampler PN floor below −170 dBc/Hz" | kT/CS1: −174.7 dBc/Hz (reference phase); with the tap off a 1 pF ramp node and the CS2 sharing, −170.2 |
 | Sampling switch and charge sharing against an **Euler–Maruyama simulation of a noisy switch between two floating capacitors**: 0.2 pF tapped off 1 pF; 1 pF into 0.17 pF; 0.2 pF into 1 pF through the hold's AR(1) | 1.658e-8 vs 1.658e-8 V² (kT/cs − kT/c); 2.074e-8 vs 2.084e-8 V² (λ·kT/ch; kT/(cq+ch) would be 3.54e-9); 3.81e-9 vs 3.77e-9 V² |
 | RC ramp sampled onto cs: reset + resistor + switch | 2.070e-8 vs 2.071e-8 V² = kT/cs (equilibrium) |
-| gate 1 with the divider falling 0.37 T behind per cycle, and running ahead | slips one period at a time, error within 0 … 1.37 T, 98 % of samples above the lock level; ahead: every sample v0 |
-| gate 1 against an **independent event-driven 3-state PFD** (a reference edge sets UP and starts the ramp, a divider edge in UP samples it, one with nothing pending reads v0): 9 constant drifts (±0.002 … ±0.9 T per cycle) and 3 phase swings (±0.6, ±1.2, ±3 T) | identical to 1.7e-13 V over 4800 cycles. Behind a slow VCO a 3-state PFD whose lock sits t_res off centre spends a fraction ≈ t_res/T of each slip period on the wrong side; the block does the same |
 | Linear model: loop gain = the sine PD's × λ/(1 − (1−λ)z⁻¹); in-band `ramp source` and `ramp reset` against the hand values | to 1e-10; −119.91 and −126.90 dBc/Hz both ways |
-| Reference phase step, noise off, against 1/(1+L(z)): ideal I/C, I/C with r_out, RC, gate 0, I/C with Jin's hold, RC with Wu's two-stage sampler | worst 3.8e-6 of the step |
+| Reference phase step, noise off, against 1/(1+L(z)): ideal I/C, I/C with r_out, RC, a reset at T/4, I/C with Jin's hold, RC with Wu's two-stage sampler | worst 3.8e-6 of the step |
 | Noise cross-check, timestamp vs sampled-data model, 5 sources × 2 loops (ideal I/C with a 0.17 pF hold at fc 1.4 MHz; RC sampled on 200 fF at fc 14.9 MHz) | every group within the estimator scatter (\|z\| ≤ 3.8); e.g. ramp source 55.27 vs 55.25 fs and 68.38 vs 68.13 fs, ramp reset 24.52 vs 24.71 and 60.63 vs 60.94 fs, sampler (sharing into 0.17 pF; tap onto 200 fF) 66.57 vs 65.74 and 183.12 vs 182.82 fs |
 
 **Liao and Dai's factor.** Their eq. (2) writes the current-source term as 4kTγ·gm·t_res/C_S². One device's white current noise of one-sided density 4kTγ·gm has autocorrelation 2kTγ·gm·δ(τ), so the charge it puts on C in t has variance 2kTγ·gm·t, half of that: the Euler–Maruyama simulation above confirms it, and the same convention gives kT/C for the RC (with 4 it would give 2kT/C, breaking equipartition). A 1:1 current mirror also copies its reference device's noise, which doubles the output noise, so their 4 may count the mirror; γ absorbs it either way, and neither γ nor gm is stated, so the paper's numbers do not decide it. The block uses 2 per device (set γ = 2 for a 1:1 mirror). The log of the cross-check is `docs/slope_spd/crosscheck_log.txt`.
@@ -266,17 +264,15 @@ The VCO starts off the channel with the LMS frozen at its converged values. Lock
 | lock time (µs), VCO off by (MHz) | −160 | −80 | −40 | −20 | −10 | −5 | +5 | +10 | +20 | +40 | +80 | +160 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
 | sine | 1.09 | 0.94 | 0.78 | 0.62 | 0.47 | 0.34 | 0.19 | 0.36 | 0.57 | 0.75 | 0.93 | 1.09 |
-| I/C, gate 1 (PFD) | 1.12 | 0.98 | 0.85 | 0.73 | 0.66 | 0.61 | 0.44 | 0.34 | 0.21 | 0.63 | 0.85 | 1.59 |
-| I/C, gate 0 (reset at T/2) | 1.12 | 0.98 | 0.85 | 0.73 | 0.66 | 0.61 | 0.44 | 0.34 | 0.21 | 0.63 | 0.85 | 1.59 |
-| RC, gate 1 | 0.97 | 0.95 | 0.83 | 0.72 | 0.63 | 0.57 | 0.36 | 0.29 | 0.36 | 0.67 | 0.87 | 1.57 |
+| slope, I/C | 1.12 | 0.98 | 0.85 | 0.73 | 0.66 | 0.61 | 0.44 | 0.34 | 0.21 | 0.63 | 0.85 | 1.59 |
+| slope, RC | 0.97 | 0.95 | 0.83 | 0.72 | 0.63 | 0.57 | 0.36 | 0.29 | 0.36 | 0.67 | 0.87 | 1.57 |
 | *gm current limited to 0.1 mA:* | | | | | | | | | | | | |
 | sine | 7.15 | 1.89 | 0.73 | 0.62 | 0.47 | 0.34 | 0.19 | 0.36 | 0.57 | 0.71 | 1.85 | 7.27 |
-| I/C, gate 1 (PFD) | 2.98 | 2.01 | 0.66 | 0.75 | 0.67 | 0.63 | 0.51 | 0.45 | 0.44 | 0.73 | 1.93 | 2.56 |
-| I/C, gate 0 (reset at T/2) | **no lock** | 2.39 | 0.66 | 0.75 | 0.67 | 0.63 | 0.51 | 0.45 | 0.44 | 0.73 | 1.93 | 4.76 |
-| RC, gate 1 | 2.85 | 1.99 | 0.65 | 0.73 | 0.65 | 0.59 | 0.44 | 0.39 | 0.32 | 0.67 | 1.91 | 2.53 |
+| slope, I/C | **no lock** | 2.39 | 0.66 | 0.75 | 0.67 | 0.63 | 0.51 | 0.45 | 0.44 | 0.73 | 1.93 | 4.76 |
+| slope, RC | **no lock** | 2.29 | 0.65 | 0.73 | 0.65 | 0.59 | 0.44 | 0.39 | 0.32 | 0.67 | 1.91 | 4.97 |
 
-- **With the example's gm stage every variant locks from every offset**, and the two windows give identical times. The gm current is bounded by the detector's swing, gm·(vtop − vref) = 0.5 mA (gm.imax is 10 mA), and through R that corrects up to 3 kΩ × 0.5 mA × 100 MHz/V = 150 MHz within a cycle or two: the time error never got past T/2, where the two windows differ.
-- **With the current limited to 0.1 mA** (30 MHz through the proportional path), the large offsets slip cycles and the window decides. The PFD-ordered ramp (`gate = 1`) pulls in from everywhere, in 2.6 – 3.0 µs from ±160 MHz against the sine's 7.2 µs: like a 3-state PFD it saturates at the right sign and slips whole cycles, so it never sees the wrong side of its characteristic for long. (Pairing the edges by count instead, with no slips, made it unwind every slipped cycle after the frequency was found: 5.8 – 6.1 µs.) The free-running ramp (`gate = 0`) **does not lock from 160 MHz below the channel**: an edge more than T/2 late reads the reset level and pushes the wrong way, and with the current clipped the beat average does too, so the control voltage runs away (to −14 V here). From above, the same average is negative, and it locks.
+- **With the example's gm stage every variant locks from every offset.** The gm current is bounded by the detector's swing, gm·(vtop − vref) = 0.5 mA (gm.imax is 10 mA), and through R that corrects up to 3 kΩ × 0.5 mA × 100 MHz/V = 150 MHz within a cycle or two, before the time error reaches the ramp's reset at T/2.
+- **With the current limited to 0.1 mA** (30 MHz through the proportional path), the large offsets slip cycles and the window decides. From 160 MHz **below** the channel the slope PD (I/C or RC) **does not lock**: a divider edge more than T/2 late reads the reset level and pushes the wrong way, and with the current clipped the beat average does too, so the control voltage runs away (to −14 V and −8.7 V here; the model's VCO has no tuning limit). From above, the same average points the right way and it locks, in 4.8 – 5.0 µs against the sine's 7.3 µs. This is the finite capture range of a plain sampling PD, and why Wu et al. and Mercandelli et al. pair it with a separate frequency-acquisition loop (Mercandelli et al.'s all-digital coarse tuning) rather than a PFD.
 - **Near the channel the slope PD is 0.1 – 0.4 µs slower than the sine.** It powers up with the edges aligned and has to walk the divider edge t_res = 0.53 ns late (3.4 VCO periods) before it locks; the sine already sits at its lock point.
 - **Its pull is asymmetric.** The sample can go 0.25 V below the lock level (to v0) but 0.5 V above it (to vtop), so the gm stage pulls the VCO down with at most 0.25 mA and up with 0.5 mA: from 160 MHz above the channel the control voltage slews down at half the rate and overshoots (figure, right), 1.59 µs against 1.12 µs from below. A lower v0 (longer t_res, more source noise) or a lock level nearer the middle of the swing would even it out.
 
@@ -312,7 +308,7 @@ The timestamp model is within 1.4 % of the linear model in every case. What the 
 
 - A slope PD with the same slope at its lock point as the sine PD gives the same loop. What it adds is the ramp's own noise, and a lock point t_res after the DTC edge that the LMS sign has to respect (the comparator, not a BBPD).
 - For a current-source ramp the noise is kT/C times (1 + 4γ·ΔV/V_eff): keep the swing to the lock point small against the overdrive, or use a larger C at the same slope (more current). An RC ramp at the same C, slope and swing is at kT/C, at the price of a gain that depends on where it is sampled, harmless after a DTC.
-- The window decides acquisition: the PFD-ordered ramp (`gate = 1`) keeps the right sign and pulls in like a PFD; a free-running ramp reset at a fixed time (`gate = 0`) has a finite capture range.
+- The detector is the plain sampling PD of Wu et al. and Mercandelli et al.: its capture range is finite, as theirs is, and frequency acquisition belongs to a separate loop.
 - Charge sharing's kT/C is kT/C_series, not kT/(C1 + C2): λ·kT/ch on the hold. With a small hold after a big ramp capacitor (Jin et al.'s 1 pF into 0.17 pF) it is the largest detector term.
 
 ## 6. Papers in the Dropbox folder, and what PLLSim takes from each
@@ -326,7 +322,7 @@ The folder is `IC Design Research/PLL Novel Techniques/RF Analog PLL/`. Each sub
 | (2019) Reference Clock Duty Cycle Correction | W. Wu et al., "A 28-nm 75-fs rms analog fractional-N sampling PLL with a highly linear DTC incorporating background DTC gain calibration and reference clock duty cycle correction," JSSC 54(5), May 2019 (RFIC 2018) | DTC + LMS gain calibration + ramp SPD with a two-stage sampler (`validation/blocks/ramp_spd.py`, validation V6); **`slope_spd` shape `rc`** ("RC charging for ramp generation", Sec. IV-B), eq. (1) K_SPD, eq. (5) the two-stage sampler IIR (`cs`, `ch`) |
 | (2021) DTC Range Reduction | W. Wu et al., "A 14-nm ultra-low jitter fractional-N PLL using a DTC range reduction technique and a reconfigurable dual-core VCO," JSSC 56(12), Dec 2021 | `dsm half = 1`, divider `h`, oscillator `duty`, LMS `gdc`; validation V11 / F11 |
 | (2020) Sampling PLL with CDAC-Based Fractional Spur Cancellation | D. Liao, F. F. Dai, "A fractional-N reference sampling PLL with linear sampler and CDAC based fractional spur cancellation," JSSC 56(3), Mar 2021 | **`slope_spd` shape `ic`**: a constant (dis)charge current linearizes the RS-PD; eq. (1) the gain, eq. (2)–(3) the sampler noise and t_res, eq. (6) the output resistance (`ro`). Their current-source term is 2× one device's integrated white noise; a 1:1 mirror would double it (§5.3) |
-| (2021) Merged CS-DTC and Linear Sampling PD | G. Jin, F. Feng, W. Chen, Y. Shu, X. Luo, X. Gao, "A fractional-N sampling PLL with a merged constant-slope DTC and sampling PD," JSSC 59(8), Aug 2024 (RFIC 2021) | **`slope_spd` shape `ic`**, from the RFIC 2021 paper: current-mirror ramp on C_CHG (1 pF, 0.5 mA), track-and-hold on C_HOLD (0.17 pF: `ch`), the PFD-ordered start/stop/reset (`gate = 1`), the comparator for the LMS sign (`e`). The paper's text has CLK_REF start the ramp in Sec. II and CLK_FB start it in the Fig. 3 description; the block follows Wu et al. and Liao and Dai (the reference edge starts it). Its VDAC-set start level is not modelled (a separate DTC is used). The JSSC version was not read here (the PDF is larger than the extraction limit), so none of its equations are used |
+| (2021) Merged CS-DTC and Linear Sampling PD | G. Jin, F. Feng, W. Chen, Y. Shu, X. Luo, X. Gao, "A fractional-N sampling PLL with a merged constant-slope DTC and sampling PD," JSSC 59(8), Aug 2024 (RFIC 2021) | **`slope_spd` shape `ic`**, from the RFIC 2021 paper: current-mirror ramp on C_CHG (1 pF, 0.5 mA), track-and-hold on C_HOLD (0.17 pF: `ch`), the comparator for the LMS sign (`e`). Their PFD gating in front of the ramp is not modelled. The paper's text has CLK_REF start the ramp in Sec. II and CLK_FB start it in the Fig. 3 description; the block follows Wu et al. and Liao and Dai (the reference edge starts it). Its VDAC-set start level is not modelled (a separate DTC is used). The JSSC version was not read here (the PDF is larger than the extraction limit), so none of its equations are used |
 | (2020) Type-I Sampling | M. Mercandelli et al., "A 12.5-GHz fractional-N type-I sampling PLL achieving 58-fs integrated jitter," JSSC 57(2), Feb 2022 (ISSCC 2020) | validation V12 / F12 (ramp SPD K_PD = I_spd/C1, `lf_vco` type I) |
 | (2026) Charge-Injection Cancellation | Y. Liu, K. Wang, Y. Li, X. Yu, R. Ni, "An ultralow jitter fractional-N PLL enabled by an intrinsically linear variable-slope SPD for QE cancellation," JSSC (early access, DOI 10.1109/JSSC.2026.3735859) | **`slope_spd` shape `rc`** checked against eq. (1)–(2) (RC discharge and its delay) and eq. (24)–(25) (kT/C_total, σ_t²); the variable-slope QE cancellation itself (a code-set capacitor) is not modelled |
 | (2026) Capacitive INL DTC Range Reduction | Y. Liu, K. Wang, Y. Li, Y. Liu, X. Yu, R. Ni, "An ultralow jitter fractional-N sampling PLL with 8× DTC range reduction," JSSC (early access, DOI 10.1109/JSSC.2026.3677286) | related to range reduction (`dsm half`), reference-phase selection not modelled |
@@ -357,7 +353,7 @@ The published-paper validation (V1–V12, F8–F12, journal round) is in [`valid
 | `reference` | – | `t` | `pn_dbc` = −155 |
 | `dtc` | `t`, `code` | `t_d` | `fsr` 190 ps, `bits` 10, `gain` 0.5, `offset` 0, `a2` −8.65e-3, `a3` 0, `sat` 0, `jitter` 0 |
 | `spd` | `ref`, `div` (time) | `v` | `amp` 0.5, `vcm` 0.5, `cs` 1 pF, `temp` 300 |
-| `slope_spd` | `ref`, `div` (time) | `v`, `e` | `shape` "ic", `i` 0.5 mA, `ro` 0, `r` 1 kΩ, `c` 1 pF, `v0` 0.2, `vtop` 1.0, `gate` 1, `win` 0.5, `cs` 0, `ch` 0, `vth` 0.5, `gsrc` 5 mS, `gamma` 1, `rst` 1, `ktc` 1, `temp` 300 |
+| `slope_spd` | `ref`, `div` (time) | `v`, `e` | `shape` "ic", `i` 0.5 mA, `ro` 0, `r` 1 kΩ, `c` 1 pF, `v0` 0.2, `vtop` 1.0, `win` 0.5, `cs` 0, `ch` 0, `vth` 0.5, `gsrc` 5 mS, `gamma` 1, `rst` 1, `ktc` 1, `temp` 300 |
 | `sspd` | `phi` | `v` | `amp` 0.3, `vcm` 0.5, `cs` 1 pF, `temp` 300 |
 | `bbpd` | `ref`, `div` | `e`, `terr` | `sigma` 0 |
 | `gm` | `v` | `i` | `gm` 1 mS, `vref` 0.5, `imax` 1 mA |

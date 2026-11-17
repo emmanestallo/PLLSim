@@ -4,8 +4,8 @@ What it does in the PLL
     Drop-in for the sinusoidal `spd` (same `ref`, `div` inputs and `v` output). The reference-path edge (after the
     DTC) starts a ramp on the capacitor c from its reset level v0; the divider edge samples it. Two ramp circuits:
 
-        shape "ic"  a current source charges c (Jin et al., RFIC 2021, Fig. 5; Liao and Dai, JSSC 2021):
-                    slope i / c. A finite output resistance ro bends it (Liao and Dai, eq. 6): it charges
+        shape "ic"  a current source charges c (Mercandelli et al., JSSC 2022, Sec. V-A; Liao and Dai, JSSC 2021;
+                    Jin et al., RFIC 2021): slope i / c. A finite output resistance ro bends it (Liao and Dai, eq. 6): it charges
                     toward v0 + i ro with time constant ro c. It stops at vtop, where the source runs out of
                     headroom (the compliance limit).
         shape "rc"  a resistor r charges c toward vtop (the supply), as in Wu et al., JSSC 2019, Sec. IV-B, and
@@ -28,21 +28,11 @@ What it does in the PLL
     A falling ramp (i < 0, or vtop < v0) is allowed: its gain is negative, so give the gm stage a negative gm.
 
 The window (what happens far from lock)
-    gate 1  sequential, with the timing logic of Jin et al. (Figs. 3, 4: a 3-state PFD, the ramp started by one
-            edge, stopped at the other and reset after the sample) and the edge roles of Wu et al. and Liao and Dai
-            (the reference edge starts the ramp; Jin et al.'s text has it both ways). A divider edge before the
-            reference edge reads v0, a late one reads the ramp, and one later than the ramp's end reads the end
-            (vtop for ic, the ramp value for rc). Like a 3-state PFD it slips a cycle when the error passes a full
-            period: an edge at least T late reads the end of its ramp and the next reference edge is dropped, so
-            the following cycles are measured from one period later (an edge at least T early likewise). Behind
-            a slow VCO, drifting delta per cycle, the error after a slip restarts near 0, below the lock point
-            t_res, for about t_res / delta cycles out of every T / delta: a fraction t_res / T of the time on the
-            wrong side, as for a real 3-state PFD whose lock sits t_res off centre. The average stays strongly
-            on the right side and the loop pulls in from any frequency offset. Checked cycle by cycle against an
-            event-driven 3-state PFD in tests/test_slope_spd.py.
-    gate 0  free-running: every reference edge starts a ramp that is reset win * T later, and the divider edge
-            samples whatever is there: the phase (div - ref) mod T reads the ramp before win * T and v0 after it.
-            A divider edge more than win * T late reads v0 and pushes the wrong way, so the capture range is finite.
+    Every reference edge starts a ramp, which is reset win * T later; the divider edge samples whatever is there,
+    so the sample reads the ramp at (div - ref) mod T when that is below win * T, and v0 after it. A divider edge
+    more than win * T late reads v0 and pushes the wrong way, so the capture range is finite: as in the papers,
+    frequency acquisition belongs to a separate loop (Mercandelli et al.'s all-digital coarse tuning). No PFD
+    gating (Jin et al. add one) is modelled.
 
 Noise (all thermal, white from cycle to cycle because the ramp restarts from its reset every cycle)
     The ramp node is an Ornstein-Uhlenbeck process: current noise of one-sided density S into c, discharged by the
@@ -79,8 +69,8 @@ Sampling and hold
             a first-order IIR in the loop (Wu et al., eq. 5, without its half-cycle delay, which would cost
             180 f_c / f_ref degrees of phase margin; Jin et al.: 1 pF into 0.17 pF). With cs = 0 the charging
             must have stopped at the sample edge (an RC ramp with its resistor switched off). The linear model
-            includes the IIR. Jin et al. ground the hold capacitor when the divider edge comes first; here the
-            reset level is shared as usual.
+            includes the IIR. Mercandelli et al.'s type-I loop shares C1 into the loop-filter capacitor C2 the same
+            way (250 fF into 750 fF).
 
 Comparator
     e is the sign of this cycle's sample against vth (before the charge sharing): +1 when the divider edge is late
@@ -95,9 +85,7 @@ Parameters
     c       ramp capacitance (F), everything on the ramp node while it charges.
     v0      reset (start) level of the ramp (V).
     vtop    ic: the level where the source stops (compliance); rc: the supply the resistor charges toward (V).
-    gate    1: sequential start/sample/reset with a PFD (monotonic); 0: free-running ramp reset win * T after it
-            starts.
-    win     gate 0: the fraction of the reference period the ramp runs before its reset (0 < win <= 1).
+    win     the fraction of the reference period the ramp runs before its reset (0 < win <= 1).
     cs, ch  sampling and hold capacitors (F), see above.
     vth     comparator threshold for e (V): set it to gm.vref.
     gsrc    ic: transconductance of the current source (S), for its noise.
@@ -116,14 +104,12 @@ Outputs
 
 State kept between cycles
     vh      the hold capacitor's voltage (with ch > 0).
-    nslip   gate 1: whole periods the PFD has slipped (an integer); the error it measures is div - ref - nslip T.
     zs, zr, zq, zh   one standard-normal draw per cycle for the source, reset, sampling and sharing noise, or
             None when that source is off. All four are always drawn, in this order, so switching one off leaves
             every other block's random numbers unchanged.
 
 Per-cycle variables in step()
-    dt      time from the ramp's start to the sample (s): div - ref - nslip T with gate 1, (div - ref) mod T with
-            gate 0.
+    dt      time from the ramp's start to the sample, (div - ref) mod T (s).
     vq      this cycle's sample, before the charge sharing (V).
 """
 import math
@@ -131,7 +117,7 @@ import math
 inputs = {"ref": "time", "div": "time"}
 outputs = {"v": "voltage", "e": "digital"}
 params = {"shape": "ic", "i": 5e-4, "ro": 0.0, "r": 1e3, "c": 1e-12, "v0": 0.2, "vtop": 1.0,
-          "gate": 1, "win": 0.5, "cs": 0.0, "ch": 0.0, "vth": 0.5,
+          "win": 0.5, "cs": 0.0, "ch": 0.0, "vth": 0.5,
           "gsrc": 5e-3, "gamma": 1.0, "rst": 1, "ktc": 1, "temp": 300.0}
 noise = {"gamma": 0.0, "rst": 0, "ktc": 0}      # value that turns each noise source off (Contributions)
 
@@ -146,8 +132,8 @@ def reset(b):
         raise ValueError("slope_spd: need c > 0")
     if b.ro < 0 or b.gsrc < 0 or b.gamma < 0 or b.ch < 0 or not 0 <= b.cs < b.c or not b.temp > 0:
         raise ValueError("slope_spd: need ro, gsrc, gamma, ch >= 0, 0 <= cs < c (c includes cs) and temp > 0")
-    if not b.gate and not 0 < b.win <= 1:
-        raise ValueError("slope_spd: gate 0 needs 0 < win <= 1")
+    if not 0 < b.win <= 1:
+        raise ValueError("slope_spd: need 0 < win <= 1")
     b.ic = shape == "ic"
     if b.ic:
         if b.i == 0:
@@ -179,7 +165,6 @@ def reset(b):
     sig_q = math.sqrt(kT * (1 / b.cs - 1 / b.c)) if (b.cs > 0 and b.ktc) else 0.0      # cs tapped off c
     sig_h = math.sqrt(b.lam * kT / b.ch) if (b.ch > 0 and b.ktc) else 0.0             # cq shared into ch
     b.vh = b.vth
-    b.nslip = 0
 
     # all four are drawn, so the random stream of every other block is the same with a source on or off; only the
     # lists of the sources that are on are kept
@@ -201,19 +186,9 @@ def ramp(b, t):
 
 def step(b, ref, div):
     k = b.sim.k
-    dt = div - ref
     T = b.sim.tref
-    if not b.gate:
-        dt %= T                                            # the ramp started by the latest reference edge
-        running = dt < b.win * T
-    else:
-        dt -= b.nslip * T                                  # the PFD's pairing of the edges
-        running = dt >= 0.0                                # the divider edge came after the start
-        if dt >= T:                                        # a whole period late: the next reference edge is lost
-            b.nslip += 1
-        elif dt <= -T:                                     # a whole period early: a divider edge is lost
-            b.nslip -= 1
-    if running:
+    dt = (div - ref) % T                                   # the ramp started by the latest reference edge
+    if dt < b.win * T:                                     # still running (reset win * T after its start)
         v, var_r, var_s = ramp(b, min(dt, b.t_end))
         if b.zr is not None:                               # the two parts are independent: one draw each
             v += math.sqrt(var_r) * b.zr[k]

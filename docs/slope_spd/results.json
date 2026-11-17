@@ -335,7 +335,7 @@
     "temp": 300.0
    }
   },
-  "I/C ideal, gate 1 (PFD)": {
+  "I/C ideal (reset at T/2)": {
    "t_res_ns": 0.5305164769729844,
    "params": {
     "shape": "ic",
@@ -346,29 +346,6 @@
     "rst": 1,
     "ktc": 0,
     "temp": 300.0,
-    "gate": 1,
-    "win": 0.5,
-    "cs": 0.0,
-    "ch": 0.0,
-    "ro": 0.0,
-    "r": 1000.0,
-    "i": 0.00047123889803846896,
-    "gsrc": 0.00471238898038469,
-    "v0": 0.25
-   }
-  },
-  "I/C ideal, gate 0 (reset at T/2)": {
-   "t_res_ns": 0.5305164769729844,
-   "params": {
-    "shape": "ic",
-    "c": 1e-12,
-    "vtop": 1.0,
-    "vth": 0.5,
-    "gamma": 1.0,
-    "rst": 1,
-    "ktc": 0,
-    "temp": 300.0,
-    "gate": 0,
     "win": 0.5,
     "cs": 0.0,
     "ch": 0.0,
@@ -390,7 +367,6 @@
     "rst": 1,
     "ktc": 0,
     "temp": 300.0,
-    "gate": 1,
     "win": 0.5,
     "cs": 0.0,
     "ch": 0.0,
@@ -412,7 +388,6 @@
     "rst": 1,
     "ktc": 0,
     "temp": 300.0,
-    "gate": 1,
     "win": 0.5,
     "cs": 0.0,
     "ch": 0.0,
@@ -523,7 +498,7 @@
     "v_expected": -1.1
    }
   ],
-  "I/C, gate 1 (PFD)": [
+  "I/C": [
    {
     "offset_mhz": -160.0,
     "locked": true,
@@ -621,105 +596,7 @@
     "v_expected": -1.1
    }
   ],
-  "I/C, gate 0 (reset at T/2)": [
-   {
-    "offset_mhz": -160.0,
-    "locked": true,
-    "lock_cycle": 168,
-    "lock_us": 1.12,
-    "v_end": 2.1000011466786406,
-    "v_expected": 2.1
-   },
-   {
-    "offset_mhz": -80.0,
-    "locked": true,
-    "lock_cycle": 147,
-    "lock_us": 0.98,
-    "v_end": 1.3000011466765664,
-    "v_expected": 1.3
-   },
-   {
-    "offset_mhz": -40.0,
-    "locked": true,
-    "lock_cycle": 128,
-    "lock_us": 0.8533333333333334,
-    "v_end": 0.9000011466801363,
-    "v_expected": 0.9
-   },
-   {
-    "offset_mhz": -20.0,
-    "locked": true,
-    "lock_cycle": 110,
-    "lock_us": 0.7333333333333333,
-    "v_end": 0.7000011466810127,
-    "v_expected": 0.7
-   },
-   {
-    "offset_mhz": -10.0,
-    "locked": true,
-    "lock_cycle": 99,
-    "lock_us": 0.66,
-    "v_end": 0.6000011466799271,
-    "v_expected": 0.6
-   },
-   {
-    "offset_mhz": -5.0,
-    "locked": true,
-    "lock_cycle": 91,
-    "lock_us": 0.6066666666666667,
-    "v_end": 0.5500011466813358,
-    "v_expected": 0.55
-   },
-   {
-    "offset_mhz": 5.0,
-    "locked": true,
-    "lock_cycle": 66,
-    "lock_us": 0.44,
-    "v_end": 0.4500011466772883,
-    "v_expected": 0.45
-   },
-   {
-    "offset_mhz": 10.0,
-    "locked": true,
-    "lock_cycle": 51,
-    "lock_us": 0.33999999999999997,
-    "v_end": 0.40000114667789516,
-    "v_expected": 0.4
-   },
-   {
-    "offset_mhz": 20.0,
-    "locked": true,
-    "lock_cycle": 31,
-    "lock_us": 0.20666666666666667,
-    "v_end": 0.30000114667751543,
-    "v_expected": 0.3
-   },
-   {
-    "offset_mhz": 40.0,
-    "locked": true,
-    "lock_cycle": 95,
-    "lock_us": 0.6333333333333333,
-    "v_end": 0.10000114667762594,
-    "v_expected": 0.09999999999999998
-   },
-   {
-    "offset_mhz": 80.0,
-    "locked": true,
-    "lock_cycle": 127,
-    "lock_us": 0.8466666666666667,
-    "v_end": -0.29999885332421966,
-    "v_expected": -0.30000000000000004
-   },
-   {
-    "offset_mhz": 160.0,
-    "locked": true,
-    "lock_cycle": 238,
-    "lock_us": 1.5866666666666667,
-    "v_end": -1.0999988533218372,
-    "v_expected": -1.1
-   }
-  ],
-  "RC, gate 1 (PFD)": [
+  "RC": [
    {
     "offset_mhz": -160.0,
     "locked": true,
@@ -917,105 +794,7 @@
     "v_expected": -1.1
    }
   ],
-  "I/C, gate 1, gm limit 0.1 mA": [
-   {
-    "offset_mhz": -160.0,
-    "locked": true,
-    "lock_cycle": 447,
-    "lock_us": 2.98,
-    "v_end": 2.1000011466646438,
-    "v_expected": 2.1
-   },
-   {
-    "offset_mhz": -80.0,
-    "locked": true,
-    "lock_cycle": 302,
-    "lock_us": 2.013333333333333,
-    "v_end": 1.3000011466773338,
-    "v_expected": 1.3
-   },
-   {
-    "offset_mhz": -40.0,
-    "locked": true,
-    "lock_cycle": 99,
-    "lock_us": 0.66,
-    "v_end": 0.9000011466801363,
-    "v_expected": 0.9
-   },
-   {
-    "offset_mhz": -20.0,
-    "locked": true,
-    "lock_cycle": 112,
-    "lock_us": 0.7466666666666667,
-    "v_end": 0.7000011466810127,
-    "v_expected": 0.7
-   },
-   {
-    "offset_mhz": -10.0,
-    "locked": true,
-    "lock_cycle": 101,
-    "lock_us": 0.6733333333333333,
-    "v_end": 0.6000011466831268,
-    "v_expected": 0.6
-   },
-   {
-    "offset_mhz": -5.0,
-    "locked": true,
-    "lock_cycle": 95,
-    "lock_us": 0.6333333333333333,
-    "v_end": 0.5500011466813358,
-    "v_expected": 0.55
-   },
-   {
-    "offset_mhz": 5.0,
-    "locked": true,
-    "lock_cycle": 76,
-    "lock_us": 0.5066666666666666,
-    "v_end": 0.4500011466777731,
-    "v_expected": 0.45
-   },
-   {
-    "offset_mhz": 10.0,
-    "locked": true,
-    "lock_cycle": 67,
-    "lock_us": 0.44666666666666666,
-    "v_end": 0.40000114667789516,
-    "v_expected": 0.4
-   },
-   {
-    "offset_mhz": 20.0,
-    "locked": true,
-    "lock_cycle": 66,
-    "lock_us": 0.44,
-    "v_end": 0.3000011466774851,
-    "v_expected": 0.3
-   },
-   {
-    "offset_mhz": 40.0,
-    "locked": true,
-    "lock_cycle": 109,
-    "lock_us": 0.7266666666666667,
-    "v_end": 0.10000114667762594,
-    "v_expected": 0.09999999999999998
-   },
-   {
-    "offset_mhz": 80.0,
-    "locked": true,
-    "lock_cycle": 289,
-    "lock_us": 1.9266666666666667,
-    "v_end": -0.2999988533189293,
-    "v_expected": -0.30000000000000004
-   },
-   {
-    "offset_mhz": 160.0,
-    "locked": true,
-    "lock_cycle": 384,
-    "lock_us": 2.56,
-    "v_end": -1.0999988533387404,
-    "v_expected": -1.1
-   }
-  ],
-  "I/C, gate 0, gm limit 0.1 mA": [
+  "I/C, gm limit 0.1 mA": [
    {
     "offset_mhz": -160.0,
     "locked": false,
@@ -1113,21 +892,21 @@
     "v_expected": -1.1
    }
   ],
-  "RC, gate 1, gm limit 0.1 mA": [
+  "RC, gm limit 0.1 mA": [
    {
     "offset_mhz": -160.0,
-    "locked": true,
-    "lock_cycle": 427,
-    "lock_us": 2.8466666666666667,
-    "v_end": 2.1000011285530493,
+    "locked": false,
+    "lock_cycle": null,
+    "lock_us": null,
+    "v_end": -8.650444156263186,
     "v_expected": 2.1
    },
    {
     "offset_mhz": -80.0,
     "locked": true,
-    "lock_cycle": 299,
-    "lock_us": 1.9933333333333334,
-    "v_end": 1.3000011285463127,
+    "lock_cycle": 343,
+    "lock_us": 2.2866666666666666,
+    "v_end": 1.3000011285592776,
     "v_expected": 1.3
    },
    {
@@ -1205,9 +984,9 @@
    {
     "offset_mhz": 160.0,
     "locked": true,
-    "lock_cycle": 380,
-    "lock_us": 2.533333333333333,
-    "v_end": -1.0999988714444053,
+    "lock_cycle": 746,
+    "lock_us": 4.973333333333334,
+    "v_end": -1.099998871446016,
     "v_expected": -1.1
    }
   ]

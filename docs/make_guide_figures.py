@@ -269,9 +269,8 @@ def fig_acq(res):
     L = lib()
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import slope_spd_study as S
-    variants = [("sine", {}, "sine", "#1f77b4", 2.4), ("slope", {}, "slope I/C, gate 1 (PFD)", "#d62728", 1.4),
-                ("slope", {"gate": 0}, "slope I/C, gate 0 (reset at T/2)", "#ff9896", 1.0),
-                ("slope", {"shape": "rc"}, "slope RC, gate 1", "#2ca02c", 1.0)]
+    variants = [("sine", {}, "sine", "#1f77b4", 2.4), ("slope", {}, "slope I/C", "#d62728", 1.4),
+                ("slope", {"shape": "rc"}, "slope RC", "#2ca02c", 1.0)]
     fig, ax = plt.subplots(1, 2, figsize=(12, 3.9))
     for a, off, ylim in zip(ax, (+10e6, +160e6), ((0.0, 0.55), (-3.2, 0.6))):
         for kind, kw, lab, col, lw in variants:
