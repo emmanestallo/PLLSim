@@ -1,0 +1,26 @@
+<section id="lb" style="gap:16px; padding-top:76px;">
+<p class="eyebrow">APPENDIX B · LINEAR MODEL · ANALOG SAMPLING PLL (V11 TYPE II, V12 TYPE I)</p>
+<h2>Loop gain, block by block</h2>
+<div class="row" style="gap:30px; align-items:flex-start;">
+<div class="col" style="gap:12px; width:930px;">
+<div class="eq" style="font-size:24px;">
+<b>1 · Ramp sampler</b> &nbsp; v<sub>1</sub>[k] = v<sub>cm</sub> + K<sub>slope</sub> · Δt[k] <span class="c">ramp started by the DTC-delayed reference, sampled by the divider edge</span><br>
+<b>2 · Charge sharing</b> &nbsp; v<sub>2</sub>[k] = λ v<sub>1</sub>[k] + (1 − λ) v<sub>2</sub>[k−1], &nbsp; λ = C<sub>s1</sub> / (C<sub>s1</sub> + C<sub>s2</sub>)<br>
+&nbsp;&nbsp;&nbsp;&nbsp; ⇒ V<sub>2</sub>(z) = λ / (1 − (1 − λ) z<sup>−1</sup>) · V<sub>1</sub>(z)<br>
+<b>3 · g<sub>m</sub>, held</b> &nbsp; i(t) = g<sub>m</sub> v<sub>2</sub>[k] for t<sub>k</sub> ≤ t &lt; t<sub>k+1</sub> &nbsp; ⇒ &nbsp; (1 − e<sup>−sT</sup>) / (sT) <span class="c">zero-order hold, per period</span><br>
+<b>4 · Loop filter</b> &nbsp; V<sub>c</sub>(s) = Z(s) · I(s)<br>
+&nbsp;&nbsp;&nbsp;&nbsp; type II: Z = (R + 1/sC<sub>1</sub>) / [1 + sC<sub>2</sub>(R + 1/sC<sub>1</sub>)] <span class="c">C<sub>2</sub> ∥ (R + C<sub>1</sub>)</span><br>
+&nbsp;&nbsp;&nbsp;&nbsp; type I (V12): g<sub>m</sub>R = 1, &nbsp; Z = R / (1 + s/ω<sub>p</sub>) <span class="c">RC section; C<sub>1</sub> = 1 F is negligible</span><br>
+<b>5 · VCO</b> &nbsp; Δf(t) = K<sub>VCO</sub> v<sub>c</sub>(t), &nbsp; edges advance by ∫Δf/f<sub>vco</sub> dt ⇒ T<sub>out</sub>(s) = K<sub>VCO</sub> V<sub>c</sub>(s) / (f<sub>vco</sub> s)
+</div>
+<div class="eq" style="font-size:22px;">G(s) = K<sub>slope</sub> · λ / (1 − (1 − λ) e<sup>−sT</sup>) · g<sub>m</sub> · (1 − e<sup>−sT</sup>)/(sT) · Z(s) · K<sub>VCO</sub> / (f<sub>vco</sub> s)<br>H(s) = G / (1 + G), &nbsp; s = j2πf, &nbsp; T = 1/f<sub>ref</sub></div>
+</div>
+<div class="col" style="gap:12px; width:710px;">
+<p class="kv" style="font-size:22px;"><b>Loop delay.</b> The sample at edge k drives the current over [t<sub>k</sub>, t<sub>k+1</sub>]; hold plus VCO integrator already make the one-cycle delay. My first hand model had an extra e<sup>−sT</sup>: it lagged PLLSim by 360°·f/f<sub>ref</sub> and made V12’s −3 dB look 11 % low.</p>
+<div class="eq" style="font-size:24px;"><b>Crossover</b> (proportional region, |Z| ≈ R, IIR ≈ hold ≈ 1):<br>f<sub>c</sub> ≈ K<sub>slope</sub> g<sub>m</sub> R K<sub>VCO</sub> / (2π f<sub>vco</sub>)<br>V12 (g<sub>m</sub>R = 1): f<sub>BW</sub> = K<sub>PD</sub>K<sub>F</sub> / (2π N f<sub>ref</sub>) <span class="c">the paper’s formula</span></div>
+<div class="eq" style="font-size:24px;"><b>Design (V11)</b><br>R = 2π f<sub>vco</sub> f<sub>c</sub> / (K<sub>slope</sub> g<sub>m</sub> K<sub>VCO</sub>)<br>C<sub>1</sub> = 1 / (2π · f<sub>c</sub>/4 · R) <span class="c">zero at f<sub>c</sub>/4</span><br>C<sub>2</sub> = 1 / (2π · 4f<sub>c</sub> · R) <span class="c">pole at 4f<sub>c</sub></span></div>
+<p class="kv" style="font-size:20px;">Continuous-time form of the sampled loop, valid for f<sub>c</sub> ≪ f<sub>ref</sub> (here f<sub>c</sub>/f<sub>ref</sub> = 1/184 for V11 and 1/90 for V12). PLLSim’s linear.py uses the exact alias sum L(f) = Σ<sub>n</sub> G(f + n f<sub>ref</sub>).</p>
+</div>
+</div>
+<aside>Code: hand_H in validation/f11_wu2021.py and f12_mercandelli2022.py. V11 sets f_c = 0.836 MHz so that the plain continuous loop (no IIR, no hold) has its -3 dB at the paper's 1.2 MHz (ratio_3db in v11j_wu2021.py); with the IIR and hold the hand -3 dB is 1.27 MHz. Sign: Δt > 0 raises v1, the current and the VCO frequency, which pulls the divider edge earlier: negative feedback.</aside>
+</section>

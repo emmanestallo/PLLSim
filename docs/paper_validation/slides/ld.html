@@ -1,0 +1,24 @@
+<section id="ld" style="gap:16px; padding-top:76px;">
+<p class="eyebrow">APPENDIX D · LINEAR MODEL · THE HAND NOISE BUDGET</p>
+<h2>Every source converted to time jitter, then shaped</h2>
+<div class="row" style="gap:30px; align-items:flex-start;">
+<div class="col" style="gap:12px; width:900px;">
+<div class="eq" style="font-size:23px;">
+<b>1 · White source</b>, rms σ per reference edge: two-sided σ²/f<sub>ref</sub> over ±f<sub>ref</sub>/2 ⇒ S = 2σ²/f<sub>ref</sub><br>
+<b>2 · Floor ℒ (dBc/Hz) referred to a carrier f<sub>c</sub></b>: S<sub>φ</sub> = 2ℒ ⇒ S<sub>t</sub> = 2ℒ/(2πf<sub>c</sub>)²<br>
+&nbsp;&nbsp;&nbsp;&nbsp; ⇒ σ² = S<sub>t</sub> · f<sub>ref</sub>/2 = 10<sup>ℒ/10</sup> · f<sub>ref</sub> / (2πf<sub>c</sub>)² <span class="c">XO: f<sub>c</sub> = 76.8 MHz; DTC: f<sub>c</sub> = f<sub>ref</sub></span><br>
+<b>3 · White-FM oscillator</b>, period jitter σ<sub>T</sub>: x is a random walk, E[x²] = f<sub>0</sub>σ<sub>T</sub>² t<br>
+&nbsp;&nbsp;&nbsp;&nbsp; ⇒ S<sub>osc</sub>(f) = f<sub>0</sub>σ<sub>T</sub>²/(2π²f²), &nbsp; ℒ(f) = f<sub>0</sub>³σ<sub>T</sub>²/f², &nbsp; σ<sub>T</sub>² = 10<sup>ℒ(Δf)/10</sup> Δf²/f<sub>0</sub>³<br>
+<b>4 · DTC quantization</b>: uniform over one LSB ⇒ σ<sub>q</sub> = FSR / (2<sup>bits</sup> √12)<br>
+<b>5 · Two-stage sampler kT/C</b>: v<sub>2</sub> = λ(v<sub>1</sub> + n<sub>1</sub>) + (1 − λ)v<sub>2</sub>[k−1] + n<sub>2</sub> ⇒ input-referred n<sub>1</sub> + n<sub>2</sub>/λ<br>
+&nbsp;&nbsp;&nbsp;&nbsp; ⇒ σ² = [kT/C<sub>s1</sub> + kT/((C<sub>s1</sub> + C<sub>s2</sub>) λ²)] / K<sub>slope</sub>²<br>
+<b>6 · Flicker on the DTC</b>: S<sub>fl</sub>(f) = h/f, &nbsp; h = 2 · 10<sup>ℒ(1 kHz)/10</sup> · 1 kHz / (2πf<sub>ref</sub>)²
+</div>
+</div>
+<div class="col" style="gap:12px; width:740px;">
+<div class="eq" style="font-size:24px;"><b>Budget</b><br>σ<sub>in</sub>² = Σ σ<sub>i</sub>² &nbsp; (+ (π/2 − 1)σ<sub>PD</sub>² with a BBPD)<br>S<sub>out</sub>(f) = (2σ<sub>in</sub>²/f<sub>ref</sub>) |H|² + S<sub>osc</sub>(f) |1 − H|²<br>ℒ(f) = (2πf<sub>0</sub>)² S<sub>out</sub>/2, &nbsp; σ<sub>t</sub>² = ∫<sub>f<sub>1</sub></sub><sup>f<sub>2</sub></sup> S<sub>out</sub> df<br>in-band floor: ℒ<sub>in</sub> = (2πf<sub>0</sub>)² σ<sub>in</sub>² / f<sub>ref</sub></div>
+<div class="eq" style="font-size:22px;"><b>Worked example, V11</b><br>XO: ℒ = −160 at 76.8 MHz, f<sub>ref</sub> = 153.6 MHz ⇒ 256.8 fs<br>DTC: −162 at 153.6 MHz ⇒ 102.0 fs<br>quantization: 320 ps/(1024√12) = 90.2 fs<br>kT/C: 200 fF + 200 fF, λ = ½, 5 V/ns ⇒ 49.9 fs<br>σ<sub>in</sub> = √(256.8² + 102.0² + 90.2² + 49.9²) = 294.9 fs<br>ℒ<sub>in</sub> = 10 log<sub>10</sub>[(2π · 6.2 GHz)² (294.9 fs)² / 153.6 MHz]<br>&nbsp;&nbsp;&nbsp;&nbsp; = −120.7 dBc/Hz at 6.2 GHz (−126.7 at 3.1 GHz)<br>VCO: −149.6 at 10 MHz, 3 GHz, +6 dB to 6.2 GHz ⇒ σ<sub>T</sub> = 1.357 fs</div>
+</div>
+</div>
+<aside>Code: hand_budget and white_L in validation/functional.py; the source conversions are the constants at the top of each f*_*.py and v11j_wu2021.py. Item 6, chopped: the flicker becomes white with its whole power, sigma^2 = h ln(n/2) for an n-sample record (the FFT-shaped flicker spans fref/n to fref/2). The hand jitter integral uses the same band as PLLSim's (F11: 10 kHz to fref/2, F12: 10 kHz to 100 MHz).</aside>
+</section>

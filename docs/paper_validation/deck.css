@@ -50,3 +50,7 @@ th { color: var(--ink); border-bottom: 3px solid var(--blue); }
 tr + tr td { border-top: 1px solid var(--panel-line); }
 .kv { font-size: 26px; line-height: 1.45; }
 .kv b { color: var(--ink); }
+/* linear-model appendix: equations and parameter tables */
+.eq { font-family: 'Cambria Math', 'STIX Two Math', 'Latin Modern Math', 'Times New Roman', serif; font-size: 27px; color: var(--ink); background: var(--panel); border: 1px solid var(--panel-line); border-radius: 10px; padding: 12px 22px; line-height: 1.55; }
+.eq .c { font-family: 'DM Sans', Arial, sans-serif; font-size: 20px; color: var(--muted); }
+.eq i { font-style: italic; }

@@ -1,0 +1,16 @@
+<section id="lf" style="gap:16px; padding-top:76px;">
+<p class="eyebrow">APPENDIX F · LINEAR MODEL · THE TECHNIQUES BY HAND</p>
+<h2>What each technique should do, before simulating it</h2>
+<div class="row" style="gap:30px; align-items:flex-start;">
+<div class="col" style="gap:12px; width:820px;">
+<div class="eq" style="font-size:23px;"><b>Noise averaging, three aligned paths (V9)</b><br>independent per-path terms ÷ 3 in power, common terms not:<br>σ<sub>in,1</sub>² = σ<sub>r</sub>² + σ<sub>d</sub>² + (π/2 − 1)σ<sub>PD</sub>²<br>σ<sub>in,3</sub>² = σ<sub>r</sub>² + [σ<sub>d</sub>² + (π/2 − 1)σ<sub>PD</sub>²] / 3<br>then the full budget (D) over 100–300 kHz, DCO included ⇒ −2.96 dB <span class="c">white terms alone: −4.59 dB</span></div>
+<div class="eq" style="font-size:23px;"><b>Spur cancellation at 120° (V9)</b><br>path h runs h·M/3 cycles ahead ⇒ e<sub>h</sub>[k] = e<sub>0</sub>[k + hM/3]<br>DTFS: E<sub>h</sub>(n) = E<sub>0</sub>(n) · e<sup>j2πnh/3</sup><br>Σ<sub>h=0..2</sub> E<sub>h</sub>(n) = E<sub>0</sub>(n) · Σ<sub>h</sub> e<sup>j2πnh/3</sup> = 0 unless 3 | n<br>⇒ h<sub>1</sub>, h<sub>2</sub> vanish, h<sub>3</sub> stays</div>
+</div>
+<div class="col" style="gap:12px; width:820px;">
+<div class="eq" style="font-size:23px;"><b>Chopping (V10)</b> &nbsp; Δt[k] = (−1)<sup>c[k]</sup> · τ<sub>even</sub>(q[k]), &nbsp; c i.i.d. ±1<br>R<sub>Δt</sub>[m] = E[c<sub>k</sub>c<sub>k+m</sub>] · R<sub>τ</sub>[m] = 0 for m ≠ 0<br>⇒ white, variance E[τ<sub>even</sub>²] <span class="c">mean removed by the offset calibration</span><br>DTC flicker h/f → white, σ² = h · ln(n/2)<br>1 kHz: ΔL ≈ −10 log<sub>10</sub>[1 + (h/1 kHz) / (2σ<sub>in</sub>²/f<sub>ref</sub>)]</div>
+<div class="eq" style="font-size:23px;"><b>Range reduction (V11)</b><br>the code spans 2T<sub>vco</sub> without it, T<sub>vco</sub> with it<br>saturation when 2T<sub>vco</sub> &gt; FSR ⇒ f<sub>vco</sub> &lt; 2/FSR = 6.25 GHz for 320 ps</div>
+<div class="eq" style="font-size:23px;"><b>Minimum-jitter bandwidth (V8 design)</b><br>in-band floor = free-running DCO at f<sub>BW</sub>:<br>(2πf<sub>0</sub>)² σ<sub>in</sub>²/f<sub>ref</sub> = f<sub>0</sub>³σ<sub>T</sub>²/f<sub>BW</sub>² ⇒ f<sub>BW</sub> = (σ<sub>T</sub>/σ<sub>in</sub>) · √(f<sub>0</sub>f<sub>ref</sub>) / (2π)</div>
+</div>
+</div>
+<aside>Code: f9_castoro2025.py (hand_band for T1), f10_moleri2026.py (d1k_hand, s_inl from the dsm code sequence), f11_wu2021.py (T1), f8_rossoni2024.py (design: fbw). V8's ACZ has no formula here: its effect is the change between the two measured INL tables.</aside>
+</section>

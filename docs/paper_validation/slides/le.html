@@ -1,0 +1,33 @@
+<section id="le" style="gap:16px; padding-top:76px;">
+<p class="eyebrow">APPENDIX E · LINEAR MODEL · LMS FIXED POINT AND SPUR POSITIONS</p>
+<h2>Where the LMS settles, and where the spurs land</h2>
+<div class="row" style="gap:30px; align-items:flex-start;">
+<div class="col" style="gap:12px; width:930px;">
+<div class="eq" style="font-size:24px;">
+<b>Sign-error LMS</b> &nbsp; g<sub>1</sub> ← g<sub>1</sub> + μ · e[k−1] · q[k−1]<br>
+fixed point: E[e · q] = 0 ⇒ the residual error at the PD has no linear projection on q<br>
+<b>DTC</b> &nbsp; x = o + G g<sub>1</sub> q, &nbsp; τ = FSR · (x + a<sub>2</sub>x²), &nbsp; G = T<sub>vco</sub>/FSR <span class="c">o = offset, code q in VCO periods</span><br>
+τ = FSR(o + a<sub>2</sub>o²) + FSR · G g<sub>1</sub>(1 + 2a<sub>2</sub>o) · q + FSR · a<sub>2</sub>G²g<sub>1</sub>² · q²<br>
+q symmetric ⇒ q² has no projection on q; the q-term must equal T<sub>vco</sub> · q:<br>
+FSR · G g<sub>1</sub>(1 + 2a<sub>2</sub>o) = T<sub>vco</sub> = FSR · G
+</div>
+<div class="eq" style="font-size:27px;">g<sub>1</sub>* = 1 / (1 + 2 a<sub>2</sub> o)</div>
+<div class="eq" style="font-size:23px;">centred code, o = ½: &nbsp; g<sub>1</sub>* = 1/(1 + a<sub>2</sub>) <span class="c">V11 a<sub>2</sub> = −16/1024 → 1.0159; V10 a<sub>2</sub> = −0.0136 → 1.0138</span><br>
+one-sided code, o = G: &nbsp; g<sub>1</sub>* = 1/(1 + 2a<sub>2</sub>G) <span class="c">V9 −0.03, G = 0.4167 → 1.0256; V12 −0.05, G = 0.4706 → 1.0494</span><br>
+measured INL table (V8): g<sub>1</sub>* = 1/(1 + s), s = least-squares slope of INL(τ) over the τ the code visits (iterated) → 1.0005</div>
+</div>
+<div class="col" style="gap:12px; width:710px;">
+<div class="eq" style="font-size:24px;"><b>Spur positions</b><br>MASH with fractional word frac: q[k] repeats at frac · f<sub>ref</sub> (mod f<sub>ref</sub>)<br>⇒ INL(q[k]) puts lines at k · frac · f<sub>ref</sub><br>DTC range reduction (half-period divider): the DSM counts half periods, word 2 · frac<br>⇒ lines at k · 2 · frac · f<sub>ref</sub></div>
+<table style="font-size:20px;">
+<tr><th>Chip</th><th>Channel</th><th>Lines at k ×</th></tr>
+<tr><td>V8</td><td>35 + 2<sup>−12</sup></td><td>61.0 kHz</td></tr>
+<tr><td>V9</td><td>40 + 2.4·10<sup>−4</sup></td><td>60.0 kHz</td></tr>
+<tr><td>V10</td><td>2f<sub>0</sub>: 106 + 2<sup>−12</sup></td><td>42.7 kHz</td></tr>
+<tr><td>V11</td><td>41 f<sub>ref</sub> + 300 kHz</td><td>300 kHz, RR on 600 kHz</td></tr>
+<tr><td>V12</td><td>25 + 2<sup>−12</sup></td><td>122.1 kHz</td></tr>
+</table>
+<p class="kv" style="font-size:20px;">The LMS argument assumes the PD error is symmetric about its mean (Gaussian noise, small INL): a sign-LMS drives the median, not the mean, to zero.</p>
+</div>
+</div>
+<aside>Code: G1_HAND in f11_wu2021.py, g1_hand in f12/f9/f10, lms_hand in f8_rossoni2024.py (fixed-point iteration g <- g * Tvco / slope on a 300k-cycle code sequence). The q-squared term does project on q when the code distribution is skewed; for MASH 1-1 codes it is symmetric to within the run length.</aside>
+</section>

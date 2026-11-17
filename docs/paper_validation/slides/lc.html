@@ -1,0 +1,24 @@
+<section id="lc" style="gap:16px; padding-top:76px;">
+<p class="eyebrow">APPENDIX C · LINEAR MODEL · BANG-BANG DIGITAL PLL (V8, V9, V10)</p>
+<h2>Loop gain, with the BBPD linearized</h2>
+<div class="row" style="gap:30px; align-items:flex-start;">
+<div class="col" style="gap:12px; width:900px;">
+<div class="eq" style="font-size:24px;">
+<b>1 · DCO</b> &nbsp; f = f<sub>0</sub> + k<sub>DCO</sub> c[k] ⇒ each period shrinks by k<sub>DCO</sub>c/f<sub>0</sub>²; over N = f<sub>0</sub>/f<sub>ref</sub> periods the edge moves by k<sub>DCO</sub>c[k]/(f<sub>0</sub>f<sub>ref</sub>)<br>
+&nbsp;&nbsp;&nbsp;&nbsp; x[k+1] = x[k] − (k<sub>DCO</sub>/(f<sub>0</sub>f<sub>ref</sub>)) c[k] ⇒ X(z) = −(k<sub>DCO</sub>/(f<sub>0</sub>f<sub>ref</sub>)) · z<sup>−1</sup>/(1 − z<sup>−1</sup>) · C(z)<br>
+<b>2 · Loop filter (PI)</b> &nbsp; c[k] = β e[k] + α Σ<sub>m≤k</sub> e[m] ⇒ C(z) = (β + α/(1 − z<sup>−1</sup>)) E(z) <span class="c">β proportional, α = β/128</span><br>
+<b>3 · BBPD</b> &nbsp; e[k] = sgn(Δt[k] + n[k]), n Gaussian with rms σ<sub>PD</sub><br>
+&nbsp;&nbsp;&nbsp;&nbsp; E[e | Δt] = erf(Δt / (√2 σ<sub>PD</sub>)) ≈ √(2/π) · Δt/σ<sub>PD</sub> ⇒ K<sub>bb</sub> = √(2/π) / σ<sub>PD</sub><br>
+&nbsp;&nbsp;&nbsp;&nbsp; e = K<sub>bb</sub>Δt + q, &nbsp; var(q) = 1 − 2/π ⇒ input-referred (1 − 2/π)/K<sub>bb</sub>² = (π/2 − 1) σ<sub>PD</sub>² <span class="c">white</span>
+</div>
+<div class="eq" style="font-size:26px;">L(z) = K<sub>bb</sub> · k<sub>DCO</sub>/(f<sub>0</sub> f<sub>ref</sub>) · (β + α/(1 − z<sup>−1</sup>)) · z<sup>−1</sup>/(1 − z<sup>−1</sup>)<br>H = L/(1 + L), &nbsp; z = e<sup>j2πf/f<sub>ref</sub></sup></div>
+<p class="kv" style="font-size:20px;">One cycle of delay: the PD at cycle k reads the registered divider edge, built during cycle k−1 from the DCO period set by c[k−1]. Proportional-path crossover: f<sub>c</sub> ≈ K<sub>bb</sub> β k<sub>DCO</sub> / (2π f<sub>0</sub>).</p>
+</div>
+<div class="col" style="gap:12px; width:740px;">
+<div class="eq" style="font-size:24px;"><b>4 · Self-consistency</b> &nbsp; K<sub>bb</sub> depends on σ<sub>PD</sub>, and σ<sub>PD</sub> on the loop:<br>σ<sub>PD</sub>² = σ<sub>src</sub>² + ∫ S<sub>DCO</sub>(f) |1 − H(f)|² df<br>S<sub>DCO</sub>(f) = f<sub>0</sub>σ<sub>T</sub>² / (2π² f²) <span class="c">white FM, see D</span><br>Iterate: σ<sub>PD</sub> → K<sub>bb</sub> → H → σ<sub>PD</sub>, choosing β by bisection so the hand f<sub>−3 dB</sub> hits the target.</div>
+<div class="eq" style="font-size:24px;"><b>5 · Three paths (V9)</b> &nbsp; e = ⅓ Σ<sub>h</sub> sgn(Δt<sub>h</sub> + n<sub>h</sub>)<br>gain = mean of the K<sub>bb,h</sub> (equal here), &nbsp; each path’s own DTC noise and quantization noise ÷ 3 in power</div>
+<p class="kv" style="font-size:20px;">The linearization needs σ<sub>PD</sub> to dominate the deterministic error at the PD. When DTC INL or limit cycling dominates, PLLSim (which keeps sgn) and this model part ways; V8’s median tracking is an example.</p>
+</div>
+</div>
+<aside>Code: hand_H, dco_at_pd and design in validation/f8_rossoni2024.py, f9_castoro2025.py, f10_moleri2026.py (dco_at_pd integrates from 100 Hz to fref/2 on 4000 log-spaced points). The DLF block is code = beta*e + integ, integ += alpha*e (blocks/dlf.py), so beta is the proportional gain here; some papers swap the names. V10 uses the virtual DCO at 2 f0 = 18.55 GHz for its half-period divider.</aside>
+</section>

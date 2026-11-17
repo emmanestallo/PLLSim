@@ -1,0 +1,20 @@
+<section id="la" style="gap:18px; padding-top:76px;">
+<p class="eyebrow">APPENDIX A · LINEAR MODEL · CONVENTIONS AND HOW PLLSIM’S LOOP IS MEASURED</p>
+<h2>Everything is a time error in seconds</h2>
+<div class="row" style="gap:32px; align-items:flex-start;">
+<div class="col" style="gap:14px; width:820px;">
+<p class="kv" style="font-size:24px;"><b>Conventions used in every hand model</b></p>
+<div class="eq">Δt[k] = t<sub>div</sub>[k] − t<sub>ref,DTC</sub>[k] <span class="c">at the PD; &gt; 0 when the divider edge is late</span></div>
+<div class="eq">S(f) <span class="c">one-sided time-error PSD, s²/Hz</span><br>ℒ(f) = (2π f<sub>0</sub>)² · S(f) / 2 <span class="c">dBc/Hz at carrier f<sub>0</sub></span><br>σ<sub>t</sub> = [ ∫<sub>f<sub>1</sub></sub><sup>f<sub>2</sub></sup> S(f) df ]<sup>1/2</sup> <span class="c">rms jitter over the band</span></div>
+<div class="eq">H = L / (1 + L) <span class="c">loop gain L; PD-input noise → output</span><br>1 − H = 1 / (1 + L) <span class="c">oscillator noise → output</span></div>
+<p class="kv" style="font-size:22px;">Bandwidth read-outs, the same on the measured and the hand H: <b>f<sub>−3 dB</sub></b> = highest f with |H| ≥ 1/√2 (H(0) = 1); <b>f<sub>c</sub></b> (crossover) = highest f with |L| = |H/(1 − H)| ≥ 1. Both searched down from the top of the band.</p>
+</div>
+<div class="col" style="gap:14px; width:820px;">
+<p class="kv" style="font-size:24px;"><b>Measuring H inside the timestamp simulation</b></p>
+<div class="eq">x[k] = t<sub>ref,noisy</sub>[k] − k T<sub>ref</sub> <span class="c">the reference-path noise (a probe)</span><br>y[k] = t<sub>out</sub>[k] − k T<sub>ref</sub> − q[k] · T<sub>vco</sub> <span class="c">output time error; q = the DSM error the DTC cancels (qnext for lf_vco, qacc for the registered divider)</span></div>
+<div class="eq">y = h ∗ x + u, &nbsp; u uncorrelated with x<br>⇒ S<sub>xy</sub>(f) = H(f) · S<sub>xx</sub>(f)<br>Ĥ(f) = Ŝ<sub>xy</sub>(f) / Ŝ<sub>xx</sub>(f) <span class="c">Welch, Hann, n/4.5-sample segments, 50 % overlap</span></div>
+<p class="kv" style="font-size:22px;">Other sources (DTC, sampler, oscillator, quantization) add to S<sub>yy</sub> but not to S<sub>xy</sub>, so they raise the scatter of Ĥ, not its mean. The complex Ĥ is averaged in log bins (20 per decade, from 10 kHz), and the in-band self-check is |mean(Ĥ / H<sub>hand</sub>)| over a band where both should be ≈ 1.</p>
+</div>
+</div>
+<aside>Code: validation/functional.py (xfer, logbin, bw, bw_hand, hand_budget). The probe block records t − k Tref every cycle, so only per-cycle samples are kept. For the bang-bang loops y = probe.x − qacc / (N̄ fref), the same form with Tvco = 1 / (N̄ fref).</aside>
+</section>
