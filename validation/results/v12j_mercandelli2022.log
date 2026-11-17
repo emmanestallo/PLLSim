@@ -1,15 +1,15 @@
 === V12j  Mercandelli et al., JSSC 2022 (journal values): f_BW = K_pd K_F / (2 pi N fref) = 5.77 MHz
-  corner A (RC pole 25 MHz): h 5.31e-29 gamma 0.927 VCO jitter 2.769 fs; marker err -0.00 -0.00 +0.44 +0.58 +0.00; jitter 55.9 fs
-  corner B (RC pole 100 MHz): h 5.31e-29 gamma 0.927 VCO jitter 2.750 fs; marker err +0.00 +0.00 +0.54 +2.05 -0.00; jitter 52.5 fs
+  corner A (RC pole 25 MHz): h 5.3e-29 gamma 0.927 VCO jitter 2.769 fs; marker err -0.00 +0.00 +0.45 +0.60 +0.00; jitter 55.8 fs
+  corner B (RC pole 100 MHz): h 5.29e-29 gamma 0.927 VCO jitter 2.750 fs; marker err -0.00 -0.00 +0.55 +2.07 +0.00; jitter 52.5 fs
   offset (kHz)           32      44      63      88     124     175     249     351     494     697     982    1384    1952    2731    3877    5465    7703   11014   15747
   measured (rel dB)    0.21    0.12   -0.29   -0.04   -0.70   -0.29   -0.48   -0.23   -1.30   -0.98   -0.42   -0.70   -1.67   -1.36   -2.93   -3.87   -6.00   -8.95  -10.33
-  PLLSim A (rel)     -0.20    0.09    0.09    0.03    0.09   -0.05    0.02   -0.08   -0.03   -0.02   -0.00   -0.00   -0.04   -0.08   -0.19   -0.56   -1.66   -4.64   -9.67
-  PLLSim B (rel)     -0.21    0.09    0.09    0.03    0.09   -0.05    0.02   -0.08   -0.04   -0.04   -0.04   -0.08   -0.20   -0.38   -0.75   -1.47   -2.79   -5.26   -8.88
+  PLLSim A (rel)     -0.20    0.09    0.09    0.03    0.09   -0.05    0.02   -0.08   -0.03   -0.02   -0.00    0.00   -0.04   -0.08   -0.19   -0.56   -1.66   -4.64   -9.67
+  PLLSim B (rel)     -0.20    0.09    0.09    0.03    0.09   -0.05    0.02   -0.08   -0.04   -0.04   -0.04   -0.08   -0.20   -0.38   -0.75   -1.47   -2.79   -5.26   -8.88
 FAIL  P1 spur vs offset, 19 channels, each within 2 dB (relative) A worst 4.34 dB, B worst 3.69 dB
 PASS  P2 far / near spur vs -10.5 dB (+-3 dB)                  A -9.5 dB, B -8.7 dB
-PASS  P3 PN at 1 MHz vs -120.54 dBc/Hz (+-2 dB)                A -120.98, B -121.08
-OPEN  P3 PN at 10 MHz vs -124.42 dBc/Hz (+-2 dB)               A -125.00, B -126.47
-PASS  P4 jitter 1 kHz-100 MHz vs 58.2 fs (+-15 %)              A 55.9 fs, B 52.5 fs
-plot: /home/ej/Documents/GitHub/PLLSim/validation/figures/v12j_mercandelli2022.png
-(400 s)
+PASS  P3 PN at 1 MHz vs -120.54 dBc/Hz (+-2 dB)                A -120.99, B -121.09
+OPEN  P3 PN at 10 MHz vs -124.42 dBc/Hz (+-2 dB)               A -125.02, B -126.49
+PASS  P4 jitter 1 kHz-100 MHz vs 58.2 fs (+-15 %)              A 55.8 fs, B 52.5 fs
+plot: /home/ej/Documents/GitHub/PLLSim/.claude/worktrees/cranky-babbage-078717/validation/figures/v12j_mercandelli2022.png
+(425 s)
 3 pass, 1 open, 1 fail

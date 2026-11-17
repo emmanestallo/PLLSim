@@ -22,6 +22,9 @@ Predictions, tolerances fixed before the first run:
   P3  PN markers at 1 MHz and 10 MHz: -120.54 / -124.42 dBc/Hz (+-2 dB each)
   P4  fractional-mode jitter 1 kHz-100 MHz: 58.2 fs (+-15 %)
   Verdict per check: PASS (both RC corners inside), FAIL (both outside), OPEN (they straddle).
+Record. Run 2 (18 Nov 2026): ramp_spd's charge-share kT/C was kT/(C1+C2); it is lambda kT/C2 (two floating
+  capacitors: total charge is conserved), 3x lower at 250/750 fF. No verdict moved: jitter A 55.9 -> 55.8 fs,
+  markers within 0.02 dB, spur curves within 0.01 dB. Run 1 is kept as results/v12j_mercandelli2022_run1.*.
 
     python3 validation/v12j_mercandelli2022.py [--plot]
 """

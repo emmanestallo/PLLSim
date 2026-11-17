@@ -10,8 +10,8 @@
 <b>3 · White-FM oscillator</b>, period jitter σ<sub>T</sub>: x is a random walk, E[x²] = f<sub>0</sub>σ<sub>T</sub>² t<br>
 &nbsp;&nbsp;&nbsp;&nbsp; ⇒ S<sub>osc</sub>(f) = f<sub>0</sub>σ<sub>T</sub>²/(2π²f²), &nbsp; ℒ(f) = f<sub>0</sub>³σ<sub>T</sub>²/f², &nbsp; σ<sub>T</sub>² = 10<sup>ℒ(Δf)/10</sup> Δf²/f<sub>0</sub>³<br>
 <b>4 · DTC quantization</b>: uniform over one LSB ⇒ σ<sub>q</sub> = FSR / (2<sup>bits</sup> √12)<br>
-<b>5 · Two-stage sampler kT/C</b>: v<sub>2</sub> = λ(v<sub>1</sub> + n<sub>1</sub>) + (1 − λ)v<sub>2</sub>[k−1] + n<sub>2</sub> ⇒ input-referred n<sub>1</sub> + n<sub>2</sub>/λ<br>
-&nbsp;&nbsp;&nbsp;&nbsp; ⇒ σ² = [kT/C<sub>s1</sub> + kT/((C<sub>s1</sub> + C<sub>s2</sub>) λ²)] / K<sub>slope</sub>²<br>
+<b>5 · Two-stage sampler kT/C</b>: v<sub>2</sub> = λ(v<sub>1</sub> + n<sub>1</sub>) + (1 − λ)v<sub>2</sub>[k−1] + n<sub>2</sub>, &nbsp; n<sub>2</sub>² = λkT/C<sub>s2</sub><br>
+&nbsp;&nbsp;&nbsp;&nbsp; ⇒ input-referred n<sub>1</sub> + n<sub>2</sub>/λ: &nbsp; σ² = [kT/C<sub>s1</sub> + kT/(λC<sub>s2</sub>)] / K<sub>slope</sub>²<br>
 <b>6 · Flicker on the DTC</b>: S<sub>fl</sub>(f) = h/f, &nbsp; h = 2 · 10<sup>ℒ(1 kHz)/10</sup> · 1 kHz / (2πf<sub>ref</sub>)²
 </div>
 </div>

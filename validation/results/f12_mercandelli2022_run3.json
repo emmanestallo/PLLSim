@@ -1,0 +1,86 @@
+{
+ "rows": [
+  [
+   "B1 |H| vs hand in band within 0.3 dB; crossover and -3 dB within 10 %",
+   "PASS",
+   "in band +0.19 dB; crossover 5.46 vs 5.57 MHz; -3 dB 8.57 vs 8.69 MHz"
+  ],
+  [
+   "B2 PLLSim crossover vs paper 5.77 MHz (15 %)",
+   "PASS",
+   "5.46 MHz"
+  ],
+  [
+   "N1 PLLSim vs hand: PN at 1 MHz / 10 MHz within 1 dB; jitter within 10 %",
+   "PASS",
+   "PN -123.3 / -125.8 vs hand -123.0 / -126.0 dBc/Hz; jitter 45.5 vs 45.1 fs"
+  ],
+  [
+   "N2 PLLSim vs chip (reported)",
+   "INFO",
+   "chip -120.5 / -124.4 dBc/Hz, 58.2 fs; PLLSim -123.3 / -125.8, 45.5 fs: hand sources sit +2.8 dB under the chip at 1 MHz"
+  ],
+  [
+   "S1 spurs at k x 122 kHz, first two harmonics",
+   "PASS",
+   "122.1 kHz, 244.1 kHz, 366.2 kHz"
+  ],
+  [
+   "L1 sign-LMS from 0.9 settles to 1/(1+2 a2 G) within 0.5 %",
+   "PASS",
+   "final 1.0480 vs 1.0494, settled (1 %) by cycle 135,800"
+  ]
+ ],
+ "bw": {
+  "pllsim_3db": 8565442.757663196,
+  "pllsim_cross": 5457623.471830598,
+  "hand_3db": 8688019.147768606,
+  "hand_cross": 5569820.860619666,
+  "inband_db": 0.1857627240831209,
+  "paper": 5767775.137650287
+ },
+ "noise": {
+  "pn": [
+   -123.29592501373818,
+   -125.76346089125009
+  ],
+  "hand": [
+   -122.95626286924461,
+   -125.99292217990609
+  ],
+  "chip": [
+   -120.54,
+   -124.42
+  ],
+  "j": 4.5476077650763513e-14,
+  "j_hand": 4.511401387042924e-14,
+  "sig_ktc": 1.9060764660443558e-14
+ },
+ "lms": {
+  "final": 1.0480041940202893,
+  "hand": 1.049382209862966,
+  "settle": 135800.0
+ },
+ "spurs": [
+  [
+   122070.31249999999,
+   -41.55867989359791
+  ],
+  [
+   244140.62499999997,
+   -53.492853180744476
+  ],
+  [
+   366210.93749999994,
+   -60.088298149686814
+  ],
+  [
+   488281.24999999994,
+   -64.56881108046973
+  ],
+  [
+   610351.5624999999,
+   -68.707820407741
+  ]
+ ]
+}

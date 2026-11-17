@@ -7,7 +7,7 @@ crossover, C2 pole at 4x the crossover (assumed, not fitted; the paper gives nei
 Noise sources, all by hand from the paper or a formula:
   XO -160 dBc/Hz at 76.8 MHz, doubled -> 257 fs per reference edge (white)
   DTC -162 dBc/Hz at 153.6 MHz -> 102 fs per edge;  DTC quantization 320 ps / 1024 / sqrt(12) = 90 fs
-  sampler kT/C: sqrt(kT/cs1) and sqrt(kT/(cs1+cs2)) / lambda over the 5 V/ns ramp -> 50 fs
+  sampler kT/C: sqrt(kT/cs1) and sqrt(lambda kT/cs2) / lambda over the 5 V/ns ramp -> 50 fs
   VCO -149.6 dBc/Hz at 10 MHz at 3 GHz (dual core, white FM) -> 1.36 fs period jitter at 6.2 GHz
   total white at the PD input: 295 fs. Not hand-calculable, so absent: reference-path 1/f, buffer noise.
 Checks, tolerances fixed before the first run:
@@ -39,6 +39,9 @@ Record. Run 1's bandwidth read-out took its 0 dB reference as the median |H| ove
   clipping from INL. Run 3: the hand loop had one cycle of delay too many (an explicit z^-1 on top of the
   hold, which with the VCO integrator already is the loop's one-cycle delay); the hand phase lagged
   PLLSim's by ~360 deg f/fref. Removed; the PLLSim runs are unchanged.
+  18 Nov 2026: the sampler's charge-share kT/C, in ramp_spd and in this budget, was kT/(cs1+cs2); it is
+  lambda kT/cs2 (two floating capacitors: total charge is conserved). With cs1 = cs2 the two are the same
+  number, so nothing here moved; rerun to confirm.
 
     python3 validation/f11_wu2021.py [--plot]
 """
@@ -58,7 +61,7 @@ FREF, KP = v.FREF, 4.0
 FC_X = v.FC / v.ratio_3db(KP)                 # open-loop crossover giving -3 dB at 1.2 MHz
 SIG_Q = 320e-12 / 1024 / math.sqrt(12)
 LAM = 0.5
-SIG_KTC = math.hypot(math.sqrt(fn.KB * 300 / 200e-15), math.sqrt(fn.KB * 300 / 400e-15) / LAM) / v.KSLOPE
+SIG_KTC = math.hypot(math.sqrt(fn.KB * 300 / 200e-15), math.sqrt(LAM * fn.KB * 300 / 200e-15) / LAM) / v.KSLOPE
 SIG_IN = math.sqrt(v.SIG_XO ** 2 + v.SIG_DTC ** 2 + SIG_Q ** 2 + SIG_KTC ** 2)
 G1_HAND = 1 / (1 + v.A2)
 SETTLE, NA = 300_000, 300_000                 # settling cycles, analysis cycles (one run at a time: low RAM)
