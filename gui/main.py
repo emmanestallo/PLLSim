@@ -17,7 +17,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from pllsim import (PLOTTABLE, DIGITAL, TIME, SimError, noise_sources, only_noise, block_params, check, load_block_file,
                     load_diagram, load_library, phase_noise, run, save_diagram)
-from pllsim.report import pn_curves, analyze, draw, save_figure, default_path, comp_name, contribution_runs
+from pllsim.report import (pn_curves, analyze, draw, save_figure, default_path, comp_name, contribution_runs,
+                           linear_source)
 from theme import C, QSS, TRACE, KIND, parse_eng, fmt_eng
 from canvas import Canvas, BlockItem, WireItem
 from editor import CodeEditor
@@ -34,6 +35,8 @@ EXAMPLE_INFO = {     # shown in the EXAMPLES section; any other examples/*.json 
     "sspll": "Sub-sampling PLL: the reference samples the VCO, gm pulsed for T/10, exact loop filter + VCO",
     "rspll": "Reference-sampling PLL: the divider edge samples a reference sine, gm held for the period",
     "rspll_frac": "Fractional-N reference sampling: MASH 1-1 divider, DTC with INL, spur at 300 kHz in band",
+    "rspll_frac_slope": "rspll_frac with a slope sampling PD: an I/C ramp started by the DTC edge, sampled by the "
+                        "divider; the LMS takes its sign from the PD's comparator",
     "bbpd_dpll_rr": "Bang-bang DPLL with DTC range reduction: half-period divider, 47 % duty DCO, LMS for gain, "
                     "2nd/3rd-order INL and duty cycle",
 }
@@ -1048,12 +1051,11 @@ class Main(QtWidgets.QMainWindow):
                               f"analysed, seed {rep['seed']}" + (f", run {rep['secs']:.1f} s" if rep['secs'] else "")),
                 "</table>"]
         lin = rep["lin"]
-        lin_of = {"reference": "reference", "oscillator": "vco", "sampler": "sampler"}
         if rep["comps"]:
             left += ["<h4>NOISE COMPONENTS</h4><table>",
                      row("Source", "Jitter", "Share of power", "Linear model" if lin else "", head=True)]
             for c in rep["comps"]:
-                lj = lin["jit"].get(lin_of.get(c["cat"], ""), None) if lin else None
+                lj = lin["jit"].get(linear_source(c["label"], rep["diagram"]), None) if lin else None
                 minus = rep["net"] and "no random" not in comp_name(c)
                 left.append(row(comp_name(c) + (" (minus no-noise run)" if minus else ""),
                                 n(f"{c['jit'] * 1e15:.1f} fs"), n(f"{100 * c['jit'] ** 2 / jit ** 2:.1f} %"),

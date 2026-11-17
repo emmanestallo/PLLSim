@@ -58,10 +58,18 @@ class SamplingPLL:
     noise  ref_dbc: white reference phase-noise floor (dBc/Hz at fref; None = off)
            vco_jitter: rms period jitter per VCO cycle (white FM, L = f0^3 sigma^2 / f^2)
            cs, temp: sampling capacitor (kT/C on each sample; 0 = off)
+           pd_noise: {name: V^2 per sample} of further white noise on the sample, referred to the PD input
+                     (the slope PD's ramp source, ramp reset and sampling stages; see pd_model)
+    lam    charge sharing into a hold capacitor after the sampler: the held voltage follows
+           v[k] = lam * sample[k] + (1 - lam) * v[k-1], so the loop gain carries lam / (1 - (1 - lam) z^-1).
+           It is periodic in fref, so it factors out of the alias sum. 1 = none.
+
+    A slope PD (slope_spd) enters as amp = K / (2 pi fref): the small-signal gain of a ramp of slope K V/s at the
+    lock point equals that of a sine of amplitude amp, so kpd = K / (2 pi f_vco) V per rad of VCO phase.
     """
 
     def __init__(self, fref, N, mode, amp, gm, tau, lf, kvco,
-                 ref_dbc=None, vco_jitter=0.0, cs=0.0, temp=300.0, nalias=500):
+                 ref_dbc=None, vco_jitter=0.0, cs=0.0, temp=300.0, nalias=500, pd_noise=None, lam=1.0):
         self.fref, self.T, self.N = float(fref), 1.0 / float(fref), float(N)
         self.fvco = self.N * self.fref
         self.mode = mode
@@ -71,6 +79,8 @@ class SamplingPLL:
         self.lf = dict(lf)
         self.ref_dbc, self.vco_jitter = ref_dbc, float(vco_jitter)
         self.cs, self.temp = float(cs), float(temp)
+        self.pd_noise = {k: float(v) for k, v in (pd_noise or {}).items() if v > 0}
+        self.lam = float(lam)
         self.nalias = int(nalias)
 
     # ------------------------------------------------------------------ loop
@@ -78,7 +88,10 @@ class SamplingPLL:
         f = np.asarray(f, float)
         D = self.tau / self.T
         pulse = D * np.exp(-1j * np.pi * f * self.tau) * np.sinc(f * self.tau)
-        return self.kpd * self.gm * pulse * rc_impedance(f, **self.lf) * self.kvco / (1j * f)
+        g = self.kpd * self.gm * pulse * rc_impedance(f, **self.lf) * self.kvco / (1j * f)
+        if self.lam < 1.0:                                   # charge-sharing IIR (periodic in fref)
+            g = g * self.lam / (1 - (1 - self.lam) * np.exp(-2j * np.pi * f * self.T))
+        return g
 
     def loop_sd(self, f):
         """L(f) = sum over n of G(f + n fref).
@@ -147,6 +160,8 @@ class SamplingPLL:
                 out["vco"] = direct
         if self.cs > 0:
             out["sampler"] = h2 * KB * self.temp / (self.cs * self.kpd ** 2 * self.fref)
+        for name, v2 in self.pd_noise.items():
+            out[name] = out.get(name, 0.0) + h2 * v2 / (self.kpd ** 2 * self.fref)
         return out
 
     def sampled_contributions(self, f):
@@ -167,6 +182,8 @@ class SamplingPLL:
             out["vco"] = s2 * self.vco_level() * (np.pi / F) ** 2 / np.sin(np.pi * f / F) ** 2
         if self.cs > 0:
             out["sampler"] = t2 * KB * self.temp / (self.cs * self.kpd ** 2 * self.fref)
+        for name, v2 in self.pd_noise.items():
+            out[name] = out.get(name, 0.0) + t2 * v2 / (self.kpd ** 2 * self.fref)
         return out
 
     def total(self, f, model="sd"):
@@ -179,12 +196,74 @@ class SamplingPLL:
 
 
 # ---------------------------------------------------------------------- from a PLLSim diagram
+def slope_lock(p, vref, fref=None):
+    """Lock point of a slope_spd block with parameters p, where its sample equals vref (the gm stage's reference).
+
+    Returns {t_res, K, lam, noise}: the ramp's running time at the sample (s), the slope there (V/s), the
+    charge-sharing factor, and the white noise per sample referred to the sampled voltage (V^2):
+      "ramp source"  charging element, S tau / (4 c^2) (1 - exp(-2 t / tau))  (ideal source: 2 k T gamma gsrc t / c^2)
+      "ramp reset"   kT/c exp(-2 t / tau)                                     (ideal source: kT/c)
+      "sampler"      kT/cs - kT/c for tapping cs off the ramp node, plus kT (1/cq + 1/ch) for the charge sharing
+                     (lam kT/ch on ch, entering after the factor lam)
+    The ramp is v(t) = vf + (v0 - vf) exp(-t / tau): see blocks/slope_spd.py. fref is needed only to check the
+    free-running window (gate = 0).
+    """
+    kT = KB * p["temp"]
+    c, v0, vtop = p["c"], p["v0"], p["vtop"]
+    if str(p["shape"]).strip().lower() == "ic":
+        i, ro, g = p["i"], p["ro"], p["gsrc"]
+        if ro > 0:
+            tau, vf = ro * c, v0 + i * ro
+        else:
+            tau, vf = 0.0, None
+    else:
+        tau, vf, g = p["r"] * c, vtop, 1.0 / p["r"]
+    if tau == 0:
+        t = (vref - v0) * c / p["i"]
+        K = p["i"] / c
+        beyond = (vref - vtop) * (vtop - v0) >= 0               # at or past the compliance limit
+    else:
+        ratio = (vf - v0) / (vf - vref) if vf != vref else -1.0
+        t = tau * math.log(ratio) if ratio > 0 else -1.0
+        K = (vf - vref) / tau
+        beyond = (vref - vtop) * (vtop - v0) >= 0 and str(p["shape"]).strip().lower() == "ic"
+    if not t > 0 or beyond:
+        raise ValueError(f"slope_spd: the ramp never reaches the lock level vref = {vref} V "
+                         f"(v0 = {v0} V, vtop = {vtop} V)")
+    if not p["gate"] and fref and t >= p["win"] / fref:
+        raise ValueError(f"slope_spd: the lock point ({t * 1e9:.3f} ns) is after the ramp's reset (win / fref)")
+    d = 1.0 if tau == 0 else math.exp(-2 * t / tau)
+    src = 0.0
+    if p["gamma"] > 0:
+        src = 2 * kT * p["gamma"] * g * t / c ** 2 if tau == 0 else kT * p["gamma"] * g * tau * (1 - d) / c ** 2
+    rst = kT / c * d if p["rst"] else 0.0
+    cq = p["cs"] if p["cs"] > 0 else c
+    lam = cq / (cq + p["ch"]) if p["ch"] > 0 else 1.0
+    smp = 0.0
+    if p["ktc"]:
+        smp = (kT * (1 / p["cs"] - 1 / c) if p["cs"] > 0 else 0.0) + (kT * (1 / cq + 1 / p["ch"]) if p["ch"] > 0 else 0.0)
+    return {"t_res": t, "K": K, "lam": lam, "noise": {"ramp source": src, "ramp reset": rst, "sampler": smp}}
+
+
+def pd_model(ptype, p, fref, vref=0.0):
+    """(amp, cs, temp, pd_noise, lam) of a phase-detector block for SamplingPLL.
+
+    spd / sspd: the sine amplitude and kT/C of cs. slope_spd: the amplitude of the sine with the same small-signal
+    gain, K / (2 pi fref), with K the ramp's slope where its sample equals vref (the gm stage's reference), its
+    noise at that point (slope_lock) and the charge-sharing factor.
+    """
+    if ptype != "slope_spd":
+        return p["amp"], p["cs"], p["temp"], {}, 1.0
+    L = slope_lock(p, vref, fref)
+    return L["K"] / (2 * math.pi * fref), 0.0, p["temp"], L["noise"], L["lam"]
+
+
 def from_diagram(diagram, lib):
     """Build the SamplingPLL that a PLLSim diagram describes.
 
     New style: lf_vco + sspd (sub-sampling; lf_vco.stop wired to the reference) or
-               lf_vco + spd (reference sampling; lf_vco.stop unconnected), with gm and reference.
-    Old style: spd -> gm -> loop_filter -> vco -> divider (examples/spd_pll.json).
+               lf_vco + spd or slope_spd (reference sampling; lf_vco.stop unconnected), with gm and reference.
+    Old style: spd or slope_spd -> gm -> loop_filter -> vco -> divider (examples/spd_pll.json).
     """
     from .engine import block_params
     blocks = {b["id"]: b for b in diagram["blocks"]}
@@ -198,7 +277,8 @@ def from_diagram(diagram, lib):
     T = 1 / fref
 
     core = one("lf_vco")
-    need = ["gm"] + ((["sspd"] if (core, "stop") in wired else ["spd"]) if core else ["spd", "loop_filter", "vco"])
+    rs_pd = next((t for t in ("slope_spd", "spd") if t in by_type), "spd")      # reference-sampling PD
+    need = ["gm"] + ((["sspd"] if (core, "stop") in wired else [rs_pd]) if core else [rs_pd, "loop_filter", "vco"])
     missing = [t for t in need if t not in by_type]
     if missing:
         raise ValueError(f"not a sampling PLL the linear model knows: no {', '.join(missing)} block")
@@ -208,10 +288,10 @@ def from_diagram(diagram, lib):
         c = P[core]
         mode = "ss" if (core, "stop") in wired else "rs"
         if mode == "ss":
-            pd = P[one("sspd")]
+            pd, ptype = P[one("sspd")], "sspd"
             N = round(c["f0"] / fref)
         else:
-            pd = P[one("spd")]
+            pd, ptype = P[one(rs_pd)], rs_pd
             src = wired.get((core, "N"))
             if src and blocks[src[0]]["type"] == "dsm":          # mean ratio, fraction as the DSM rounds it
                 q = P[src[0]]
@@ -223,12 +303,13 @@ def from_diagram(diagram, lib):
         tau, kvco, jit = c["tp"], c["kvco"], c["jitter"]
     else:
         mode = "rs"
-        pd, lfp, vco = P[one("spd")], P[one("loop_filter")], P[one("vco")]
+        pd, ptype, lfp, vco = P[one(rs_pd)], rs_pd, P[one("loop_filter")], P[one("vco")]
         div = one("divider")
         src = wired.get((div, "N"))
         N = P[src[0]]["n_int"] if src and blocks[src[0]]["type"] == "dsm" else 43
         lf = {k: lfp[k] for k in ("r", "c1", "c2")}
         tau, kvco, jit = lfp["duty"] * T, vco["kvco"], vco["jitter"]
-    return SamplingPLL(fref, N, mode, pd["amp"], gm["gm"], tau, lf, kvco,
+    amp, cs, temp, pd_noise, lam = pd_model(ptype, pd, fref, gm.get("vref", 0.0))
+    return SamplingPLL(fref, N, mode, amp, gm["gm"], tau, lf, kvco,
                        ref_dbc=ref["pn_dbc"] if ref["pn_dbc"] > -300 else None,
-                       vco_jitter=jit, cs=pd["cs"], temp=pd["temp"])
+                       vco_jitter=jit, cs=cs, temp=temp, pd_noise=pd_noise, lam=lam)

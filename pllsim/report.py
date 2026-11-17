@@ -38,11 +38,15 @@ from .engine import load_block_file, noise_sources, only_noise, run
 
 DETERMINISTIC = "no random noise (DSM, quantization, limit cycles)"
 COLORS = {"reference": "#ff7f0e", "oscillator": "#2ca02c", "sampler": "#9467bd", "phase detector": "#8c564b",
-          "deterministic": "#7f7f7f", "other": "#e377c2"}
+          "ramp source": "#d99a00", "ramp reset": "#a0522d", "deterministic": "#7f7f7f", "other": "#e377c2"}
 CATEGORY = {"reference": "reference", "ref_step": "reference", "ref_pm": "reference",
             "vco": "oscillator", "dco": "oscillator", "lf_vco": "oscillator",
-            "spd": "sampler", "sspd": "sampler", "ramp_spd": "sampler", "bbpd": "phase detector"}
-LINEAR_CATEGORY = {"reference": "reference", "vco": "oscillator", "sampler": "sampler"}
+            "spd": "sampler", "sspd": "sampler", "slope_spd": "sampler", "ramp_spd": "sampler",
+            "bbpd": "phase detector"}
+LINEAR_CATEGORY = {"reference": "reference", "vco": "oscillator", "sampler": "sampler", "ramp source": "ramp source",
+                   "ramp reset": "ramp reset"}
+LINEAR_SOURCE = {"reference": "reference", "oscillator": "vco", "sampler": "sampler"}   # category -> linear source
+LINEAR_PARAM = {("slope_spd", "gamma"): "ramp source", ("slope_spd", "rst"): "ramp reset"}     # (block type, noise parameter) -> linear source
 
 
 # ---------------------------------------------------------------------- shared with the GUI
@@ -143,9 +147,19 @@ def category(label, d):
     """Colour group of a component label ("ref.pn_dbc only", or the no-noise run)."""
     if label == DETERMINISTIC:
         return "deterministic"
-    bid = label.split(".", 1)[0]
+    bid, _, rest = label.partition(".")
     typ = next((b["type"] for b in d["blocks"] if b["id"] == bid), "")
-    return CATEGORY.get(typ, "other")
+    return LINEAR_PARAM.get((typ, rest.split()[0] if rest else "")) or CATEGORY.get(typ, "other")
+
+
+def linear_source(label, d):
+    """Key in the linear model's per-source dict that a component run ("block.param only") corresponds to,
+    or "" if the model has none (the no-noise run, a bang-bang PD)."""
+    if label == DETERMINISTIC:
+        return ""
+    bid, _, rest = label.partition(".")
+    typ = next((b["type"] for b in d["blocks"] if b["id"] == bid), "")
+    return LINEAR_PARAM.get((typ, rest.split()[0] if rest else "")) or LINEAR_SOURCE.get(category(label, d), "")
 
 
 # ---------------------------------------------------------------------- linear model and spurs

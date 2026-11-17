@@ -1,0 +1,260 @@
+{
+ "sim": {
+  "fref": 150000000.0,
+  "cycles": 3000000,
+  "seed": 1,
+  "pn_cycles": 100000,
+  "fmin": 10000.0,
+  "fmax": 100000000.0
+ },
+ "blocks": [
+  {
+   "id": "ref",
+   "type": "reference",
+   "x": 40.0,
+   "y": 60.0,
+   "params": {
+    "pn_dbc": -150
+   }
+  },
+  {
+   "id": "dtc",
+   "type": "dtc",
+   "x": 260.0,
+   "y": 60.0,
+   "params": {
+    "fsr": 1.8e-10,
+    "bits": 10,
+    "gain": 0.4559751555323978,
+    "a2": -0.00865,
+    "a3": 0.0,
+    "offset": 0.4559751555323978,
+    "sat": 0,
+    "jitter": 0.0
+   }
+  },
+  {
+   "id": "spd",
+   "type": "slope_spd",
+   "x": 480.0,
+   "y": 60.0,
+   "params": {
+    "shape": "ic",
+    "i": 0.0004712,
+    "ro": 0.0,
+    "r": 1000.0,
+    "c": 1e-12,
+    "v0": 0.25,
+    "vtop": 1.0,
+    "gate": 1,
+    "win": 0.5,
+    "cs": 0.0,
+    "ch": 0.0,
+    "vth": 0.5,
+    "gsrc": 0.004712,
+    "gamma": 1.0,
+    "rst": 1,
+    "ktc": 0,
+    "temp": 300.0
+   }
+  },
+  {
+   "id": "gm",
+   "type": "gm",
+   "x": 700.0,
+   "y": 60.0,
+   "params": {
+    "gm": 0.001,
+    "vref": 0.5,
+    "imax": 0.01
+   }
+  },
+  {
+   "id": "dsm",
+   "type": "dsm",
+   "x": 530.0,
+   "y": 320.0,
+   "params": {
+    "n_int": 43,
+    "frac": 0.002,
+    "order": 2,
+    "bits": 16,
+    "phase": 0.0,
+    "half": 1
+   }
+  },
+  {
+   "id": "divider1",
+   "type": "divider",
+   "x": 630.0,
+   "y": 160.0,
+   "params": {}
+  },
+  {
+   "id": "vco1",
+   "type": "vco",
+   "x": 1160.0,
+   "y": 60.0,
+   "params": {
+    "f0": 6440000000.0,
+    "kvco": 100000000.0,
+    "v0": 0.5,
+    "jitter": 2e-15,
+    "duty": 0.3
+   }
+  },
+  {
+   "id": "loop_filter1",
+   "type": "loop_filter",
+   "x": 920.0,
+   "y": 60.0,
+   "params": {
+    "r": 3000.0,
+    "c1": 1e-10,
+    "c2": 7e-12,
+    "duty": 1.0,
+    "v0": 0.5,
+    "steps": 8
+   }
+  },
+  {
+   "id": "lms1",
+   "type": "lms",
+   "x": 20.0,
+   "y": 270.0,
+   "params": {
+    "mu1": 0.000244140625,
+    "mu2": 0.0,
+    "mu3": 0.0,
+    "mudc": 1e-06,
+    "g1_0": 1.0,
+    "g2_0": 0.0,
+    "g3_0": 0.0,
+    "gdc_0": 0.0,
+    "start": 20000
+   }
+  }
+ ],
+ "wires": [
+  {
+   "src": [
+    "spd",
+    "v"
+   ],
+   "dst": [
+    "gm",
+    "v"
+   ]
+  },
+  {
+   "src": [
+    "ref",
+    "t"
+   ],
+   "dst": [
+    "dtc",
+    "t"
+   ]
+  },
+  {
+   "src": [
+    "dtc",
+    "t_d"
+   ],
+   "dst": [
+    "spd",
+    "ref"
+   ]
+  },
+  {
+   "src": [
+    "gm",
+    "i"
+   ],
+   "dst": [
+    "loop_filter1",
+    "i"
+   ]
+  },
+  {
+   "src": [
+    "loop_filter1",
+    "v"
+   ],
+   "dst": [
+    "vco1",
+    "v"
+   ]
+  },
+  {
+   "src": [
+    "vco1",
+    "clk"
+   ],
+   "dst": [
+    "divider1",
+    "clk"
+   ]
+  },
+  {
+   "src": [
+    "dsm",
+    "N"
+   ],
+   "dst": [
+    "divider1",
+    "N"
+   ]
+  },
+  {
+   "src": [
+    "divider1",
+    "div"
+   ],
+   "dst": [
+    "spd",
+    "div"
+   ]
+  },
+  {
+   "src": [
+    "dsm",
+    "qacc"
+   ],
+   "dst": [
+    "lms1",
+    "qacc"
+   ]
+  },
+  {
+   "src": [
+    "lms1",
+    "d"
+   ],
+   "dst": [
+    "dtc",
+    "code"
+   ]
+  },
+  {
+   "src": [
+    "divider1",
+    "h"
+   ],
+   "dst": [
+    "lms1",
+    "h"
+   ]
+  },
+  {
+   "src": [
+    "spd",
+    "e"
+   ],
+   "dst": [
+    "lms1",
+    "e"
+   ]
+  }
+ ]
+}
