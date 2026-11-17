@@ -30,7 +30,7 @@ k = this cycle, rng, pn_cycles). Optional extras in the same file:
 Feedback loops need one delayed input or registered output somewhere in the loop.
 
 Kinds: "time" (absolute edge time in s), "digital", "voltage", "current", and
-"clock" (an oscillator output: (period in s, rms period jitter in s)).
+"clock" (an oscillator output: (period in s, rms period jitter in s[, duty cycle 0..1])).
 Digital and voltage wires are recorded every cycle (waveform and spectrum plots); time
 wires are recorded over the last pn_cycles cycles (phase-noise plots).
 """

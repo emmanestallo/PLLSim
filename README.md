@@ -16,6 +16,7 @@ Every run, from the GUI or the command line, also re-runs each noise source alon
 | Example | Blocks |
 |---|---|
 | `examples/bbpd_dpll.json` | the thesis model: Reference → DTC → BBPD → DLF (gear shifting) → DCO → ÷N divider, MASH 1-1 DSM driving N, split-path DTCs with sign-LMS gain calibration |
+| `examples/bbpd_dpll_rr.json` | **DTC range reduction**: the bang-bang DPLL with a half-period divider (`dsm` `half = 1`), a DCO with a 47 % duty cycle, one DTC with second- and third-order INL, and the extended LMS learning gain, INL and the duty-cycle offset |
 | `examples/spd_pll.json` | sampling PD → gm stage → type-II loop filter (R, C1, C2) → VCO → ÷N divider |
 | `examples/sspll.json` | **sub-sampling PLL**: the reference samples the VCO (sspd) → gm, pulsed for T/10 → `lf_vco` (exact continuous-time loop filter + VCO) |
 | `examples/rspll.json` | **reference-sampling PLL**: the ÷N edge of `lf_vco` samples a reference sine (spd) → gm, current held for the whole period → `lf_vco` |
@@ -27,7 +28,7 @@ See **Analog sampling PLLs** below for `lf_vco`, the phase-domain linear model, 
 
 ![The phase-noise window of the same run: total (blue), each noise source alone, and the linear model dashed](docs/screenshots/sspll_figure.png)
 
-The oscillator is set by its gain only: **DCO** `f = f0 + kdco·code` (Hz/LSB), **VCO** `f = f0 + kvco·(v − v0)` (Hz/V). The coarse/fine tuning-curve model of `DCOBlock.m` is gone. The oscillator sends a **clock** wire (its period and period jitter) to the **divider**, which counts N periods and outputs the divider edge.
+The oscillator is set by its gain only: **DCO** `f = f0 + kdco·code` (Hz/LSB), **VCO** `f = f0 + kvco·(v − v0)` (Hz/V). The coarse/fine tuning-curve model of `DCOBlock.m` is gone. The oscillator sends a **clock** wire (its period, period jitter and duty cycle) to the **divider**, which counts N periods (or half periods, for DTC range reduction) and outputs the divider edge.
 
 The port was checked against the MATLAB model. Both ran 1.3 M cycles with the LMS turned on at cycle 10⁶:
 
@@ -107,7 +108,7 @@ def step(b, x):                   # once per reference cycle
 ```
 
 - **`b`** holds the block's parameters (`b.gain`), anything you store on it to keep from cycle to cycle (`b.integ = 0.0` in `reset`, `b.integ += ...` in `step`), and the run settings in `b.sim`: `fref`, `tref`, `n` (cycles), `k` (this cycle), `rng` (seeded numpy generator), `pn_cycles`.
-- **Kinds:** `"time"` carries absolute edge times in seconds, `"digital"` a number, `"voltage"` volts, `"current"` amperes, and `"clock"` an oscillator's `(period, rms period jitter)` in seconds.
+- **Kinds:** `"time"` carries absolute edge times in seconds, `"digital"` a number, `"voltage"` volts, `"current"` amperes, and `"clock"` an oscillator's `(period, rms period jitter)` in seconds, optionally followed by its duty cycle (0..1; 0.5 when absent).
 - **Optional extras** in the same file:
 
   | Line | Meaning |
@@ -142,7 +143,7 @@ for beta in (16, 32, 64):
 
 - **Timing:** one step per reference cycle, as in `mainLoop.m`. The DLF sets the oscillator period for this cycle; the divider counts N of those periods from the last oscillator edge and outputs the divider edge, which the PD reads next cycle (`registered`).
 - **Oscillator noise:** the divider adds the period jitter of each of the N periods. When edges are not stored they are added as one draw, √N·σ, which has the same statistics. In the last `pn_cycles` cycles every edge is generated, so the phase noise reaches past fref/2.
-- **DSM:** MASH 1-1-1, order 0 to 3. `qacc` is the accumulated error of the N values already applied, so the DTC at cycle k cancels the divider edge that arrives at cycle k. This is the same alignment as `qerr_acc(k-1)` in `mainLoop.m`.
+- **DSM:** MASH 1-1-1, order 0 to 3. `qacc` is the accumulated error of the N values already applied, so the DTC at cycle k cancels the divider edge that arrives at cycle k. This is the same alignment as `qerr_acc(k-1)` in `mainLoop.m`. With `half = 1` it counts half periods for DTC range reduction (see below).
 - **Loop filter:** the gm current flows for the first `duty` fraction of each cycle. Each cycle is integrated exactly (matrix exponential) in `steps` sub-steps, and the VCO gets the cycle-average control voltage.
 - **Sampling PD:** samples a sine reference, `v = vcm + amp·sin(2π fref (t_div − t_ref))`, plus kT/C noise.
 
@@ -271,3 +272,40 @@ In the phase-noise window, the dashed linear model is the noise model only: refe
 ![rspll_frac.json: fractional spur at 300 kHz above the linear (noise-only) model; the no-noise run (grey) carries it](docs/screenshots/rspll_frac_figure.png)
 
 The screenshots are regenerated with `QT_QPA_PLATFORM=offscreen python3 docs/make_screenshots.py`.
+
+## DTC range reduction, duty cycle and the extended LMS
+
+A DTC that cancels a MASH 1-1 error must span two oscillator periods. If the divider can also stop on the
+oscillator's **falling** edge, it counts half periods, and the error (and the DTC range, noise and INL) halves.
+The falling edge brings a new error: an oscillator whose duty cycle is not exactly 50 % puts it
+(duty − 0.5)·T away from mid-period. The blocks model all three parts, and the LMS calibrates them together.
+
+| Block | What was added | Default (unchanged behaviour) |
+|---|---|---|
+| `dsm` | `half = 1`: the MASH runs on 2·N̄ and `N` becomes the **end phase** of each count (an integer stops on a rising edge, a half-integer on a falling edge, measured from the rising edge the count started in). `qacc`/`qnext` stay in oscillator periods, with half the range | `half = 0` |
+| `vco`, `dco` | `duty`: the fraction of each period the output is high. The clock wire is now `(T, jitter, duty)` | `duty = 0.5` |
+| `divider` | half-period counting with the oscillator's duty (the falling edge is `duty·T` after the rising edge; jitter accumulates over partial periods), and a registered output `h` = 1 when the edge it hands the PD is a falling edge | integer `N` counts exactly as before |
+| `lf_vco` | `duty` for half-integer `N`, and an output `h` (same cycle, like `t`) | `duty = 0.5` |
+| `lms` | the code is `d = g1·q + g2·(q² − E[q²]) + g3·(q³ − E[q⁴]/E[q²]·q) + gdc·h`, each coefficient learned with its own step (`mu1`, `mu2`, `mu3`, `mudc`). `E[·]` are running means over the actual codes, so the terms stay decorrelated whatever the code range. `gdc` settles at (duty − 0.5)·g1 | `mu2 = mu3 = mudc = 0`: the thesis gain-only LMS, bit-identical |
+
+**Wiring.** Registered divider (DPLL or `vco` + `divider`): `dsm.qacc → lms.qacc`, `divider.h → lms.h`.
+`lf_vco`: `dsm.qnext → lms.qacc`, `lf_vco.h → lms.h`. The DTC needs the halved code range plus headroom for the
+`gdc` and INL terms: with `gain = Tvco/fsr`, `offset = 0.5` and `fsr ≈ 1.25·Tvco` the code stays in range. In a
+linear-PD loop, a BBPD in parallel with the sampler gives the LMS its sign.
+
+**Checks** (`python3 tests/test_range_reduction.py`, about 20 s):
+
+| Check | Result |
+|---|---|
+| `dsm` half mode against the validation fixture `validation/blocks/dsm_half.py` | identical N and qnext over 60 000 cycles; counts average to N̄; error span 1.00 vs 1.99 periods ordinary |
+| Open loop, noise off, both loop styles, duty 0.5 | PD error flat to 0.01 fs |
+| Duty 0.47, no correction | two levels −4618.937 fs apart (expected (D − 0.5)·T = −4618.937 fs), the late one exactly on the h = 1 cycles |
+| Duty 0.47, `gdc` preset to −0.03 | flat again (0.04 fs) |
+| `examples/bbpd_dpll_rr.json`, LMS from g2 = g3 = gdc = 0 | g1 1.0343, g2 +0.0180, g3 −0.0138, gdc −0.0310 vs (D − 0.5)·g1 = −0.0310; no drift |
+| Open-loop DTC residual with the final coefficients | 30 fs rms vs 2311 fs with gain only; INL part alone 8.8 vs 133 fs |
+| Closed-loop jitter | 92 fs with full calibration vs 1303 fs with gain only |
+| `lf_vco` sampling PLL, range reduction, duty 0.47 | gdc −0.03004 vs −0.03000; jitter 111 fs vs 428 fs without the duty term |
+
+`python3 tests/fingerprint.py` reruns every example and five option variants (half-integer `lf_vco`, DSM
+orders 1 and 3, cubic INL, pulsed loop filter) and compares 105 hashes of every signal, time wire and
+oscillator edge with the recorded baseline: all blocks give bit-identical results with their defaults.

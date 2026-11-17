@@ -1,25 +1,96 @@
-"""Sign-error LMS for the DTC gain (LMSLoop.m).
+"""Sign-error LMS background calibration of the DTC (LMSLoop.m, extended to INL and duty-cycle correction).
 
-g1 += mu1 * e[k-1] * q[k-1] (linear gain); g3 += mu3 * e[k-1] * (q|q| - 0.6 q)[k-1] (optional nonlinear term).
-d = g1 * q + g3 * (q|q| - 0.6 q) is the DTC code, in DTC full scales.
-Adaptation starts after `start` cycles. The e input reads the previous cycle.
+What it does in the PLL
+    The DTC must delay the reference by exactly the divider's quantization error, q * T_vco, so the phase
+    detector never sees it. A real DTC gets this wrong in three ways the LMS can learn and undo:
+    - its gain is off (process, voltage, temperature): an error proportional to q;
+    - its delay curve bends (INL), here up to third order: errors shaped like q^2 and q^3;
+    - with DTC range reduction, the divider sometimes stops on the oscillator's falling edge, which sits
+      (duty - 0.5) * T_vco away from where an ideal 50 % clock would put it: an error on those cycles only.
+    The LMS predistorts the DTC code:
+        d = g1 * b1 + g2 * b2 + g3 * b3 + gdc * h
+    and learns each coefficient from the phase-detector sign. If the PD keeps saying "late" whenever a term
+    is positive, that term's coefficient is too small, so it is nudged up (sign-error LMS):
+        g_i <- g_i + mu_i * e[k-1] * b_i[k-1]
+    It settles where the PD error has no component left along any of the terms.
+
+Inputs
+    e       PD decision of the previous cycle (delayed): +1 = divider edge late, -1 = early (a bang-bang PD;
+            in a linear-PD loop add a BBPD in parallel just for this).
+    qacc    the divider's quantization error q for the edge the PD reads this cycle, in oscillator periods
+            (dsm.qacc with the registered divider, dsm.qnext with lf_vco).
+    h       1 if that edge is an oscillator falling edge (divider.h or lf_vco.h), else 0. Leave it
+            unconnected without range reduction.
+
+Outputs
+    d       DTC code, in the units of q scaled by g1. With a single DTC whose gain is T_vco / fsr, d is in
+            oscillator periods and g1 settles near 1. In the thesis wiring (two split DTCs with gain +-0.5,
+            examples/bbpd_dpll.json) d is in DTC full scales and g1 settles near T_vco / fsr.
+    g1      gain coefficient (see d).
+    g3      third-order (cubic) INL coefficient.
+    g2      second-order (parabolic) INL coefficient.
+    gdc     duty-cycle correction: the extra code, in oscillator periods, added on falling-edge cycles. It
+            settles at about (duty - 0.5) * g1 (negative for a duty below 50 %).
+
+Parameters
+    mu1, mu2, mu3, mudc   step sizes of g1, g2, g3, gdc (0 freezes that coefficient).
+    g1_0, g2_0, g3_0, gdc_0   starting values.
+    start   adaptation starts after this many reference cycles (lets the loop lock first).
+
+The terms (basis functions)
+    b1  = q                              the linear part: DTC gain.
+    b2  = q^2 - E[q^2]                   parabolic INL, with its average removed (a constant delay is just a
+                                         phase offset the loop absorbs).
+    b3  = q^3 - (E[q^4] / E[q^2]) * q    cubic INL, with its linear part removed so g3 does not fight g1.
+    bdc = h - 1/2                        falling-edge cycles against rising-edge cycles.
+    E[.] are averages over the codes the DSM actually produces, tracked as running means, so the terms stay
+    decorrelated whatever the code range (it halves with range reduction) and distribution. In the
+    correction itself the duty term is gdc * h: only falling-edge cycles are shifted.
+
+State kept between cycles
+    g1, g2, g3, gdc   the coefficients.
+    q_prev, b2_prev, b3_prev, hdc_prev   last cycle's terms, paired with last cycle's PD decision e[k-1].
+    n, m2, m4         number of codes seen and the running means of q^2 and q^4.
+
+Note: the thesis LMS (LMSLoop.m) has the gain term only by default; its optional second term used
+q * |q| - 0.6 q. Here that slot (g3, mu3) holds the true cubic above. With mu2 = mu3 = mudc = 0 and their
+starting values at 0 (the defaults) the code d is bit-identical to the thesis gain-only LMS.
 """
 
-inputs = {"e": "digital", "qacc": "digital"}
-outputs = {"d": "digital", "g1": "digital", "g3": "digital"}
-params = {"mu1": 2 ** -12, "mu3": 0.0, "g1_0": 1.0, "g3_0": 0.0, "start": 20000}
+inputs = {"e": "digital", "qacc": "digital", "h": "digital"}
+outputs = {"d": "digital", "g1": "digital", "g3": "digital", "g2": "digital", "gdc": "digital"}
+params = {"mu1": 2 ** -12, "mu2": 0.0, "mu3": 0.0, "mudc": 0.0,
+          "g1_0": 1.0, "g2_0": 0.0, "g3_0": 0.0, "gdc_0": 0.0, "start": 20000}
+defaults = {"h": 0}
 delayed = ["e"]      # the PD decision of the previous cycle
 
 
 def reset(b):
-    b.g1, b.g3 = b.g1_0, b.g3_0
-    b.q_prev = b.b_prev = 0.0
+    b.g1, b.g2, b.g3, b.gdc = b.g1_0, b.g2_0, b.g3_0, b.gdc_0
+    b.q_prev = b.b2_prev = b.b3_prev = b.hdc_prev = 0.0
+    b.n, b.m2, b.m4 = 0, 0.0, 0.0
 
 
-def step(b, e, q):
+def step(b, e, q, h):
+    # 1. learn: correlate last cycle's PD decision with last cycle's terms
     if b.sim.k > b.start:
         b.g1 += b.mu1 * e * b.q_prev
-        b.g3 += b.mu3 * e * b.b_prev
-    basis = q * abs(q) - 0.6 * q
-    b.q_prev, b.b_prev = q, basis
-    return b.g1 * q + b.g3 * basis, b.g1, b.g3
+        b.g2 += b.mu2 * e * b.b2_prev
+        b.g3 += b.mu3 * e * b.b3_prev
+        b.gdc += b.mudc * e * b.hdc_prev
+
+    # 2. track the code statistics that centre the INL terms
+    b.n += 1
+    q2 = q * q
+    b.m2 += (q2 - b.m2) / b.n                  # running mean of q^2
+    b.m4 += (q2 * q2 - b.m4) / b.n             # running mean of q^4
+
+    # 3. this cycle's terms
+    b2 = q2 - b.m2                             # parabolic INL term
+    b3 = q2 * q - (b.m4 / b.m2) * q if b.m2 > 0 else 0.0   # cubic INL term, linear part removed
+    hdc = h - 0.5                              # falling-edge cycle (+1/2) or rising-edge cycle (-1/2)
+    b.q_prev, b.b2_prev, b.b3_prev, b.hdc_prev = q, b2, b3, hdc
+
+    # 4. the predistorted DTC code
+    d = b.g1 * q + b.g2 * b2 + b.g3 * b3 + b.gdc * h
+    return d, b.g1, b.g3, b.g2, b.gdc

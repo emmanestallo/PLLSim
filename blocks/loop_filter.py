@@ -1,6 +1,40 @@
-"""Passive type-II loop filter driven by a current: C2 in parallel with (R + C1).
+"""Passive type-II loop filter driven by a current (cycle-average model for the separate vco + divider blocks).
 
-The input current flows during the first duty fraction of each reference cycle (duty = 1: always on, e.g. a held sampler driving a gm). Each cycle is split into steps exact sub-steps; the output is the control voltage averaged over the cycle, which is what sets the oscillator's average period.
+What it does in the PLL
+    The transconductor's current charges C2 in parallel with a series R + C1. C1 integrates (type II: no static
+    phase error), R gives the stabilizing zero, C2 the ripple-filtering pole. The control voltage it outputs
+    is averaged over the reference cycle, which is what sets the oscillator's average period this cycle.
+    The input current flows during the first duty fraction of each reference cycle (duty = 1: always on, e.g.
+    a held sampler driving a gm). Each cycle is split into `steps` exact sub-steps.
+    Accuracy: exact at the sampling instants; because the oscillator then runs at a constant period within a
+    cycle, reference and sampler noise at the oscillator output reads low above about f_ref / 15 (use lf_vco
+    for that). duty is rounded to a multiple of 1/steps.
+
+Parameters
+    r       series resistor (ohm).
+    c1      series (integrating) capacitor (F).
+    c2      shunt capacitor at the output node (F).
+    duty    fraction of the reference cycle the input current flows (0..1).
+    v0      starting voltage of both capacitors (V).
+    steps   sub-steps per reference cycle.
+
+Input
+    i       charging current (A).
+Output
+    v       control voltage averaged over this reference cycle (V).
+
+State kept between cycles
+    v       voltage across C2, the output node (V).
+    v1      voltage across C1 (V).
+    E       exact one-sub-step update for a constant current, from the matrix exponential of the circuit's
+            state equations (state: v, v1, and the constant current).
+
+Per-cycle variables in step()
+    p00, p01, p10, p11   how v and v1 carry over one sub-step.
+    g0, g1               how much the current adds to v and v1 in one sub-step.
+    on                   sub-steps with the current flowing (round(duty * steps)).
+    u                    the current in this sub-step (i or 0).
+    total                trapezoidal sum of v over the cycle, for the average.
 """
 import numpy as np
 from scipy.linalg import expm
@@ -24,9 +58,9 @@ def step(b, i):
     (p00, p01, g0), (p10, p11, g1), _ = b.E
     on = round(b.duty * b.steps)
     v, v1 = b.v, b.v1
-    total = 0.5 * v
+    total = 0.5 * v                                   # trapezoidal average over the cycle
     for s in range(b.steps):
-        u = i if s < on else 0.0
+        u = i if s < on else 0.0                      # current flows in the first `on` sub-steps
         v, v1 = p00 * v + p01 * v1 + g0 * u, p10 * v + p11 * v1 + g1 * u
         total += v
     total -= 0.5 * v

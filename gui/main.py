@@ -34,6 +34,8 @@ EXAMPLE_INFO = {     # shown in the EXAMPLES section; any other examples/*.json 
     "sspll": "Sub-sampling PLL: the reference samples the VCO, gm pulsed for T/10, exact loop filter + VCO",
     "rspll": "Reference-sampling PLL: the divider edge samples a reference sine, gm held for the period",
     "rspll_frac": "Fractional-N reference sampling: MASH 1-1 divider, DTC with INL, spur at 300 kHz in band",
+    "bbpd_dpll_rr": "Bang-bang DPLL with DTC range reduction: half-period divider, 47 % duty DCO, LMS for gain, "
+                    "2nd/3rd-order INL and duty cycle",
 }
 SIM_DEFAULT = {"fref": 150e6, "cycles": 200000, "seed": 1, "pn_cycles": 50000,
                "fmin": 10e3, "fmax": 100e6}
