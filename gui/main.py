@@ -17,7 +17,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from pllsim import (PLOTTABLE, DIGITAL, TIME, SimError, noise_sources, only_noise, block_params, check, load_block_file,
                     load_diagram, load_library, phase_noise, run, save_diagram)
-from pllsim.report import pn_curves, smooth, contribution_runs, save_report, default_path
+from pllsim.report import pn_curves, analyze, draw, save_figure, default_path, comp_name, contribution_runs
 from theme import C, QSS, TRACE, KIND, parse_eng, fmt_eng
 from canvas import Canvas, BlockItem, WireItem
 from editor import CodeEditor
@@ -28,6 +28,13 @@ EXAMPLES = ROOT / "examples"
 SIM_FIELDS = [("fref", "Reference frequency (Hz)"), ("cycles", "Reference cycles"),
               ("seed", "Random seed"), ("pn_cycles", "Cycles kept for phase noise"),
               ("fmin", "Jitter band start (Hz)"), ("fmax", "Jitter band stop (Hz)")]
+EXAMPLE_INFO = {     # shown in the EXAMPLES section; any other examples/*.json is listed by its name
+    "bbpd_dpll": "Bang-bang DPLL (thesis model): DTC, BBPD, gear-shifting DLF, DCO, MASH 1-1, LMS DTC gain",
+    "spd_pll": "Sampling PD, gm, type-II loop filter, VCO, divider (cycle-average blocks)",
+    "sspll": "Sub-sampling PLL: the reference samples the VCO, gm pulsed for T/10, exact loop filter + VCO",
+    "rspll": "Reference-sampling PLL: the divider edge samples a reference sine, gm held for the period",
+    "rspll_frac": "Fractional-N reference sampling: MASH 1-1 divider, DTC with INL, spur at 300 kHz in band",
+}
 SIM_DEFAULT = {"fref": 150e6, "cycles": 200000, "seed": 1, "pn_cycles": 50000,
                "fmin": 10e3, "fmax": 100e6}
 
@@ -191,40 +198,56 @@ class Library(QtWidgets.QListWidget):
         return m
 
 
-def sim_job(d, lib):
+def sim_job(d, lib, out=None, name="diagram"):
+    """The run, then every noise contribution: one re-run per noise source and one with no random
+    noise, in worker processes (pllsim/report.py), with the linear model and the spurs. Saves the
+    figure to out (if given) when nothing was stopped.
+
+    Returns (result, {block: phase noise}, report, saved path or exception or None, complete).
+    """
     def job(progress, stop):
-        r = run(d, lib, progress=progress, stop=stop)
-        return r, pn_curves(r, d["sim"])
+        t0 = time.time()
+        r = run(d, lib, progress=lambda f: progress(0.5 * f), stop=stop)
+        secs = time.time() - t0
+        curves = pn_curves(r, d["sim"])
+        full = r.sim.n >= int(d["sim"].get("cycles", r.sim.n)) and not stop()
+        rep, saved = None, None
+        if curves:
+            rep = analyze(r, d, lib, contrib=full, name=name, secs=secs, stop=stop,
+                          progress=lambda f: progress(0.5 + 0.5 * f)) if full else None
+            if rep is None:                     # stopped: the total alone, nothing saved
+                rep, full = analyze(r, d, lib, contrib=False, name=name, secs=secs), False
+            elif out is not None:
+                try:
+                    saved = save_figure(rep, out)
+                except Exception as e:          # the run's result stands either way
+                    saved = e
+        return r, curves, rep, saved, full
     return job
 
 
-def contrib_job(d, lib):
-    """The full run, then one run per noise source (others off), then one with no random noise."""
-    def job(progress, stop):
-        runs = [(None, "all")] + contribution_runs(d, lib)
-        total, parts = None, []
-        for i, (keep, label) in enumerate(runs):
-            if stop():
-                break
-            dd = d if keep is None else only_noise(d, lib, keep or None)
-            r = run(dd, lib, progress=lambda f, i=i: progress((i + f) / len(runs)), stop=stop)
-            curves = pn_curves(r, d["sim"])
-            if keep is None:
-                total = (r, curves)
-            elif curves:
-                f, L, jit, f0 = next(iter(curves.values()))
-                parts.append((label, f, L, jit))
-        return total, parts
-    return job
+class PlotWindow(QtWidgets.QMainWindow):
+    """The phase-noise figure of the last run in its own window, like a MATLAB figure: an independent
+    top-level window that pops up after each run, showing pllsim.report.draw() on a white background
+    (the same figure as runs/<diagram>_pn.png), with matplotlib's zoom/pan/save toolbar."""
 
+    def __init__(self):
+        super().__init__()
+        from matplotlib.figure import Figure
+        from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg, NavigationToolbar2QT
+        self.setWindowTitle("Phase noise")
+        self.setStyleSheet("* { color: #1f1f1f; } QMainWindow, QWidget { background: #ffffff; }"
+                           " QToolBar { background: #f3f3f3; border: none; spacing: 4px; }")
+        self.fig = Figure(figsize=(10.5, 5.2), dpi=100, facecolor="white")
+        self.canvas = FigureCanvasQTAgg(self.fig)
+        self.addToolBar(NavigationToolbar2QT(self.canvas, self))
+        self.setCentralWidget(self.canvas)
+        self.resize(1250, 680)
 
-def report_job(r, d, lib, path, parts, contrib, name, secs):
-    """Save the phase-noise report of a finished run (pllsim/report.py); the component re-runs, if
-    any are needed, go to worker processes."""
-    def job(progress, stop):
-        return save_report(r, d, lib, path, contrib=contrib, parts=parts, name=name, stop=stop,
-                           progress=progress, secs=secs)
-    return job
+    def show_report(self, rep, overlays=(), smooth=False, linear=True):
+        self.setWindowTitle(f"Phase noise: {rep['name']} ({rep['bid']}, {rep['jit'] * 1e15:.1f} fs)")
+        draw(self.fig, rep, overlays=overlays, smooth_total=smooth, show_linear=linear)
+        self.canvas.draw_idle()
 
 
 class Worker(QtCore.QThread):
@@ -254,13 +277,18 @@ class Main(QtWidgets.QMainWindow):
         self.mono = mono
         self.path, self.dirty = None, False
         self.result, self.probes, self.worker = None, [], None
-        self.reports, self.run_id, self.run_inputs = [], 0, None   # report workers; run counter
+        self.rep, self.pnwin, self.run_id, self.run_inputs = None, None, 0, None
         self.lib, errors = load_library(BLOCKS)
         self.resize(1500, 920)
         self._build()
         for name, err in errors.items():
             self.log(f"[{name}.py] failed to load:\n{err}", error=True)
-        self.open_diagram(path)
+        if path:
+            self.open_diagram(path)
+        else:                                       # start empty: pick an example or build a diagram
+            self.load({"sim": dict(SIM_DEFAULT), "blocks": [], "wires": []}, None)
+            self.status("New diagram. Open one from EXAMPLES (or File > Open Example), "
+                        "or drag blocks from the BLOCK LIBRARY.")
 
     # ================================================================ layout
     def _build(self):
@@ -331,6 +359,9 @@ class Main(QtWidgets.QMainWindow):
         m = mb.addMenu("File")
         action(m, "New Diagram", self.new_diagram, "Ctrl+N")
         action(m, "Open Diagram…", self.open_dialog, "Ctrl+O")
+        ex = m.addMenu("Open Example")
+        for f in self.example_files():
+            action(ex, f.stem, lambda f=f: self.open_example(f))
         action(m, "Save", self.save, "Ctrl+S")
         action(m, "Save Diagram As…", self.save_as, "Ctrl+Shift+S")
         m.addSeparator()
@@ -343,13 +374,12 @@ class Main(QtWidgets.QMainWindow):
         action(m, "Run Simulation", self.run_sim, "F5")
         action(m, "Stop", self.stop_sim, "Shift+F5")
         m.addSeparator()
-        self.act_report = action(m, "Save Phase-Noise Report After Each Run", lambda: None)
+        self.act_report = action(m, "Save the Phase-Noise Figure (runs/<diagram>_pn.png) After Each Run",
+                                 lambda: None)
         self.act_report.setCheckable(True)
         self.act_report.setChecked(True)
-        self.act_report_contrib = action(m, "Report Includes Noise Components (Extra Runs)", lambda: None)
-        self.act_report_contrib.setCheckable(True)
-        self.act_report_contrib.setChecked(True)
         m = mb.addMenu("View")
+        action(m, "Phase-Noise Window", self.show_plot_window, "Ctrl+Shift+P")
         action(m, "Toggle Side Bar", lambda: self.btn_explorer.toggle(), "Ctrl+B")
         action(m, "Toggle Panel", lambda: self.panel.setVisible(not self.panel.isVisible()), "Ctrl+J")
         action(m, "Fit Diagram", self.canvas.fit, "Ctrl+0")
@@ -364,6 +394,25 @@ class Main(QtWidgets.QMainWindow):
         v.setContentsMargins(0, 0, 0, 8)
         v.setSpacing(0)
         v.addWidget(QtWidgets.QLabel("EXPLORER", objectName="sideTitle"))
+
+        # predesigned examples
+        exw = QtWidgets.QWidget()
+        ev = QtWidgets.QVBoxLayout(exw)
+        ev.setContentsMargins(8, 0, 8, 8)
+        self.exview = QtWidgets.QListWidget(objectName="library")
+        for f in self.example_files():
+            it = QtWidgets.QListWidgetItem(f.stem)
+            it.setData(Qt.ItemDataRole.UserRole, str(f))
+            it.setToolTip(EXAMPLE_INFO.get(f.stem, f.name))
+            self.exview.addItem(it)
+        self.exview.setFixedHeight(min(6, max(1, self.exview.count())) * 24 + 6)
+        self.exview.itemActivated.connect(lambda it: self.open_example(it.data(Qt.ItemDataRole.UserRole)))
+        self.ex_hint = QtWidgets.QLabel("Double-click to open an example.", objectName="hint", wordWrap=True)
+        self.exview.currentItemChanged.connect(
+            lambda it, _: self.ex_hint.setText(EXAMPLE_INFO.get(it.text(), it.text()) if it else ""))
+        ev.addWidget(self.exview)
+        ev.addWidget(self.ex_hint)
+        v.addWidget(Section("EXAMPLES", exw))
 
         # simulation settings
         sim = QtWidgets.QWidget()
@@ -474,33 +523,33 @@ class Main(QtWidgets.QMainWindow):
         pv.setContentsMargins(8, 4, 0, 0)
         pv.setSpacing(2)
         bar = QtWidgets.QHBoxLayout()
-        cb = QtWidgets.QPushButton("Contributions", objectName="seg")
-        cb.setToolTip("Re-run once per noise source (the others off) and once with no random noise, "
-                      "and overlay each one's output phase noise")
-        cb.clicked.connect(self.run_contributions)
+        win = QtWidgets.QPushButton("Plot window", objectName="seg")
+        win.setToolTip("Show the phase-noise figure of the last run (View > Phase-Noise Window, Ctrl+Shift+P)")
+        win.clicked.connect(self.show_plot_window)
         clr = QtWidgets.QPushButton("Clear overlays", objectName="seg")
         clr.clicked.connect(self.clear_overlays)
-        self.smooth_btn = QtWidgets.QPushButton("Smooth", objectName="seg", checkable=True)
-        self.smooth_btn.setToolTip("Average every curve in log-spaced bins: easier to compare, but spurs are flattened")
+        self.smooth_btn = QtWidgets.QPushButton("Smooth total", objectName="seg", checkable=True)
+        self.smooth_btn.setToolTip("Average the total in log-spaced bins in the plot window (spurs are flattened)")
         self.smooth_btn.toggled.connect(lambda _: self.plot_pn())
         self.linear_btn = QtWidgets.QPushButton("Linear model", objectName="seg", checkable=True)
-        self.linear_btn.setToolTip("Overlay the phase-domain linear model of a sampling PLL (lf_vco + sspd or spd, "
-                                   "or spd + loop_filter + vco): sampled-data total and each source, and the "
-                                   "continuous-time total dotted (pllsim/linear.py)")
+        self.linear_btn.setChecked(True)
+        self.linear_btn.setToolTip("Overlay the phase-domain linear model of a sampling PLL in the plot window "
+                                   "(pllsim/linear.py)")
         self.linear_btn.toggled.connect(lambda _: self.plot_pn())
-        bar.addWidget(cb)
-        bar.addWidget(clr)
-        bar.addWidget(self.smooth_btn)
-        bar.addWidget(self.linear_btn)
-        bar.addWidget(QtWidgets.QLabel("   Click a time wire to overlay its phase noise referred to the output "
-                                       "(+20·log N); Ctrl+click adds more.", objectName="hint"))
+        for b in (win, clr, self.smooth_btn, self.linear_btn):
+            bar.addWidget(b)
+        bar.addWidget(QtWidgets.QLabel("   Every run also re-runs each noise source alone. Click a time wire to overlay "
+                                       "its phase noise, referred to the output (+20·log N), in the plot window; "
+                                       "Ctrl+click adds more.", objectName="hint"))
         bar.addStretch(1)
         pv.addLayout(bar)
-        self.pnplot = self._freq_plot(legend=(10, -10))      # bottom left: usually empty on a PN plot
-        self.pnplot.setLabel("left", "L(f) (dBc/Hz)")
-        pv.addWidget(self.pnplot, 1)
-        self.ptabs.addTab(self.pnbox, "PHASE NOISE")
-        self.pn, self.pn_wires, self.contrib = {}, [], []
+        self.metrics = QtWidgets.QTextBrowser(objectName="metrics")
+        self.metrics.setOpenExternalLinks(False)
+        self.metrics.setStyleSheet(f"QTextBrowser#metrics {{ background: {C['sidebar']}; color: {C['fg']}; "
+                                   f"border: none; }}")
+        pv.addWidget(self.metrics, 1)
+        self.ptabs.addTab(self.pnbox, "METRICS")
+        self.pn, self.pn_wires = {}, []
 
         self.logview = QtWidgets.QPlainTextEdit(objectName="log", readOnly=True)
         self.ptabs.addTab(self.logview, "OUTPUT")
@@ -577,6 +626,15 @@ class Main(QtWidgets.QMainWindow):
             return
         self.load({"sim": dict(SIM_DEFAULT), "blocks": [], "wires": []}, None)
 
+    @staticmethod
+    def example_files():
+        return sorted(EXAMPLES.glob("*.json"))
+
+    def open_example(self, path):
+        if not self.maybe_save():
+            return
+        self.open_diagram(path)
+
     def open_dialog(self):
         if not self.maybe_save():
             return
@@ -607,7 +665,7 @@ class Main(QtWidgets.QMainWindow):
         self.dirty = False
         self._title()
         self.plot_signals()
-        self.pn, self.pn_wires, self.contrib = {}, [], []
+        self.pn, self.pn_wires, self.rep = {}, [], None
         self.plot_pn()
         QtCore.QTimer.singleShot(0, self.canvas.fit)
         self.show_props(None)
@@ -842,12 +900,13 @@ class Main(QtWidgets.QMainWindow):
 
     # ================================================================ run
     def run_sim(self):
-        self._start(sim_job, self.sim_done, f"Running {int(self.diagram['sim']['cycles']):,} cycles…")
-
-    def run_contributions(self):
-        n = len(noise_sources(self.diagram, self.lib))
-        self._start(contrib_job, self.contrib_done,
-                    f"Noise contributions: {n + 2} runs of {int(self.diagram['sim']['cycles']):,} cycles…")
+        out = None
+        if self.act_report.isChecked():
+            out = default_path(self.path) if self.path else ROOT / "runs" / "untitled_pn.png"
+        name = self.path.stem if self.path else "untitled"
+        n = len(contribution_runs(self.diagram, self.lib))
+        self._start(lambda d, lib: sim_job(d, lib, out, name), self.sim_done,
+                    f"Running {int(self.diagram['sim']['cycles']):,} cycles, then {n} noise-contribution runs…")
 
     def _start(self, make_job, on_done, message):
         if self.worker:
@@ -896,134 +955,146 @@ class Main(QtWidgets.QMainWindow):
                 it.error = True
                 it.update()
 
-    def sim_done(self, payload, secs, contrib=None):
-        if payload is None:                         # stopped before the full run finished
+    def sim_done(self, payload, secs):
+        if payload is None:
             return self.status("Stopped.")
-        r, pn = payload
-        self.result, self.pn, self.contrib = r, pn, contrib or []
-        lines = [f"Run: {r.sim.n:,} cycles in {secs:.1f} s ({r.sim.n * r.sim.tref * 1e3:.3g} ms simulated)"]
-        s = self.diagram["sim"]
+        r, pn, rep, saved, full = payload
+        self.result, self.pn, self.rep = r, pn, rep
+        lines = [f"Run: {r.sim.n:,} cycles ({r.sim.n * r.sim.tref * 1e3:.3g} ms simulated), {secs:.1f} s"
+                 + (" with the noise contributions" if full else " (stopped)")]
         for bid, (f, L, jit, f0) in pn.items():
-            rbw = f"resolution {fmt_hz(f[1] - f[0])}" if len(f) > 1 else ""
-            lines.append(f"  {bid}: {f0 / 1e9:.7f} GHz, {jit * 1e15:.1f} fs rms  ({fmt_hz(float(s['fmin']))} to "
-                         f"{fmt_hz(float(s['fmax']))}, {rbw}; raise pn_cycles for finer resolution)")
-        for label, f, L, jit in self.contrib:
-            lines.append(f"    {label}: {jit * 1e15:.1f} fs rms")
+            lines.append(f"  {bid}: {f0 / 1e9:.7f} GHz, {jit * 1e15:.1f} fs rms "
+                         f"({fmt_hz(rep['fmin'])} to {fmt_hz(rep['fmax'])})" if rep else f"  {bid}: {jit * 1e15:.1f} fs")
+        if rep and rep["comps"]:
+            lines.append("  components" + (" (each minus the no-noise run)" if rep["net"] else "") + ": "
+                         + ", ".join(f"{comp_name(c)} {c['jit'] * 1e15:.1f} fs" for c in rep["comps"])
+                         + f"; root sum sq. {rep['rss'] * 1e15:.1f} fs")
+        if rep and rep["spurs"]:
+            lines.append("  spurs: " + ", ".join(f"{fmt_hz(fs)} {p:.1f} dBc" for fs, p, _ in rep["spurs"]))
+        if not full:
+            lines.append("  stopped: noise contributions skipped, no figure saved")
+        elif isinstance(saved, Exception):
+            lines.append(f"  the figure could not be saved: {type(saved).__name__}: {saved}")
+        elif saved:
+            lines.append(f"  figure saved: {saved}")
+        self.saved = saved if full and not isinstance(saved, Exception) else None
         self.log("\n".join(lines))
-        self.plot_pn()
+        self.plot_pn(raise_window=True)
         self.plot_signals()
-        self.start_report(r, contrib, secs)
+        self.ptabs.setCurrentWidget(self.pnbox)
         jit = "  ".join(f"{b} {v[2] * 1e15:.1f} fs" for b, v in pn.items())
         self.status(f"Done in {secs:.1f} s.  {('Jitter: ' + jit) if jit else ''}".strip())
 
-    def contrib_done(self, payload, secs):
-        total, parts = payload
-        self.log(f"Noise contributions: {len(parts) + 1} runs in {secs:.1f} s")
-        self.sim_done(total, secs, parts)
-        self.ptabs.setCurrentWidget(self.pnbox)
-
-    def start_report(self, r, parts, secs):
-        """Save runs/<diagram>_pn.png for the run that just finished (Run menu toggles).
-
-        parts: the Contributions run's single-source curves, or None after F5 (then, if the toggle is
-        on, the component re-runs happen in worker processes while the window stays usable).
-        """
-        if not self.act_report.isChecked() or self.run_inputs is None:
-            return
-        d, lib, path, rid = self.run_inputs
-        stopped = (self.worker is not None and self.worker.abort) or r.sim.n < int(d["sim"].get("cycles", r.sim.n))
-        if parts is not None and len(parts) < len(contribution_runs(d, lib)):
-            stopped = True                          # a Contributions run stopped part way
-        if stopped:                                 # a truncated run would overwrite the last good report
-            self.log("Run stopped: no phase-noise report saved.")
-            return
-        for w in self.reports:                      # an older report is now stale: abandon it
-            w.abort = True
-        out = default_path(path) if path else ROOT / "runs" / "untitled_pn.png"
-        name = Path(path).stem if path else "untitled"
-        contrib = self.act_report_contrib.isChecked()
-        w = Worker(report_job(r, d, lib, out, parts, contrib, name, secs))
-        w.done.connect(lambda info, t, rid=rid: self.report_done(info, t, rid))
-        w.failed.connect(lambda msg: self.log(f"Phase-noise report failed (the run itself is fine):\n{msg}", error=True))
-        w.finished.connect(lambda w=w: self.reports.remove(w) if w in self.reports else None)
-        self.reports.append(w)
-        w.start()
-
-    def report_done(self, info, secs, rid):
-        if info is None:                            # abandoned, or no oscillator edges
-            return
-        comps = ", ".join(f"{lab.replace(' only', '')} {j * 1e15:.1f} fs" for lab, j in info["components"])
-        spurs = ", ".join(f"{fs / 1e6:.4g} MHz {p:.1f} dBc" for fs, p, _ in info["spurs"])
-        self.log(f"Phase-noise report saved: {info['path']} ({secs:.1f} s)"
-                 + ("" if rid == self.run_id else " (from an earlier run)")
-                 + (f"\n    components{' (minus the no-noise run)' if info['net'] else ''}: {comps}" if comps else "")
-                 + (f"\n    spurs: {spurs}" if spurs else ""))
-
     def clear_overlays(self):
-        self.pn_wires, self.contrib = [], []
+        self.pn_wires = []
         self.plot_pn()
 
-    def plot_pn(self):
-        """Oscillator phase noise, plus contributions and referred time-wire overlays."""
-        p = self.pnplot
-        p.clear()
-        p.plotItem.legend.clear()
-        if not self.pn:
-            p.setTitle("Run (F5) to see the oscillator phase noise.", color=C["dim"], size="9pt")
-            return
-        r = self.result
-        (bid0, (f, L, jit, f0)), *more = self.pn.items()
-        n_ratio = f0 / r.sim.fref                   # edges at fref are referred up by this
-        s = self.diagram["sim"]
-        fmin, fmax = float(s.get("fmin", 10e3)), float(s.get("fmax", 100e6))
-        sm = smooth if self.smooth_btn.isChecked() else (lambda a, b: (a, b))
-        for i, (label, cf, cL, cj) in enumerate(self.contrib):
-            if cj * 1e15 < 1e-3:                    # this run has no noise at all
-                continue
-            item = p.plot(*sm(cf, cL), pen=pg.mkPen(TRACE[(i + 1) % len(TRACE)], width=1.2),
-                          name=f"{label}: {cj * 1e15:.1f} fs")
-            item.setZValue(-1)
-        for i, key in enumerate(self.pn_wires):
-            wf, wL, wj = r.spectrum(key, fmin, fmax)
-            pen = pg.mkPen(TRACE[(i + 4) % len(TRACE)], width=1, style=Qt.PenStyle.DashLine)
-            p.plot(*sm(wf, wL + 20 * np.log10(n_ratio)), pen=pen,
-                   name=f"{key} referred ×N² (+{20 * np.log10(n_ratio):.1f} dB): {wj * 1e15:.1f} fs")
-        for i, (bid, (f, L, jit, f0_)) in enumerate(self.pn.items()):
-            item = p.plot(*sm(f, L), pen=pg.mkPen(C["fg_hi"] if self.contrib or self.pn_wires else TRACE[i],
-                                             width=1.4), name=f"{bid} total: {f0_ / 1e9:.7f} GHz, {jit * 1e15:.1f} fs")
-            item.setZValue(1)
-        if self.linear_btn.isChecked():
-            self.plot_linear(p, fmin, fmax)
-        rbw = f"resolution {fmt_hz(f[1] - f[0])}" if len(f) > 1 else ""
-        note = "single-source runs (they add exactly only if the loop is linear)" if self.contrib else ""
-        if self.smooth_btn.isChecked():
-            rbw += " (smoothed: spurs flattened)"
-        p.setTitle("   ·   ".join(x for x in [f"{bid0}: {jit * 1e15:.1f} fs", rbw, note] if x),
-                   color=C["fg"], size="9pt")
+    def show_plot_window(self):
+        if self.rep is None:
+            return self.status("Run the simulation (F5) first: the phase noise opens in its own window.")
+        self.plot_pn(raise_window=True)
 
-    def plot_linear(self, p, fmin, fmax):
-        """Overlay the linear model (pllsim/linear.py) built from the diagram's parameters."""
-        from pllsim.linear import from_diagram
-        try:
-            m = from_diagram(self.diagram, self.lib)
-        except Exception as e:                      # not a sampling PLL the model understands
-            self.status(f"Linear model: needs lf_vco + sspd/spd + gm (or spd + loop_filter + vco); {e!r}")
+    def plot_window(self):
+        if self.pnwin is None:
+            self.pnwin = PlotWindow()
+        return self.pnwin
+
+    def plot_pn(self, raise_window=False):
+        """The metrics panel, and the figure in the plot window (with time-wire overlays)."""
+        self.show_metrics()
+        rep, r = self.rep, self.result
+        if rep is None:
             return
-        f = np.geomspace(fmin, fmax, 3000)
-        fc, pm = m.metrics()
-        parts = m.contributions(f, "sd")
-        if not parts:
+        n_ratio = rep["f0"] / r.sim.fref
+        overlays = []
+        for key in self.pn_wires:
+            wf, wL, wj = r.spectrum(key, rep["fmin"], rep["fmax"])
+            overlays.append((f"{key} referred ×N² (+{20 * np.log10(n_ratio):.1f} dB): {wj * 1e15:.1f} fs",
+                             wf, wL + 20 * np.log10(n_ratio)))
+        win = self.plot_window()
+        win.show_report(rep, overlays, smooth=self.smooth_btn.isChecked(), linear=self.linear_btn.isChecked())
+        if raise_window or not win.isVisible():
+            win.show()
+            win.raise_()
+
+    def show_metrics(self):
+        """Numbers of the last run and the diagram's parameters, in the panel."""
+        rep = self.rep
+        dim, hi, acc = C["dim"], C["fg_hi"], TRACE[0]
+        css = (f"<style>td {{ padding: 1px 10px 1px 0; }} th {{ color: {dim}; font-weight: normal; text-align: left;"
+               f" padding: 1px 10px 1px 0; }} h4 {{ color: {acc}; margin: 8px 0 3px 0; }}"
+               f" .n {{ font-family: '{self.mono}'; color: {hi}; }} .d {{ color: {dim}; }}</style>")
+        if rep is None:
+            self.metrics.setHtml(css + f"<p class='d'>Run (F5). The phase noise opens in its own window, "
+                                       f"and its numbers and the diagram's parameters show here.</p>")
             return
-        for i, (src, S) in enumerate(parts.items()):
-            p.plot(f, 10 * np.log10(S), pen=pg.mkPen(TRACE[(i + 1) % len(TRACE)], width=1, style=Qt.PenStyle.DashLine),
-                   name=f"linear {src}: {m.jitter(S, f) * 1e15:.1f} fs")
-        tot = sum(parts.values())
-        it = p.plot(f, 10 * np.log10(tot), pen=pg.mkPen(TRACE[7], width=2),
-                    name=f"linear total (sampled-data, fc {fc / 1e6:.3g} MHz, PM {pm:.0f}°): {m.jitter(tot, f) * 1e15:.1f} fs")
-        it.setZValue(2)
-        ct = m.total(f, "ct")
-        p.plot(f, 10 * np.log10(ct), pen=pg.mkPen(C["dim"], width=1, style=Qt.PenStyle.DotLine),
-               name=f"linear total (continuous-time): {m.jitter(ct, f) * 1e15:.1f} fs")
+
+        def row(*cells, head=False):
+            tag = "th" if head else "td"
+            return "<tr>" + "".join(f"<{tag}>{c}</{tag}>" for c in cells) + "</tr>"
+
+        def n(v):
+            return f"<span class='n'>{v}</span>"
+
+        jit, f0_ghz = rep["jit"], f"{rep['f0'] / 1e9:.7f}"
+        left = ["<h4>PHASE NOISE</h4><table>",
+                row("Oscillator", f"{n(rep['bid'])} at {n(f0_ghz)} GHz"),
+                row("RMS jitter", f"{n(f'{jit * 1e15:.1f}')} fs ({fmt_hz(rep['fmin'])} to {fmt_hz(rep['fmax'])})"),
+                row("Resolution", f"{n(fmt_hz(rep['res']))} (fs/nperseg); FFT bins {fmt_hz(rep['bin'])}; "
+                                  f"Hann noise bandwidth {fmt_hz(1.5 * rep['res'])}"),
+                row("Record", f"{rep['cycles']:,} cycles, last {int(self.diagram['sim'].get('pn_cycles', 0)):,} "
+                              f"analysed, seed {rep['seed']}" + (f", run {rep['secs']:.1f} s" if rep['secs'] else "")),
+                "</table>"]
+        lin = rep["lin"]
+        lin_of = {"reference": "reference", "oscillator": "vco", "sampler": "sampler"}
+        if rep["comps"]:
+            left += ["<h4>NOISE COMPONENTS</h4><table>",
+                     row("Source", "Jitter", "Share of power", "Linear model" if lin else "", head=True)]
+            for c in rep["comps"]:
+                lj = lin["jit"].get(lin_of.get(c["cat"], ""), None) if lin else None
+                minus = rep["net"] and "no random" not in comp_name(c)
+                left.append(row(comp_name(c) + (" (minus no-noise run)" if minus else ""),
+                                n(f"{c['jit'] * 1e15:.1f} fs"), n(f"{100 * c['jit'] ** 2 / jit ** 2:.1f} %"),
+                                n(f"{lj * 1e15:.1f} fs") if lj is not None else ""))
+            left.append(row("root sum of squares", n(f"{rep['rss'] * 1e15:.1f} fs"), n(f"{100 * rep['ratio']:.0f} %"),
+                            n(f"{lin['jit_total'] * 1e15:.1f} fs") if lin else ""))
+            left.append("</table>")
+            if rep["bang"] or abs(rep["ratio"] - 1) > 0.15:
+                left.append(f"<p class='d'>They do not add up: the loop is nonlinear"
+                            f"{' (bang-bang: the gain depends on the jitter, and the no-noise run limit-cycles)' if rep['bang'] else ''}.</p>")
+            elif rep["net"]:
+                left.append("<p class='d'>Each source is its own run minus the no-noise run (the loop is treated as linear).</p>")
+        else:
+            left.append("<h4>NOISE COMPONENTS</h4><p class='d'>Not run (the run was stopped).</p>")
+        left.append("<h4>LINEAR MODEL</h4>")
+        if lin:
+            pm, lj = f"{lin['pm']:.1f} deg", f"{lin['jit_total'] * 1e15:.1f} fs"
+            left.append("<table>" + row("Crossover fc", n(fmt_hz(lin["fc"]))) + row("Phase margin", n(pm))
+                        + row("Jitter, noise only", n(lj)) + "</table>")
+        else:
+            left.append("<p class='d'>Not available for this diagram (it covers lf_vco + sspd/spd + gm, "
+                        "and spd + loop_filter + vco).</p>")
+        left.append("<h4>SPURS</h4>")
+        if rep["spurs"]:
+            left.append("<table>" + row("#", "Offset", "Integrated", "Peak", head=True)
+                        + "".join(row(str(i), n(fmt_hz(fs)), n(f"{p:.1f} dBc"), n(f"{pk:.1f} dBc/Hz"))
+                                  for i, (fs, p, pk) in enumerate(rep["spurs"], 1)) + "</table>")
+        else:
+            left.append("<p class='d'>None 10 dB over the local floor.</p>")
+        if getattr(self, "saved", None):
+            left.append(f"<p class='d'>Figure: {self.saved}</p>")
+
+        right = ["<h4>SIMULATION</h4><table>"]
+        right += [row(label, n(fmt_eng(self.diagram['sim'].get(k, '')))) for k, label in SIM_FIELDS]
+        right.append("</table><h4>BLOCKS</h4><table>")
+        for b in self.diagram["blocks"]:
+            typ = self.lib.get(b["type"])
+            p = block_params(typ, b.get("params")) if typ else b.get("params", {})
+            vals = ", ".join(f"{k} = {n(fmt_eng(v))}" for k, v in p.items()) or "<span class='d'>no parameters</span>"
+            right.append(row(f"<b>{b['id']}</b> <span class='d'>{b['type']}</span>", vals))
+        right.append("</table>")
+        self.metrics.setHtml(css + "<table width='100%'><tr><td valign='top' width='55%'>" + "".join(left)
+                             + "</td><td valign='top'>" + "".join(right) + "</td></tr></table>")
 
     def pn_overlay(self, key, add):
         if self.port_kind(key) != TIME:
@@ -1169,9 +1240,9 @@ class Main(QtWidgets.QMainWindow):
         if self.worker:
             self.worker.abort = True
             self.worker.wait(3000)
-        for w in list(self.reports):                # stops their worker processes too
-            w.abort = True
-            w.wait(5000)
+        if self.pnwin is not None:                  # an independent window: close it with the app
+            self.pnwin.close()
+
         for i in range(self.tabs.count() - 1, 0, -1):
             self.tabs.setCurrentIndex(i)
             self.close_tab(i)
@@ -1204,7 +1275,7 @@ def main(argv):
     app.setPalette(pal)
     app.setStyleSheet(QSS.format(mono=mono, **C))
     pg.setConfigOptions(antialias=False, background=C["sidebar"], foreground=C["dim"])
-    path = argv[0] if argv else EXAMPLES / "bbpd_dpll.json"
+    path = argv[0] if argv else None             # empty window unless a diagram is given
     w = Main(path, mono)
     w.show()
     sys.exit((getattr(app, "exec", None) or app.exec_)())
