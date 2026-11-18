@@ -1,12 +1,12 @@
-=== F12 Mercandelli JSSC 2022: f_BW (paper) 5.77 MHz, lambda 0.25, RC pole 50 MHz, kT/C 19.1 fs, VCO 2.93 fs/period, LMS target 1.0494
-  ran loop (9 s)
-PASS  B1 |H| vs hand in band within 0.3 dB; crossover and -3 dB within 10 % in band +0.19 dB; crossover 5.46 vs 5.57 MHz; -3 dB 8.57 vs 8.69 MHz
-PASS  B2 PLLSim crossover vs paper 5.77 MHz (15 %)                 5.46 MHz
-  ran noise (17 s)
-PASS  N1 PLLSim vs hand: PN at 1 MHz / 10 MHz within 1 dB; jitter within 10 % PN -123.3 / -125.8 vs hand -123.0 / -126.0 dBc/Hz; jitter 45.5 vs 45.1 fs
-INFO  N2 PLLSim vs chip (reported)                                 chip -120.5 / -124.4 dBc/Hz, 58.2 fs; PLLSim -123.3 / -125.8, 45.5 fs: hand sources sit +2.8 dB under the chip at 1 MHz
-  ran spur/LMS (25 s); expected 122.1 kHz x k; found 122.1, 244.1, 366.2; strongest 122.1, 244.1, 366.2, 488.3 kHz
+=== F12 Mercandelli JSSC 2022: f_BW (paper) 5.77 MHz, lambda 0.25, RC pole 50 MHz, kT/C 13.0 fs, VCO 2.93 fs/period, LMS target 1.0494
+  ran loop (10 s)
+PASS  B1 |H| vs hand in band within 0.3 dB; crossover and -3 dB within 10 % in band +0.18 dB; crossover 5.45 vs 5.57 MHz; -3 dB 8.58 vs 8.69 MHz
+PASS  B2 PLLSim crossover vs paper 5.77 MHz (15 %)                 5.45 MHz
+  ran noise (19 s)
+PASS  N1 PLLSim vs hand: PN at 1 MHz / 10 MHz within 1 dB; jitter within 10 % PN -123.3 / -125.8 vs hand -123.0 / -126.0 dBc/Hz; jitter 45.4 vs 45.0 fs
+INFO  N2 PLLSim vs chip (reported)                                 chip -120.5 / -124.4 dBc/Hz, 58.2 fs; PLLSim -123.3 / -125.8, 45.4 fs: hand sources sit +2.8 dB under the chip at 1 MHz
+  ran spur/LMS (29 s); expected 122.1 kHz x k; found 122.1, 244.1, 366.2; strongest 122.1, 244.1, 366.2, 488.3 kHz
 PASS  S1 spurs at k x 122 kHz, first two harmonics                 122.1 kHz, 244.1 kHz, 366.2 kHz
 PASS  L1 sign-LMS from 0.9 settles to 1/(1+2 a2 G) within 0.5 %    final 1.0480 vs 1.0494, settled (1 %) by cycle 135,800
-(26 s)
+(30 s)
 5 pass, 0 fail (N2 reported)

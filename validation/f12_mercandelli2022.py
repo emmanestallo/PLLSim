@@ -7,8 +7,8 @@ Loop, from the paper: K_PD = 15.1 V/ns, K_F = 30 MHz/V, N = 25, fref = 500 MHz; 
 bandwidth as unity loop gain, f_BW = K_PD K_F / (2 pi N fref) = 5.77 MHz. The RC section after C2 is drawn
 without values: its pole is put at 50 MHz (assumed, the middle of the 25-100 MHz bracket of V12j).
 Noise sources by hand:
-  sampler kT/C: sqrt(kT/C1) on the sample and sqrt(kT/(C1+C2)) / lambda after sharing, over the ramp
-  -> 19 fs (the paper's Fig. 14: "< 20 fs")
+  sampler kT/C: sqrt(kT/C1) on the sample and sqrt(lambda kT/C2) / lambda after sharing, over the ramp
+  -> 13.0 fs (the paper's Fig. 14: "< 20 fs")
   VCO: white FM from the 100 MHz marker (-147.75 dBc/Hz) -> 2.93 fs period jitter (by construction there)
   Not published, so absent: the SAW reference's noise (its datasheet was not obtained), the main DTC's
   jitter, the gm and buffer noise. The in-band floor is therefore expected to fall well under the chip's.
@@ -30,6 +30,10 @@ Record. The in-band check was "|H| 0 +- 0.3 dB over 100-500 kHz" before the firs
   the shared read-out was made robust after F10's first run (see functional.bw). The model did not change.
   Run 3: the hand loop had one cycle of delay too many (an explicit z^-1 on top of the hold; see F11);
   removed. Run 2's -3 dB read 11 % under that hand loop.
+  Run 4 (18 Nov 2026): the charge-share kT/C, in ramp_spd and in this budget, was kT/(C1+C2); it is
+  lambda kT/C2 (two floating capacitors: total charge is conserved, the switch noise drives only
+  their difference), 3x lower at 250/750 fF. The hand kT/C fell from 19.1 to 13.0 fs. Run 3 is kept
+  as results/f12_mercandelli2022_run3.*.
 
     python3 validation/f12_mercandelli2022.py [--plot]
 """
@@ -49,7 +53,7 @@ from pllsim import run
 FREF, N = v.FREF, v.NINT
 FP = 50e6
 LAM = v.C1 / (v.C1 + v.C2)
-SIG_KTC = math.sqrt(fn.KB * 300 / v.C1 + fn.KB * 300 / (v.C1 + v.C2) / LAM ** 2) / v.KPD
+SIG_KTC = math.sqrt(fn.KB * 300 / v.C1 + LAM * fn.KB * 300 / v.C2 / LAM ** 2) / v.KPD
 JIT_VCO = math.sqrt(10 ** (-147.75 / 10) * 1e8 ** 2 / (N * FREF) ** 3)
 SETTLE, NA = 300_000, 300_000
 A2 = -0.05
