@@ -40,7 +40,7 @@
  "rspll_frac": {
   "jitter_fs": 139.23190458644615,
   "f0_ghz": 6.45029983520022,
-  "secs": 27.70100736618042,
+  "secs": 27.92467451095581,
   "cycles": 3000000,
   "components": {
    "ref.pn_dbc only": {
@@ -83,20 +83,24 @@
  "rspll_frac_slope": {
   "jitter_fs": 171.6303731602363,
   "f0_ghz": 6.450299835257427,
-  "secs": 28.45682692527771,
+  "secs": 27.8947913646698,
   "cycles": 3000000,
   "components": {
    "ref.pn_dbc only": {
     "raw_fs": 134.86366212504487,
     "net_fs": 125.01707557449234
    },
-   "spd.gamma only": {
+   "spd.src only": {
     "raw_fs": 106.27720645884288,
     "net_fs": 93.18172790502332
    },
    "spd.rst only": {
     "raw_fs": 66.03833331366634,
     "net_fs": 42.306189738695295
+   },
+   "spd.ktc only": {
+    "raw_fs": 52.27570399251101,
+    "net_fs": 5.1032598652483965e-05
    },
    "vco1.jitter only": {
     "raw_fs": 61.62498160350723,

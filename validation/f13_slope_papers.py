@@ -13,11 +13,12 @@ M  Mercandelli et al., JSSC 57(2), 2022: type-I, I/C ramp on C1 = 250 fF, charge
    M3 input-referred jitter per sample, sigma_v / K_PD, read from the timestamp model's in-band floor
       (10 kHz-1 MHz, divided by the hand |H|^2), vs the hand value, within 5 %. The paper's Fig. 14 puts its
       whole SPD input-referred jitter (sigma_Vsample / K_pd, current source included) under 20 fs rms (reported).
-W  Wu et al., JSSC 54(5), 2019: type-II, RC ramp at 5 GV/s from ground toward 1 V, CS1 = CS2 = 200 fF
+W  Wu et al., JSSC 54(5), 2019: type-II, ramp at 5 GV/s from ground (linear: Wu et al.'s own K_slope model; an ideal
+   source, gn = 0), CS1 = CS2 = 200 fF
    (equal capacitors: the series kT/C is 2 kT/CS1), fref 104 MHz, BW 600 kHz, the P+I loop of V6; integer
    channel N = 61 here (the DTC is not the point).
    W1 in-band floor of the SPD noise referred to the reference (10-60 kHz, every other source off), timestamp
-      model vs the hand value kT/CS1 (the RC ramp's equipartition) + kT (1/CS1 + 1/CS2) = 3 kT / 200 fF,
+      model vs the hand value kT/CS1 (the reset) + kT (1/CS1 + 1/CS2) (the sharing) = 3 kT / 200 fF,
       within 1 dB. The paper: 200 fF "to keep the sampler PN floor below -170 dBc/Hz" (reported).
 Y  Yang et al., TCAS-I 72(9), 2025, Sec. II: type-II, fref 100 MHz, 6.5 GHz, slope 5 GV/s over T_CR = 200 ps
    (0 to 1 V), lock at V_SAM = 0.3 V, loop bandwidth 2 MHz, PM ~60 deg (their Fig. 17; R, C, gm not given, so
@@ -31,8 +32,9 @@ Y  Yang et al., TCAS-I 72(9), 2025, Sec. II: type-II, fref 100 MHz, 6.5 GHz, slo
    Y1 design (a): crossover 2 MHz within 2 %, PM 60 deg within 1 deg.
    Y2 rail hit (sample at 0 or 1 V) predicted by the linear model's peak time error against the margin on
       that side, and seen in the timestamp model: they agree for every step of both designs.
-   Y3 no true slip (the divider edge moving a whole reference period) for any step of both designs: past the
-      ramp the PD still has the right sign out to T/2 from the lock point.
+   Y3 no true slip (the divider edge moving a whole reference period) for any step of both designs. This holds by
+      construction: the block pairs reference edge k with divider edge k and holds a rail with the right sign
+      however far the edge runs, so it is a check of the wiring, not of the detector.
    Record: the first run had design (a) only; (b) was added before reporting, on review, because the boundary
    in units of f_BW depends on the bandwidth convention.
    Y4 the paper's boundaries against Y2: reported, not pass/fail (a rule of thumb; their loop is unknown).
@@ -57,7 +59,7 @@ sys.path.insert(0, str(ROOT / "tests"))
 from test_step import linear_step  # noqa: E402
 
 KT = fn.KB * 300.0
-NOISE_OFF = {"gamma": 0.0, "rst": 0, "ktc": 0}
+NOISE_OFF = {"temp": 0.0}                     # a noiseless slope PD
 
 
 # ---------------------------------------------------------------------------------------------- M: Mercandelli
@@ -67,8 +69,7 @@ M = dict(fref=500e6, n=25, kpd=15.1e9, kf=30e6, c1=250e-15, c2=750e-15, rng=51e-
 def merc_diagram(cycles, pn):
     vmax = M["kpd"] * M["rng"]
     c3 = 1 / (2 * math.pi * (M["r"] + M["r3"]) * M["fp"])        # c2 = 0: the current sees R + r3 (as V12j)
-    spd = dict(shape="ic", i=M["kpd"] * M["c1"], ro=0.0, cs=M["c1"], ch=M["c2"], v0=0.0, vtop=vmax, win=0.5,
-               vth=vmax / 2, gsrc=0.0, gamma=0.0, rst=1, ktc=1)
+    spd = dict(i=M["kpd"] * M["c1"], cs=M["c1"], ch=M["c2"], v0=0.0, vtop=vmax, vth=vmax / 2, gn=0.0)
     core = dict(tp=0.0, r=M["r"], c1=1.0, c2=0.0, r3=M["r3"], c3=c3, f0=M["n"] * M["fref"], kvco=M["kf"], v0=0.5,
                 jitter=0.0)
     return diagram([("ref", "ref_step", {"delta": 0.0, "k0": 10 ** 9}),
@@ -136,8 +137,7 @@ def wu_diagram(cycles, pn):
     kvco_p = 2 * math.pi * f0 * W["fc"] / W["k"]                     # V6: proportional path sets the bandwidth
     r = kvco_p / (W["kvco"] * W["gm"])
     c1 = 1 / (2 * math.pi * W["fc"] * W["fz_ratio"] * r)
-    spd = dict(shape="rc", r=(1.0 - 0.5) / (W["k"] * W["cs"]), cs=W["cs"], ch=W["ch"], v0=0.0, vtop=1.0, win=0.5,
-               vth=0.5, gamma=1.0, rst=1, ktc=1)
+    spd = dict(i=W["k"] * W["cs"], cs=W["cs"], ch=W["ch"], v0=0.0, vtop=1.0, vth=0.5, gn=0.0)
     core = dict(tp=0.0, r=r, c1=c1, c2=0.0, r3=0.0, c3=0.0, f0=f0, kvco=W["kvco"], v0=0.5, jitter=0.0)
     return diagram([("ref", "ref_step", {"delta": 0.0, "k0": 10 ** 9}),
                     ("dsm", "dsm", {"n_int": W["n"], "frac": 0.0, "order": 2, "bits": 16}),
@@ -149,7 +149,7 @@ def wu_diagram(cycles, pn):
 
 
 def check_wu(lib, out):
-    print("W. Wu et al. 2019: type-II, RC ramp on CS1 = 200 fF shared into CS2 = 200 fF")
+    print("W. Wu et al. 2019: type-II, ramp at 5 GV/s on CS1 = 200 fF shared into CS2 = 200 fF")
     pn = int(1.6e-3 * W["fref"])
     d = wu_diagram(pn + int(150e-6 * W["fref"]), pn)
     mm = from_diagram(d, lib)
@@ -161,7 +161,7 @@ def check_wu(lib, out):
     ksp = W["k"] / (2 * math.pi * W["fref"])                          # V per rad of reference phase (Wu eq. 1)
     hand = 10 * math.log10(3 * KT / W["cs"] / ksp ** 2 / W["fref"])
     alone = 10 * math.log10(KT / W["cs"] / ksp ** 2 / W["fref"])
-    lin = slope_lock(block_params(lib["slope_spd"], d["blocks"][2]["params"]), 0.5, W["fref"])
+    lin = slope_lock(block_params(lib["slope_spd"], d["blocks"][2]["params"], switches=True), 0.5)
     lin_db = 10 * math.log10(sum(lin["noise"].values()) / ksp ** 2 / W["fref"])
     m = (f >= 1e4) & (f <= 6e4)
     lg = mm.loop_sd(f[m])
@@ -183,8 +183,7 @@ Y = dict(fref=100e6, n=65, k=5e9, cs=200e-15, vdd=1.0, vlock=0.3, kvco=85e6, gm=
 
 
 def yang_diagram(R, C1, ref=("ref_step", {"delta": 0.0, "k0": 10 ** 9})):
-    spd = dict(shape="ic", i=Y["k"] * Y["cs"], ro=0.0, cs=Y["cs"], ch=0.0, v0=0.0, vtop=Y["vdd"], win=0.5,
-               vth=Y["vlock"], **NOISE_OFF)
+    spd = dict(i=Y["k"] * Y["cs"], cs=Y["cs"], ch=0.0, v0=0.0, vtop=Y["vdd"], vth=Y["vlock"], **NOISE_OFF)
     core = dict(tp=0.0, r=R, c1=C1, c2=0.0, r3=0.0, c3=0.0, f0=Y["n"] * Y["fref"], kvco=Y["kvco"], v0=0.5, jitter=0.0)
     n = Y["k0"] + Y["after"]
     return diagram([("ref", ref[0], ref[1]),

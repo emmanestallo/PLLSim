@@ -158,32 +158,20 @@ S["spd"] = section("spd", head("PHASE DETECTORS · spd, sspd", "spd and sspd: a 
     "The sine PD's slope at its zero crossing is 2 pi fref amp volts per second of time error. Sub-sampling divides by "
     "nothing, which is why its in-band floor is low.")
 
-S["slope1"] = section("slope1", head("PHASE DETECTORS · slope_spd (1/2)", "slope_spd: the ramp and its lock point", "slope_spd") + ptable([
-    ("shape", '"ic"', '"ic": current source; "rc": resistor', "ic: a linear ramp; rc: exactly kT/cs"),
-    ("i, ro", "0.5m, 0", "ic: current (A), output resistance (Ω)", "i = K·cs for slope K; ro = 0 is ideal"),
-    ("r", "1k", "rc: charging resistor (Ω)", "(vtop − vref)/(K·cs)"),
-    ("cs", "1p", "charged by the ramp, holds the sample (F)", "larger: less kT/C, more current"),
-    ("v0, vtop", "0.2, 1.0", "reset level; ic compliance / rc supply (V)", "v0 below the lock level by K·t_res"),
-    ("win", "0.5", "fraction of T the ramp runs before reset", "keep t_res < win·T"),
-    ("vth", "0.5", "comparator threshold for e (V)", "= gm.vref"),
-]) + rules([
-    ("Slope and lock", "K = i/cs (ic) · (vtop − vref)/(r·cs) (rc) · t_res = (vref − v0)·cs/i"),
-    ("rspll_frac_slope", "0.4712 mA into 1 pF from 0.25 V: 0.471 V/ns, t_res = 0.531 ns"),
-]), "The loop locks where the sample equals gm.vref, so t_res follows from the start level. Beyond win T the ramp is "
-    "in reset: the capture range is finite and acquisition belongs to a separate loop, as in Wu and Mercandelli.")
-
-S["slope2"] = section("slope2", head("PHASE DETECTORS · slope_spd (2/2)", "slope_spd: hold capacitor and noise", "slope_spd") + ptable([
+S["slope"] = section("slope", head("PHASE DETECTORS · slope_spd", "slope_spd: PoliMi's and Wu's ramp", "slope_spd") + ptable([
+    ("i", "0.5m", "charging current (A)", "i = K·cs for the slope K you want"),
+    ("cs", "1p", "sampling capacitor: charged by the ramp, holds the sample", "larger: less kT/C, more current"),
     ("ch", "0", "hold capacitor cs shares into (F); 0 = none", "λ = cs/(cs + ch): an IIR pole in the loop"),
-    ("gsrc", "5m", "ic: source transconductance (S)", "2·i/V_eff for a MOS (0.2 V overdrive)"),
-    ("gamma", "1", "excess noise factor of the charging element", "1 for a resistor; 0 turns it off"),
-    ("rst", "1", "kT/cs of the ramp's reset", "1; 0 turns it off"),
-    ("ktc", "1", "kT/C of the cs → ch sharing switch", "acts only with ch > 0"),
-    ("temp", "300", "temperature (K)", "300"),
+    ("v0, vtop", "0.2, 1.0", "reset level; where the ramp stops (V)", "v0 below the lock level by K·t_res"),
+    ("vth", "0.5", "comparator threshold for e (V)", "= gm.vref"),
+    ("gn", "5m", "source noise conductance γ·g_m (S)", "γ·2i/V_eff for a MOS"),
+    ("temp", "300", "temperature (K)", "300; 0 makes the block noiseless"),
 ]) + rules([
-    ("Per-sample jitter", "reset √(kT/cs)/K: 137 fs · source √(2kT·γ·gsrc·t_res)/i: 305 fs"),
-    ("Hold", "IIR λ/(1 − (1−λ)z⁻¹) · sharing kT·(1/cs + 1/ch): set by the smaller capacitor"),
-]), "Two capacitors only: cs, which the ramp charges, and the hold ch. The I/C source noise grows with t_res, so keep "
-    "the swing to the lock point small against the overdrive. The comparator output e gives the LMS its sign.")
+    ("On-time = div − ref", "v = v0 + (i/cs)·(div − ref), clipped to v0 and vtop · t_res = (vref − v0)·cs/i"),
+    ("Noise, always on", "reset kT/cs · source 2kT·gn·t_res/cs² · sharing kT·(1/cs + 1/ch)"),
+]), "Mercandelli et al.: I_spd charges C1 from the reference edge until the divider edge, K_pd = I_spd/C1. The three noise "
+    "sources have no switches; the noise components still show them apart. rspll_frac_slope: 0.4712 mA into 1 pF from "
+    "0.25 V, 0.471 V/ns, t_res 0.531 ns, per-sample jitter 137 fs (reset) and 305 fs (source).")
 
 S["bbpd"] = section("bbpd", head("PHASE DETECTORS · bbpd", "bbpd: early or late, nothing else", "bbpd") + ptable([
     ("sigma", "0", "rms input-referred jitter of the decision (s)", "flip-flop noise and metastability window; 0 = ideal"),
@@ -202,8 +190,7 @@ S["gm"] = section("gm", head("LOOP · gm", "gm: sampled voltage to charging curr
 ]) + rules([
     ("Transfer", "i = gm·(v − vref), clipped to ±imax"),
     ("Slewing", "rspll_frac: 10 mA·3 kΩ·100 MHz/V = 3 GHz · with 0.1 mA, 30 MHz: large offsets slew"),
-]), "imax is the output stage's limit. A small imax makes acquisition slew-limited, which is how the guide's pull-in "
-    "study makes the slope PD's finite capture range visible.")
+]), "imax is the output stage's limit. A small imax makes acquisition slew-limited.")
 
 S["loopfilter"] = section("loopfilter", head("LOOP · loop_filter", "loop_filter: the type-II filter", "loop_filter") + ptable([
     ("r", "3k", "series resistor (Ω): the zero", "fz = 1/(2π·R·C1): fc/4 … fc/6 (rule of thumb)"),
@@ -290,9 +277,9 @@ S["mistakes"] = section("mistakes", head("PUTTING IT TOGETHER", "Common mistakes
     ("150M in the GUI", "means 150 milli (SPICE style)", "write 150meg"),
     ("vth or vref off the lock level", "the loop locks somewhere else; the LMS sign is biased", "vth = gm.vref = spd.vcm"),
     ("A BBPD with a slope PD", "reads late every cycle: the LMS drifts", "wire slope_spd.e to lms.e"),
-    ("f0 far from the channel", "long acquisition or no lock: finite capture range", "start f0 near (n_int + frac)·fref"),
+    ("f0 far from the channel", "long acquisition (a chip needs a frequency-acquisition loop)", "start f0 near (n_int + frac)·fref"),
     ("qacc with lf_vco", "the DTC cancels the wrong edge", "qnext with lf_vco, qacc with divider"),
-    ("cs = 0 on slope_spd", "refused: the ramp needs a capacitor", "cs > 0 (on spd, cs = 0 means noiseless)"),
+    ("cs = 0 on slope_spd", "refused: the ramp needs a capacitor", "cs > 0 (temp = 0 for a noiseless block)"),
 ], cols=("Mistake", "What happens", "Fix"), cls="ptab mk"), "block_params keeps only keys the block defines, so a typo in a "
     "diagram file is silent. The GUI parser follows SPICE, where M is milli.")
 

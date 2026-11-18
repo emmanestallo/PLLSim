@@ -196,49 +196,29 @@ class SamplingPLL:
 
 
 # ---------------------------------------------------------------------- from a PLLSim diagram
-def slope_lock(p, vref, fref=None):
+def slope_lock(p, vref):
     """Lock point of a slope_spd block with parameters p, where its sample equals vref (the gm stage's reference).
 
-    Returns {t_res, K, lam, noise}: the ramp's running time at the sample (s), the slope there (V/s), the
-    charge-sharing factor, and the white noise per sample referred to the sampled voltage (V^2):
-      "ramp source"  charging element, S tau / (4 cs^2) (1 - exp(-2 t / tau))  (ideal source: 2 k T gamma gsrc t / cs^2)
-      "ramp reset"   kT/cs exp(-2 t / tau)                                     (ideal source: kT/cs)
+    The sample is v0 + (i/cs) dt for an on-time dt = div - ref (blocks/slope_spd.py). Returns {t_res, K, lam, noise}:
+    the on-time at lock (s), the slope i/cs (V/s), the charge-sharing factor, and the white noise per sample
+    referred to the sampled voltage (V^2):
+      "ramp source"  the current source, 2 k T gn t_res / cs^2 (gn = gamma gm)
+      "ramp reset"   kT/cs
       "sampler"      kT (1/cs + 1/ch), the charge sharing of cs into the hold capacitor ch (lam kT/ch on ch,
                      entering after the factor lam); 0 without a hold capacitor
-    The ramp is v(t) = vf + (v0 - vf) exp(-t / tau): see blocks/slope_spd.py. fref is needed only to check that
-    the lock point is inside the ramp's window (before its reset at win / fref).
     """
     kT = KB * p["temp"]
-    c, v0, vtop = p["cs"], p["v0"], p["vtop"]
-    if str(p["shape"]).strip().lower() == "ic":
-        i, ro, g = p["i"], p["ro"], p["gsrc"]
-        if ro > 0:
-            tau, vf = ro * c, v0 + i * ro
-        else:
-            tau, vf = 0.0, None
-    else:
-        tau, vf, g = p["r"] * c, vtop, 1.0 / p["r"]
-    if tau == 0:
-        t = (vref - v0) * c / p["i"]
-        K = p["i"] / c
-        beyond = (vref - vtop) * (vtop - v0) >= 0               # at or past the compliance limit
-    else:
-        ratio = (vf - v0) / (vf - vref) if vf != vref else -1.0
-        t = tau * math.log(ratio) if ratio > 0 else -1.0
-        K = (vf - vref) / tau
-        beyond = (vref - vtop) * (vtop - v0) >= 0 and str(p["shape"]).strip().lower() == "ic"
-    if not t > 0 or beyond:
+    cs, v0, vtop, i = p["cs"], p["v0"], p["vtop"], p["i"]
+    K = i / cs
+    t = (vref - v0) / K
+    if not 0 < t < (vtop - v0) / K:
         raise ValueError(f"slope_spd: the ramp never reaches the lock level vref = {vref} V "
                          f"(v0 = {v0} V, vtop = {vtop} V)")
-    if fref and t >= p["win"] / fref:
-        raise ValueError(f"slope_spd: the lock point ({t * 1e9:.3f} ns) is after the ramp's reset (win / fref)")
-    d = 1.0 if tau == 0 else math.exp(-2 * t / tau)
-    src = 0.0
-    if p["gamma"] > 0:
-        src = 2 * kT * p["gamma"] * g * t / c ** 2 if tau == 0 else kT * p["gamma"] * g * tau * (1 - d) / c ** 2
-    rst = kT / c * d if p["rst"] else 0.0
-    lam = c / (c + p["ch"]) if p["ch"] > 0 else 1.0
-    smp = kT * (1 / c + 1 / p["ch"]) if (p["ktc"] and p["ch"] > 0) else 0.0
+    on = lambda k: p.get(k) != 0                       # internal noise switches: on unless a contribution run cleared them
+    src = 2 * kT * p["gn"] * t / cs ** 2 if on("src") else 0.0
+    rst = kT / cs if on("rst") else 0.0
+    lam = cs / (cs + p["ch"]) if p["ch"] > 0 else 1.0
+    smp = kT * (1 / cs + 1 / p["ch"]) if (on("ktc") and p["ch"] > 0) else 0.0
     return {"t_res": t, "K": K, "lam": lam, "noise": {"ramp source": src, "ramp reset": rst, "sampler": smp}}
 
 
@@ -251,7 +231,7 @@ def pd_model(ptype, p, fref, vref=0.0):
     """
     if ptype != "slope_spd":
         return p["amp"], p["cs"], p["temp"], {}, 1.0
-    L = slope_lock(p, vref, fref)
+    L = slope_lock(p, vref)
     return L["K"] / (2 * math.pi * fref), 0.0, p["temp"], L["noise"], L["lam"]
 
 
@@ -264,7 +244,7 @@ def from_diagram(diagram, lib):
     """
     from .engine import block_params
     blocks = {b["id"]: b for b in diagram["blocks"]}
-    P = {bid: block_params(lib[b["type"]], b.get("params")) for bid, b in blocks.items()}
+    P = {bid: block_params(lib[b["type"]], b.get("params"), switches=True) for bid, b in blocks.items()}
     by_type = {}
     for bid, b in blocks.items():
         by_type.setdefault(b["type"], []).append(bid)

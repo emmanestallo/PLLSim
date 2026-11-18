@@ -123,9 +123,15 @@ def save_diagram(diagram, path):
     Path(path).write_text(json.dumps(diagram, indent=1))
 
 
-def block_params(typ, saved):
-    """Defaults of the block type, overridden by the values saved in the diagram."""
+def block_params(typ, saved, switches=False):
+    """Defaults of the block type, overridden by the values saved in the diagram.
+
+    switches=True also gives the block's internal noise switches: names in its `noise` dict that are not
+    parameters. They are on (None) unless the diagram sets them to their off value, which only the
+    contribution runs do (only_noise); they never show up as parameters."""
     p = dict(typ.params)
+    if switches:
+        p.update({k: None for k in typ.noise if k not in p})
     p.update({k: v for k, v in (saved or {}).items() if k in p})
     return p
 
@@ -168,7 +174,7 @@ def noise_sources(diagram, lib):
     for b in diagram["blocks"]:
         typ = lib.get(b["type"])
         if typ is not None:
-            p = block_params(typ, b.get("params"))
+            p = block_params(typ, b.get("params"), switches=True)
             out += [(b["id"], k, off) for k, off in typ.noise.items() if p.get(k) != off]
     return out
 
@@ -236,7 +242,7 @@ def run(diagram, lib, progress=None, stop=None):
     blocks, types = {}, {}
     for bid in order:
         typ = types[bid] = lib[spec[bid]["type"]]
-        b = SimpleNamespace(**block_params(typ, spec[bid].get("params")))
+        b = SimpleNamespace(**block_params(typ, spec[bid].get("params"), switches=True))
         b.id, b.sim = bid, sim
         try:
             if typ.reset:

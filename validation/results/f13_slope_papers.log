@@ -2,9 +2,9 @@ M. Mercandelli et al. 2022: type-I, I/C on C1 = 250 fF shared into C2 = 750 fF
   M1 crossover 5.57 MHz (PM 69.9 deg) vs paper f_BW 5.77 MHz: -3.4 %  PASS
   M2 sampler jitter: timestamp 2.59 fs vs hand 2.58 fs (+0.1 %)  PASS   (old kT/(C1 + C2) sharing: 3.8 fs)  (26 s)
   M3 input-referred jitter per sample: timestamp 13.10 fs vs hand 13.02 fs (+0.6 %)  PASS   paper Fig. 14: whole SPD < 20 fs; old kT/(C1 + C2) sharing: 19.1 fs
-W. Wu et al. 2019: type-II, RC ramp on CS1 = 200 fF shared into CS2 = 200 fF
+W. Wu et al. 2019: type-II, ramp at 5 GV/s on CS1 = 200 fF shared into CS2 = 200 fF
   loop: crossover 617 kHz, PM 73.1 deg (paper ~600 kHz)
-  W1 in-band SPD floor (reference-referred): timestamp -169.81 dBc/Hz vs hand 3 kT/CS -169.91 (linear model -169.91): +0.10 dB  PASS   paper: < -170 with 200 fF; kT/CS1 alone -174.7  (12 s)
+  W1 in-band SPD floor (reference-referred): timestamp -169.97 dBc/Hz vs hand 3 kT/CS -169.91 (linear model -169.91): -0.06 dB  PASS   paper: < -170 with 200 fF; kT/CS1 alone -174.7  (12 s)
 Y. Yang et al. 2025: lock-in of a plain slope-SPD type-II loop (5 GV/s, 0-1 V, lock at 0.3 V)
   Y1 (a) crossover 2 MHz: R = 171.7 ohm, C1 = 929.8 pF, gm = 1 mA/V: crossover 1.998 MHz, PM 59.9 deg, closed-loop -3 dB 2.84 MHz  PASS
      (b) -3 dB 2 MHz: R = 121.2 ohm, C1 = 1771.9 pF: crossover 1.423 MHz, PM 59.9 deg, -3 dB 2.00 MHz
@@ -49,4 +49,3 @@ Y. Yang et al. 2025: lock-in of a plain slope-SPD type-II loop (5 GV/s, 0-1 V, l
   Y4 margins: early 60 ps, late 140 ps. Rail reached at (a) 3.37 / 7.86 f_BW (17.8 ps per f_BW), (b) 2.43 / 5.67 f_BW (24.7 ps per f_BW), divider early / late. Paper: slip at 2 f_BW
 figure: /home/ej/Documents/GitHub/PLLSim/validation/figures/f13_slope_papers.png
 all passed
-exit 0

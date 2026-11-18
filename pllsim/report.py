@@ -46,7 +46,7 @@ CATEGORY = {"reference": "reference", "ref_step": "reference", "ref_pm": "refere
 LINEAR_CATEGORY = {"reference": "reference", "vco": "oscillator", "sampler": "sampler", "ramp source": "ramp source",
                    "ramp reset": "ramp reset"}
 LINEAR_SOURCE = {"reference": "reference", "oscillator": "vco", "sampler": "sampler"}   # category -> linear source
-LINEAR_PARAM = {("slope_spd", "gamma"): "ramp source", ("slope_spd", "rst"): "ramp reset"}     # (block type, noise parameter) -> linear source
+LINEAR_PARAM = {("slope_spd", "src"): "ramp source", ("slope_spd", "rst"): "ramp reset"}     # (block type, noise parameter) -> linear source
 
 
 # ---------------------------------------------------------------------- shared with the GUI

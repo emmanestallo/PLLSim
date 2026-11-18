@@ -1,6 +1,6 @@
 # Configuring PLLSim blocks (slides)
 
-A 20-slide guide to the parameters of every block type in `blocks/`. It covers what each parameter means, its unit and default, how to choose its value, and the one or two equations that tie it to the loop. It also has the simulation settings, the order to set a loop up in, `rspll_frac` worked through value by value, how to check a configuration, and the common mistakes. Each block slide carries the block's icon, the same glyph the GUI draws (`gui/icons.py`).
+A 19-slide guide to the parameters of every block type in `blocks/`. It covers what each parameter means, its unit and default, how to choose its value, and the one or two equations that tie it to the loop. It also has the simulation settings, the order to set a loop up in, `rspll_frac` worked through value by value, how to check a configuration, and the common mistakes. Each block slide carries the block's icon, the same glyph the GUI draws (`gui/icons.py`).
 
 - **Edit or present it:** the deck is published as a claude.ai artifact, private to its owner: https://claude.ai/artifact/2tyQcHHkFayeBv3xsfhVMf. Its Export menu downloads PowerPoint or PDF.
 - **PDF:** `block_config.pdf`, one 1920x1080 slide per page, without speaker notes. Regenerate it with `python3 docs/export_pdf.py docs/block_config` (headless Chrome).

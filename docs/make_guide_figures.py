@@ -243,7 +243,7 @@ def fig_compare(res):
     ax[0].set_title("Total phase noise, equal small-signal PD gain", fontsize=9)
     labels = ["reference", "VCO", "hold kT/C\n(sine: 10 pF)", "ramp current\nsource", "ramp reset\nkT/cs (1 pF)", "deterministic"]
     keys = {"rspll_frac": ["ref.pn_dbc only", "vco1.jitter only", "spd.cs only", "-", "-", DETERMINISTIC],
-            "rspll_frac_slope": ["ref.pn_dbc only", "vco1.jitter only", "spd.ktc only", "spd.gamma only", "spd.rst only",
+            "rspll_frac_slope": ["ref.pn_dbc only", "vco1.jitter only", "spd.ktc only", "spd.src only", "spd.rst only",
                                  DETERMINISTIC]}
     w = 0.38
     for j, (name, col) in enumerate((("rspll_frac", "#1f77b4"), ("rspll_frac_slope", "#d62728"))):
@@ -269,8 +269,7 @@ def fig_acq(res):
     L = lib()
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     import slope_spd_study as S
-    variants = [("sine", {}, "sine", "#1f77b4", 2.4), ("slope", {}, "slope I/C", "#d62728", 1.4),
-                ("slope", {"shape": "rc"}, "slope RC", "#2ca02c", 1.0)]
+    variants = [("sine", {}, "sine", "#1f77b4", 2.4), ("slope", {}, "slope", "#d62728", 1.4)]
     fig, ax = plt.subplots(1, 2, figsize=(12, 3.9))
     for a, off, ylim in zip(ax, (+10e6, +160e6), ((0.0, 0.55), (-3.2, 0.6))):
         for kind, kw, lab, col, lw in variants:
