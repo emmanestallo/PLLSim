@@ -1,19 +1,69 @@
-"""VS Code Dark Modern colors (same tokens as HDLSimulator) and the Qt style sheet."""
+"""VS Code Dark Modern and Light Modern colors (same tokens as HDLSimulator) and the Qt style sheet.
+
+set_theme("dark" | "white") swaps every color table in place, so modules that imported C, KIND, TRACE or SYNTAX
+see the new colors; the main window then restyles what it had already drawn."""
 import math
 import re
 
-C = {
+DARK = {
     "editor": "#1f1f1f", "sidebar": "#181818", "activity": "#181818", "border": "#2b2b2b",
     "fg": "#cccccc", "fg_hi": "#ffffff", "muted": "#9d9d9d", "dim": "#8b8b8b",
     "accent": "#0078d4", "input": "#313131", "input_border": "#3c3c3c",
     "select": "#04395e", "hover": "#2a2d2e", "error": "#f14c4c", "warning": "#cca700",
     "success": "#89d185", "button2": "#313131",
     "block_bg": "#252526", "block_head": "#2d2d30", "block_border": "#454545", "pin": "#8b8b8b",
+    "on_accent": "#ffffff", "button_hover": "#026ec1", "secondary_hover": "#3c3c3c", "text_select": "#264f78",
+    "veil_css": "rgba(255,255,255,0.1)",
+    # colors with alpha (#AARRGGBB), for painting only
+    "veil": "#19ffffff", "grid": "#16ffffff", "line_hi": "#0affffff", "legend": "#c8181818",
+    "gutter": "#6e7681", "gutter_hi": "#cccccc",
 }
-# wire colors by kind
-KIND = {"digital": "#4fc1ff", "voltage": "#4ec9b0", "time": "#c586c0", "current": "#dcdcaa",
-        "clock": "#ce9178"}
-TRACE = ["#4fc1ff", "#4ec9b0", "#ce9178", "#c586c0", "#dcdcaa", "#89d185", "#f14c4c", "#d7ba7d"]
+WHITE = {
+    "editor": "#ffffff", "sidebar": "#f8f8f8", "activity": "#f8f8f8", "border": "#e5e5e5",
+    "fg": "#3b3b3b", "fg_hi": "#1f1f1f", "muted": "#616161", "dim": "#6e6e6e",
+    "accent": "#005fb8", "input": "#ffffff", "input_border": "#cecece",
+    "select": "#d6e8fa", "hover": "#ececec", "error": "#cd3131", "warning": "#bf8803",
+    "success": "#388a34", "button2": "#e5e5e5",
+    "block_bg": "#ffffff", "block_head": "#f2f2f2", "block_border": "#b4b4b4", "pin": "#6e6e6e",
+    "on_accent": "#ffffff", "button_hover": "#0258a8", "secondary_hover": "#d4d4d4", "text_select": "#add6ff",
+    "veil_css": "rgba(0,0,0,0.08)",
+    "veil": "#14000000", "grid": "#2c000000", "line_hi": "#0c000000", "legend": "#e6f8f8f8",
+    "gutter": "#6e7681", "gutter_hi": "#171184",
+}
+# wire colors by kind (also the block icons), and plot traces
+KIND_DARK = {"digital": "#4fc1ff", "voltage": "#4ec9b0", "time": "#c586c0", "current": "#dcdcaa",
+             "clock": "#ce9178"}
+KIND_WHITE = {"digital": "#0070c1", "voltage": "#16825d", "time": "#af00db", "current": "#946c00",
+              "clock": "#c2491d"}
+TRACE_DARK = ["#4fc1ff", "#4ec9b0", "#ce9178", "#c586c0", "#dcdcaa", "#89d185", "#f14c4c", "#d7ba7d"]
+TRACE_WHITE = ["#0070c1", "#16825d", "#c2491d", "#af00db", "#946c00", "#388a34", "#cd3131", "#795e26"]
+# code editor
+SYNTAX_DARK = {"keyword": "#569cd6", "control": "#c586c0", "module": "#4ec9b0", "call": "#dcdcaa",
+               "number": "#b5cea8", "string": "#ce9178", "comment": "#6a9955"}
+SYNTAX_WHITE = {"keyword": "#0000ff", "control": "#af00db", "module": "#267f99", "call": "#795e26",
+                "number": "#098658", "string": "#a31515", "comment": "#008000"}
+
+THEMES = {"dark": (DARK, KIND_DARK, TRACE_DARK, SYNTAX_DARK),
+          "white": (WHITE, KIND_WHITE, TRACE_WHITE, SYNTAX_WHITE)}
+C, KIND, TRACE, SYNTAX = dict(DARK), dict(KIND_DARK), list(TRACE_DARK), dict(SYNTAX_DARK)
+_theme = ["dark"]
+
+
+def set_theme(name):
+    """Switch every color table to theme `name` (unknown names give dark); returns the theme used."""
+    name = name if name in THEMES else "dark"
+    c, k, t, s = THEMES[name]
+    for table, new in ((C, c), (KIND, k), (SYNTAX, s)):
+        table.clear()
+        table.update(new)
+    TRACE[:] = t
+    _theme[0] = name
+    return name
+
+
+def theme():
+    return _theme[0]
+
 
 QSS = """
 * {{ color: {fg}; outline: 0; }}
@@ -32,14 +82,14 @@ QLineEdit {{ background: {input}; border: 1px solid {input_border}; padding: 3px
     selection-background-color: {select}; font-family: "{mono}"; }}
 QLineEdit:focus {{ border: 1px solid {accent}; }}
 QLineEdit[error="true"] {{ border: 1px solid {error}; }}
-QPushButton {{ background: {accent}; color: {fg_hi}; border: none; padding: 5px 12px; border-radius: 2px; }}
-QPushButton:hover {{ background: #026ec1; }}
+QPushButton {{ background: {accent}; color: {on_accent}; border: none; padding: 5px 12px; border-radius: 2px; }}
+QPushButton:hover {{ background: {button_hover}; }}
 QPushButton:disabled {{ background: {button2}; color: {dim}; }}
 QPushButton#seg {{ background: transparent; color: {muted}; padding: 2px 10px; border-radius: 3px; font-size: 11px; }}
 QPushButton#seg:hover {{ color: {fg}; background: {hover}; }}
 QPushButton#seg:checked {{ color: {fg_hi}; background: {select}; }}
 QPushButton#secondary {{ background: {button2}; color: {fg}; }}
-QPushButton#secondary:hover {{ background: #3c3c3c; }}
+QPushButton#secondary:hover {{ background: {secondary_hover}; }}
 QToolButton#activityBtn {{ background: transparent; border: none; border-left: 2px solid transparent;
     padding: 10px 0; }}
 QToolButton#activityBtn:checked {{ border-left: 2px solid {accent}; }}
@@ -54,18 +104,18 @@ QTabBar::tab {{ background: {sidebar}; color: {muted}; padding: 0 10px 0 14px; h
 QTabBar::tab:selected {{ background: {editor}; color: {fg_hi}; border-top: 1px solid {accent}; }}
 QToolButton#tabClose {{ background: transparent; border: none; color: {muted}; font-size: 15px;
     padding: 0 3px; border-radius: 3px; }}
-QToolButton#tabClose:hover {{ color: {fg_hi}; background: rgba(255,255,255,0.1); }}
+QToolButton#tabClose:hover {{ color: {fg_hi}; background: {veil_css}; }}
 QTabBar::tab:hover:!selected {{ color: {fg}; background: {hover}; }}
 QTabWidget#panel QTabBar::tab {{ background: {sidebar}; border: none; border-bottom: 1px solid transparent;
     padding: 0 12px; height: 30px; font-size: 11px; letter-spacing: 1px; }}
 QTabWidget#panel QTabBar::tab:selected {{ color: {fg_hi}; border-bottom: 1px solid {accent}; }}
 QWidget#panelBox {{ background: {sidebar}; border-top: 1px solid {border}; }}
 QPlainTextEdit {{ background: {editor}; border: none; font-family: "{mono}";
-    selection-background-color: #264f78; }}
+    selection-background-color: {text_select}; }}
 QPlainTextEdit#log {{ background: {sidebar}; }}
 QStatusBar {{ background: {sidebar}; color: {fg}; border-top: 1px solid {border}; }}
-QStatusBar[state="run"] {{ background: {accent}; color: {fg_hi}; }}
-QStatusBar[state="error"] {{ background: #c72e0f; color: {fg_hi}; }}
+QStatusBar[state="run"] {{ background: {accent}; color: {on_accent}; }}
+QStatusBar[state="error"] {{ background: #c72e0f; color: {on_accent}; }}
 QStatusBar QLabel {{ color: palette(window-text); padding: 0 8px; }}
 QStatusBar::item {{ border: none; }}
 QProgressBar {{ background: {input}; border: none; height: 3px; max-height: 3px; }}

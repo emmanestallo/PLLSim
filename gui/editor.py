@@ -1,10 +1,10 @@
-"""Python code editor: line numbers, Dark Modern syntax colors, 4-space indent."""
+"""Python code editor: line numbers, VS Code syntax colors (theme.SYNTAX), 4-space indent."""
 import keyword
 import re
 
 from pyqtgraph.Qt import QtCore, QtGui, QtWidgets
 
-from theme import C
+from theme import C, SYNTAX
 
 Qt = QtCore.Qt
 
@@ -23,20 +23,27 @@ CONTROL = {"if", "elif", "else", "for", "while", "return", "break", "continue", 
 
 
 class Highlighter(QtGui.QSyntaxHighlighter):
-    RULES = [
-        (re.compile(r"\b(" + "|".join(k for k in keyword.kwlist if k not in CONTROL) + r")\b"), _fmt("#569cd6")),
-        (re.compile(r"\b(" + "|".join(CONTROL) + r")\b"), _fmt("#c586c0")),
-        (re.compile(r"\bb\b"), _fmt("#569cd6")),
-        (re.compile(r"\b(math|np)\b"), _fmt("#4ec9b0")),
-        (re.compile(r"\b[A-Za-z_]\w*(?=\()"), _fmt("#dcdcaa")),
-        (re.compile(r"\b(?:0x[0-9a-fA-F]+|\d+\.?\d*(?:e[-+]?\d+)?|\.\d+)\b"), _fmt("#b5cea8")),
-        (re.compile(r"(?<=\bclass )\w+"), _fmt("#4ec9b0")),
-        (re.compile(r"(?<=\bdef )\w+"), _fmt("#dcdcaa")),
-        (re.compile(r"@\w+"), _fmt("#dcdcaa")),
+    PATTERNS = [   # (regex, SYNTAX color)
+        (re.compile(r"\b(" + "|".join(k for k in keyword.kwlist if k not in CONTROL) + r")\b"), "keyword"),
+        (re.compile(r"\b(" + "|".join(CONTROL) + r")\b"), "control"),
+        (re.compile(r"\bb\b"), "keyword"),
+        (re.compile(r"\b(math|np)\b"), "module"),
+        (re.compile(r"\b[A-Za-z_]\w*(?=\()"), "call"),
+        (re.compile(r"\b(?:0x[0-9a-fA-F]+|\d+\.?\d*(?:e[-+]?\d+)?|\.\d+)\b"), "number"),
+        (re.compile(r"(?<=\bclass )\w+"), "module"),
+        (re.compile(r"(?<=\bdef )\w+"), "call"),
+        (re.compile(r"@\w+"), "call"),
     ]
-    STRING = _fmt("#ce9178")
-    COMMENT = _fmt("#6a9955")
     STR_RE = re.compile(r"""[rbfRBF]?("[^"\\\n]*(?:\\.[^"\\\n]*)*"|'[^'\\\n]*(?:\\.[^'\\\n]*)*')""")
+
+    def __init__(self, doc):
+        super().__init__(doc)
+        self.retheme()
+
+    def retheme(self):
+        """Take the colors of the current theme (call rehighlight() to repaint)."""
+        self.RULES = [(rx, _fmt(SYNTAX[k])) for rx, k in self.PATTERNS]
+        self.STRING, self.COMMENT = _fmt(SYNTAX["string"]), _fmt(SYNTAX["comment"])
 
     def highlightBlock(self, text):
         for rx, f in self.RULES:
@@ -113,6 +120,11 @@ class CodeEditor(QtWidgets.QPlainTextEdit):
         self.document().setModified(False)
         self._current_line()
 
+    def retheme(self):
+        self.hl.retheme()
+        self.hl.rehighlight()
+        self._current_line()
+
     def gutter_width(self):
         digits = max(3, len(str(self.blockCount())))
         return 24 + self.fontMetrics().horizontalAdvance("9") * digits
@@ -138,7 +150,7 @@ class CodeEditor(QtWidgets.QPlainTextEdit):
         cur = self.textCursor().blockNumber()
         while block.isValid() and top <= e.rect().bottom():
             if block.isVisible():
-                p.setPen(QtGui.QColor("#cccccc" if n == cur else "#6e7681"))
+                p.setPen(QtGui.QColor(C["gutter_hi"] if n == cur else C["gutter"]))
                 p.drawText(0, top, self.gutter.width() - 14, h,
                            int(Qt.AlignmentFlag.AlignRight), str(n + 1))
             block = block.next()
@@ -147,7 +159,7 @@ class CodeEditor(QtWidgets.QPlainTextEdit):
 
     def _current_line(self):
         sel = QtWidgets.QTextEdit.ExtraSelection()
-        sel.format.setBackground(QtGui.QColor(255, 255, 255, 10))
+        sel.format.setBackground(QtGui.QColor(C["line_hi"]))
         sel.format.setProperty(QtGui.QTextFormat.Property.FullWidthSelection, True)
         sel.cursor = self.textCursor()
         sel.cursor.clearSelection()

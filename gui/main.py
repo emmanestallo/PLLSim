@@ -19,7 +19,7 @@ from pllsim import (PLOTTABLE, DIGITAL, TIME, SimError, noise_sources, only_nois
                     load_diagram, load_library, phase_noise, run, save_diagram)
 from pllsim.report import (pn_curves, analyze, draw, save_figure, default_path, comp_name, contribution_runs,
                            linear_source)
-from theme import C, QSS, TRACE, KIND, parse_eng, fmt_eng
+from theme import C, QSS, TRACE, KIND, parse_eng, fmt_eng, set_theme, theme
 from canvas import Canvas, BlockItem, WireItem
 from icons import library_icon
 from editor import CodeEditor
@@ -283,6 +283,7 @@ class Main(QtWidgets.QMainWindow):
         self.mono = mono
         self.path, self.dirty = None, False
         self.result, self.probes, self.worker = None, [], None
+        self.log_lines = []                         # (time, text, error) of OUTPUT, redrawn on a theme switch
         self.rep, self.pnwin, self.run_id, self.run_inputs = None, None, 0, None
         self.lib, errors = load_library(BLOCKS)
         self.resize(1500, 920)
@@ -376,6 +377,9 @@ class Main(QtWidgets.QMainWindow):
         m.addSeparator()
         action(m, "Close Tab", lambda: self.close_tab(self.tabs.currentIndex()), "Ctrl+W")
         action(m, "Quit", self.close, "Ctrl+Q")
+        m = mb.addMenu("Edit")                      # the canvas's actions: selected blocks and wires
+        for a in self.canvas.edit_actions:
+            m.addSeparator() if a is None else m.addAction(a)
         m = mb.addMenu("Run")
         action(m, "Run Simulation", self.run_sim, "F5")
         action(m, "Stop", self.stop_sim, "Shift+F5")
@@ -389,6 +393,16 @@ class Main(QtWidgets.QMainWindow):
         action(m, "Toggle Side Bar", lambda: self.btn_explorer.toggle(), "Ctrl+B")
         action(m, "Toggle Panel", lambda: self.panel.setVisible(not self.panel.isVisible()), "Ctrl+J")
         action(m, "Fit Diagram", self.canvas.fit, "Ctrl+0")
+        m.addSeparator()
+        tm = m.addMenu("Theme")
+        group = QtGui.QActionGroup(self) if hasattr(QtGui, "QActionGroup") else QtWidgets.QActionGroup(self)
+        self.theme_acts = {}
+        for name, label in (("dark", "Dark"), ("white", "White")):
+            a = action(tm, label, lambda n=name: self.switch_theme(n))
+            a.setCheckable(True)
+            a.setChecked(theme() == name)
+            group.addAction(a)
+            self.theme_acts[name] = a
 
     def _sidebar(self):
         outer = QtWidgets.QScrollArea(objectName="sidebar")
@@ -509,7 +523,7 @@ class Main(QtWidgets.QMainWindow):
         self.sigplot.showGrid(x=True, y=True, alpha=0.12)
         self.sigplot.setLabel("bottom", "time", units="s")
         self.sigplot.getAxis("left").enableAutoSIPrefix(False)
-        self.sigplot.addLegend(offset=(-10, 10), labelTextColor=C["fg"], brush=QtGui.QColor(24, 24, 24, 200))
+        self.sigplot.addLegend(offset=(-10, 10), labelTextColor=C["fg"], brush=QtGui.QColor(C["legend"]))
         self.sigplot.setClipToView(True)
         self.sigplot.setDownsampling(auto=True, mode="peak")
         self.sig_hint = pg.TextItem("Run (F5), then click a wire to plot it. Ctrl+click adds more.",
@@ -572,7 +586,7 @@ class Main(QtWidgets.QMainWindow):
         p.setLogMode(x=True, y=False)
         p.showGrid(x=True, y=True, alpha=0.12)
         p.setLabel("bottom", "offset frequency (Hz)")
-        p.addLegend(offset=legend, labelTextColor=C["fg"], brush=QtGui.QColor(24, 24, 24, 200))
+        p.addLegend(offset=legend, labelTextColor=C["fg"], brush=QtGui.QColor(C["legend"]))
         return p
 
     # ================================================================ library
@@ -837,6 +851,8 @@ class Main(QtWidgets.QMainWindow):
             for end in ("src", "dst"):
                 if w[end][0] == old:
                     w[end][0] = new
+            if w.get("tap") and w["tap"]["on"][0] == old:
+                w["tap"]["on"][0] = new
         self.canvas.blocks[new] = self.canvas.blocks.pop(old)
         self.probes = [new + p[len(old):] if p.startswith(old + ".") else p for p in self.probes]
         self.canvas.rebuild_wires()
@@ -1234,10 +1250,46 @@ class Main(QtWidgets.QMainWindow):
 
     # ================================================================ misc
     def log(self, text, error=False):
-        stamp = time.strftime("%H:%M:%S")
+        self.log_lines.append((time.strftime("%H:%M:%S"), text, error))
+        self._log_line(*self.log_lines[-1])
+
+    def _log_line(self, stamp, text, error):
         col = C["error"] if error else C["fg"]
         safe = text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         self.logview.appendHtml(f'<pre style="color:{col}; margin:0">[{stamp}] {safe}</pre>')
+
+    # ================================================================ theme
+    def switch_theme(self, name):
+        """Dark or white, now and at the next start."""
+        name = set_theme(name)
+        QtCore.QSettings("PLLSim", "PLLSim").setValue("theme", name)
+        self.theme_acts[name].setChecked(True)
+        apply_style(QtWidgets.QApplication.instance(), self.mono)
+        self.btn_explorer.setIcon(activity_icon("blocks"))
+        self.btn_run.setIcon(activity_icon("run"))
+        self.ptabs.setStyleSheet(f"QTabWidget#panel::pane {{ background: {C['sidebar']}; }}")
+        self.metrics.setStyleSheet(f"QTextBrowser#metrics {{ background: {C['sidebar']}; color: {C['fg']}; "
+                                   f"border: none; }}")
+        for p in (self.sigplot, self.specplot):
+            p.setBackground(C["sidebar"])
+            for ax in ("bottom", "left", "top", "right"):
+                p.getAxis(ax).setPen(C["dim"])
+                p.getAxis(ax).setTextPen(C["dim"])
+            p.showGrid(x=True, y=True, alpha=0.12)
+            p.plotItem.legend.setBrush(QtGui.QColor(C["legend"]))
+            p.plotItem.legend.setLabelTextColor(C["fg"])
+        for hint in (self.sig_hint, self.spec_hint):
+            hint.setColor(C["dim"])
+        self.fill_library()
+        self.canvas.retheme()
+        for i in range(1, self.tabs.count()):
+            self.tabs.widget(i).retheme()
+        self.logview.clear()
+        for line in self.log_lines:
+            self._log_line(*line)
+        self.plot_signals()
+        self.show_metrics()
+        self.status(f"{name.capitalize()} theme.")
 
     def status(self, text, state=None):
         self.status_msg.setText(text)
@@ -1262,15 +1314,8 @@ class Main(QtWidgets.QMainWindow):
         e.accept()
 
 
-def main(argv):
-    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
-    app.setStyle("Fusion")
-    ui = first_font(["Segoe UI", "Ubuntu", "Noto Sans", "Cantarell", "DejaVu Sans"], app.font().family())
-    mono = first_font(["Cascadia Code", "JetBrains Mono", "Consolas", "DejaVu Sans Mono",
-                       "Noto Sans Mono", "Liberation Mono"], "Monospace")
-    font = QtGui.QFont(ui)
-    font.setPixelSize(13)
-    app.setFont(font)
+def apply_style(app, mono):
+    """Palette, style sheet and plot defaults of the current theme."""
     pal = app.palette()
     pal.setColor(QtGui.QPalette.ColorRole.WindowText, QtGui.QColor(C["fg"]))
     pal.setColor(QtGui.QPalette.ColorRole.Window, QtGui.QColor(C["sidebar"]))
@@ -1282,6 +1327,19 @@ def main(argv):
     app.setPalette(pal)
     app.setStyleSheet(QSS.format(mono=mono, **C))
     pg.setConfigOptions(antialias=False, background=C["sidebar"], foreground=C["dim"])
+
+
+def main(argv):
+    app = QtWidgets.QApplication.instance() or QtWidgets.QApplication(sys.argv[:1])
+    app.setStyle("Fusion")
+    ui = first_font(["Segoe UI", "Ubuntu", "Noto Sans", "Cantarell", "DejaVu Sans"], app.font().family())
+    mono = first_font(["Cascadia Code", "JetBrains Mono", "Consolas", "DejaVu Sans Mono",
+                       "Noto Sans Mono", "Liberation Mono"], "Monospace")
+    font = QtGui.QFont(ui)
+    font.setPixelSize(13)
+    app.setFont(font)
+    set_theme(str(QtCore.QSettings("PLLSim", "PLLSim").value("theme", "dark")))   # View > Theme
+    apply_style(app, mono)
     path = argv[0] if argv else None             # empty window unless a diagram is given
     w = Main(path, mono)
     w.show()
