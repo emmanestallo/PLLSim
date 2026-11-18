@@ -52,10 +52,12 @@ def lib():
     return lib_
 
 
-def slope_params(shape="ic", c=1e-12, t_res=None, v0=0.25, vtop=1.0, ro=0.0, **kw):
-    """slope_spd parameters with slope K at the lock level VREF; t_res (s), if given, sets v0."""
-    p = {"shape": shape, "c": c, "vtop": vtop, "vth": VREF, "gamma": 1.0, "rst": 1, "ktc": 1, "temp": 300.0,
-         "win": 0.5, "cs": 0.0, "ch": 0.0, "ro": ro, "r": 1e3, "i": 5e-4, "gsrc": 5e-3}
+def slope_params(shape="ic", cs=1e-12, t_res=None, v0=0.25, vtop=1.0, ro=0.0, **kw):
+    """slope_spd parameters with slope K at the lock level VREF on the sampling capacitor cs; t_res (s), if
+    given, sets v0."""
+    c = cs
+    p = {"shape": shape, "cs": cs, "vtop": vtop, "vth": VREF, "gamma": 1.0, "rst": 1, "ktc": 1, "temp": 300.0,
+         "win": 0.5, "ch": 0.0, "ro": ro, "r": 1e3, "i": 5e-4, "gsrc": 5e-3}
     if shape == "rc":
         tau = (vtop - VREF) / K
         p["r"] = tau / c
@@ -71,8 +73,8 @@ def slope_params(shape="ic", c=1e-12, t_res=None, v0=0.25, vtop=1.0, ro=0.0, **k
         p["gsrc"] = 2 * p["i"] / VEFF
     p.update(kw)
     p.setdefault("ktc", 1)
-    if not (p["cs"] > 0 or p["ch"] > 0):
-        p["ktc"] = 0                                 # no sampling stage: nothing for ktc to switch
+    if not p["ch"] > 0:
+        p["ktc"] = 0                                 # no hold capacitor: nothing for ktc to switch
     return p
 
 
@@ -122,9 +124,8 @@ def characteristic(results):
         typ = L[spd["type"]]
         b = SimpleNamespace(**block_params(typ, spd["params"]))
         b.sim = Sim(fref=FREF, cycles=1, seed=1, pn_cycles=1)
-        for k_, off in (("cs", 0.0), ("gamma", 0.0), ("rst", 0), ("ktc", 0)):
-            if hasattr(b, k_):
-                setattr(b, k_, off)
+        for k_, off in typ.noise.items():                   # every noise source of this PD type off
+            setattr(b, k_, off)
         typ.reset(b)
         ref = 1000 * T
         v = np.array([typ.step(b, ref, ref + t) for t in dts])
@@ -212,7 +213,7 @@ def sweep_noise(results):
     for c in np.geomspace(0.25e-12, 4e-12, 9):
         r = {"c_pf": c * 1e12}
         for shape in ("ic", "rc"):
-            lr = linear_ramp(base("slope", shape=shape, c=c, t_res=tres0), L)
+            lr = linear_ramp(base("slope", shape=shape, cs=c, t_res=tres0), L)
             r[shape] = {"source_fs": lr["ramp source"] * fs, "reset_fs": lr["ramp reset"] * fs,
                         "ramp_fs": math.hypot(lr["ramp source"], lr["ramp reset"]) * fs}
         r["i_ma"] = K * c * 1e3
@@ -228,7 +229,7 @@ def sweep_noise(results):
     for tres in np.geomspace(0.05e-9, 1.0e-9, 9):
         r = {"t_res_ns": tres * 1e9}
         for shape in ("ic", "rc"):
-            d = base("slope", shape=shape, c=1e-12, t_res=tres)
+            d = base("slope", shape=shape, cs=1e-12, t_res=tres)
             if next(b for b in d["blocks"] if b["id"] == "spd")["params"]["v0"] < 0:
                 r[shape] = nan
                 continue
@@ -242,10 +243,10 @@ def sweep_noise(results):
     results["noise_vs_tres"] = rows
     spots = []
     print("timestamp model spot checks (1 M cycles, LMS frozen, nets of the deterministic part)")
-    for lab, kw in (("I/C, 1 pF, t_res 0.53 ns", dict(shape="ic", c=1e-12, t_res=tres0)),
-                    ("I/C, 1 pF, t_res 0.1 ns", dict(shape="ic", c=1e-12, t_res=0.1e-9)),
-                    ("RC, 1 pF, t_res 0.53 ns", dict(shape="rc", c=1e-12, t_res=tres0)),
-                    ("I/C, 0.25 pF, t_res 0.53 ns", dict(shape="ic", c=0.25e-12, t_res=tres0))):
+    for lab, kw in (("I/C, 1 pF, t_res 0.53 ns", dict(shape="ic", cs=1e-12, t_res=tres0)),
+                    ("I/C, 1 pF, t_res 0.1 ns", dict(shape="ic", cs=1e-12, t_res=0.1e-9)),
+                    ("RC, 1 pF, t_res 0.53 ns", dict(shape="rc", cs=1e-12, t_res=tres0)),
+                    ("I/C, 0.25 pF, t_res 0.53 ns", dict(shape="ic", cs=0.25e-12, t_res=tres0))):
         d = base("slope", **kw)
         lr = linear_ramp(d, L)
         ts = timestamp_ramp(d, L)
@@ -267,25 +268,25 @@ def figure_noise(results):
     c = [x["c_pf"] for x in r]
     for shape, col, lab in (("ic", "#d62728", "I/C"), ("rc", "#2ca02c", "RC")):
         ax[0].loglog(c, [x[shape]["source_fs"] for x in r], "-", color=col, lw=1.4, label=f"{lab}: charging element")
-        ax[0].loglog(c, [x[shape]["reset_fs"] for x in r], "--", color=col, lw=1.2, label=f"{lab}: reset kT/c")
+        ax[0].loglog(c, [x[shape]["reset_fs"] for x in r], "--", color=col, lw=1.2, label=f"{lab}: reset kT/cs")
         ax[0].loglog(c, [x[shape]["ramp_fs"] for x in r], ":", color=col, lw=2.6, zorder=4,
                      label=f"{lab}: both" + (" (= kT/C: on the I/C reset line)" if shape == "rc" else ""))
     r = results["noise_vs_tres"]
     t = [x["t_res_ns"] for x in r]
     for shape, col, lab in (("ic", "#d62728", "I/C"), ("rc", "#2ca02c", "RC")):
         ax[1].loglog(t, [x[shape]["source_fs"] for x in r], "-", color=col, lw=1.4, label=f"{lab}: charging element")
-        ax[1].loglog(t, [x[shape]["reset_fs"] for x in r], "--", color=col, lw=1.2, label=f"{lab}: reset kT/c")
+        ax[1].loglog(t, [x[shape]["reset_fs"] for x in r], "--", color=col, lw=1.2, label=f"{lab}: reset kT/cs")
         ax[1].loglog(t, [x[shape]["ramp_fs"] for x in r], ":", color=col, lw=2.6, zorder=4,
                      label=f"{lab}: both" + (" (= kT/C: on the I/C reset line)" if shape == "rc" else ""))
     for s in results.get("noise_spots", []):
         col = "#d62728" if s["shape"] == "ic" else "#2ca02c"
-        a, x = (ax[0], s["c"] * 1e12) if abs(s["t_res"] - 0.25 / K) < 1e-15 else (ax[1], s["t_res"] * 1e9)
+        a, x = (ax[0], s["cs"] * 1e12) if abs(s["t_res"] - 0.25 / K) < 1e-15 else (ax[1], s["t_res"] * 1e9)
         a.loglog([x], [s["source_fs"]], "o", color=col, mfc="none", ms=7)
         a.loglog([x], [s["reset_fs"]], "s", color=col, mfc="none", ms=6)
-        if a is ax[0] and s["c"] == 1e-12:
+        if a is ax[0] and s["cs"] == 1e-12:
             ax[1].loglog([s["t_res"] * 1e9], [s["source_fs"]], "o", color=col, mfc="none", ms=7)
             ax[1].loglog([s["t_res"] * 1e9], [s["reset_fs"]], "s", color=col, mfc="none", ms=6)
-    ax[0].set_xlabel("ramp capacitance C (pF), slope fixed at 0.471 V/ns at 0.5 V, t_res = 0.53 ns")
+    ax[0].set_xlabel("sampling capacitance cs (pF), slope fixed at 0.471 V/ns at 0.5 V, t_res = 0.53 ns")
     ax[1].set_xlabel("t_res: ramp time at the sample (ns), C = 1 pF, slope fixed")
     for a in ax:
         a.set_ylabel("jitter, 10 kHz – 100 MHz (fs)")

@@ -2,27 +2,28 @@
 
 What it does in the PLL
     Drop-in for the sinusoidal `spd` (same `ref`, `div` inputs and `v` output). The reference-path edge (after the
-    DTC) starts a ramp on the capacitor c from its reset level v0; the divider edge samples it. Two ramp circuits:
+    DTC) starts a ramp on the sampling capacitor cs from its reset level v0; the divider edge stops the charging,
+    so cs holds the sample. Two ramp circuits:
 
-        shape "ic"  a current source charges c (Mercandelli et al., JSSC 2022, Sec. V-A; Liao and Dai, JSSC 2021;
-                    Jin et al., RFIC 2021): slope i / c. A finite output resistance ro bends it (Liao and Dai, eq. 6): it charges
-                    toward v0 + i ro with time constant ro c. It stops at vtop, where the source runs out of
-                    headroom (the compliance limit).
-        shape "rc"  a resistor r charges c toward vtop (the supply), as in Wu et al., JSSC 2019, Sec. IV-B, and
+        shape "ic"  a current source charges cs (Mercandelli et al., JSSC 2022, Sec. V-A; Liao and Dai, JSSC 2021;
+                    Jin et al., RFIC 2021): slope i / cs. A finite output resistance ro bends it (Liao and Dai,
+                    eq. 6): it charges toward v0 + i ro with time constant ro cs. It stops at vtop, where the source
+                    runs out of headroom (the compliance limit).
+        shape "rc"  a resistor r charges cs toward vtop (the supply), as in Wu et al., JSSC 2019, Sec. IV-B, and
                     the RC sampler of Liu et al., JSSC 2026, eq. 1 (there a discharge, vtop < v0).
 
     Both are one exponential, t counted from the reference edge:
 
-        v(t) = vf + (v0 - vf) exp(-t / tau)        ic: vf = v0 + i ro, tau = ro c (ro = 0: v0 + (i / c) t)
-                                                   rc: vf = vtop,      tau = r c
+        v(t) = vf + (v0 - vf) exp(-t / tau)        ic: vf = v0 + i ro, tau = ro cs (ro = 0: v0 + (i / cs) t)
+                                                   rc: vf = vtop,      tau = r cs
 
     The output is the sampled voltage itself. The loop locks where it equals the gm stage's reference, so the
     lock level is gm.vref (set vth, the comparator threshold, to the same value) and the ramp has run
 
-        t_res = tau ln((vf - v0) / (vf - vref))    (ic, ro = 0: (vref - v0) c / i)
+        t_res = tau ln((vf - v0) / (vf - vref))    (ic, ro = 0: (vref - v0) cs / i)
 
     when it is sampled (Liao and Dai's t_res). The gain is the slope there, K = (vf - vref) / tau volts per second
-    of time error (i / c for an ideal source): Wu et al.'s K_SPD = K_slope / (2 pi f_ref) per rad of reference
+    of time error (i / cs for an ideal source): Wu et al.'s K_SPD = K_slope / (2 pi f_ref) per rad of reference
     phase, eq. 1. A larger vref - v0 buys a longer ramp and more source noise; it is a design choice, not a knob.
 
     A falling ramp (i < 0, or vtop < v0) is allowed: its gain is negative, so give the gm stage a negative gm.
@@ -35,42 +36,42 @@ The window (what happens far from lock)
     gating (Jin et al. add one) is modelled.
 
 Noise (all thermal, white from cycle to cycle because the ramp restarts from its reset every cycle)
-    The ramp node is an Ornstein-Uhlenbeck process: current noise of one-sided density S into c, discharged by the
-    node's resistance (time constant tau). At the sample, t after the start, its variance is
+    The ramp node is an Ornstein-Uhlenbeck process: current noise of one-sided density S into cs, discharged by
+    the node's resistance (time constant tau). At the sample, t after the start, its variance is
 
-        var(t) = kT/c exp(-2t/tau)  +  (S tau / (4 c^2)) (1 - exp(-2t/tau))
-                 `-- reset (rst) --'    `------- charging element (gamma) -------'
+        var(t) = kT/cs exp(-2t/tau)  +  (S tau / (4 cs^2)) (1 - exp(-2t/tau))
+                 `--- reset (rst) --'    `-------- charging element (gamma) -------'
 
-    rst     kT/c left on the ramp capacitor by its reset switch; it decays with the RC (for an ideal source it
-            stays kT/c). 1 on, 0 off.
+    rst     kT/cs left on cs by its reset switch; it decays with the RC (for an ideal source it stays kT/cs).
+            1 on, 0 off.
     gamma   the charging element: S = 4 k T gamma gsrc for the current source (gsrc its transconductance;
             ro is the slope of its I-V curve, not a resistor, and adds no noise of its own); S = 4 k T gamma / r for
-            the resistor (gamma = 1 for a resistor). For an ideal source the second term is 2 k T gamma gsrc t / c^2
+            the resistor (gamma = 1 for a resistor). For an ideal source the second term is 2 k T gamma gsrc t / cs^2
             (gsrc = 2 i / V_eff for a MOS in saturation). For the RC with gamma = 1 the two terms add to exactly
-            kT/c at every t (equipartition; Liu et al., eq. 24).
-    ktc     kT/C of the sampling stages (1 on, 0 off). Both switches open between two capacitors that are otherwise
-            floating (for the tap: r or ro much larger than the switch resistance), so the charge on the pair is
-            fixed and the switch's noise only drives their difference, whose variance is kT over the two in series:
-              sampling   a switch taps cs off the ramp node (c includes cs): kT/cs - kT/c on cs. For the RC this
-                         brings the sample to exactly kT/cs, the equilibrium value.
-              sharing    cq then shares with ch: lam kT/ch on ch, lam = cq / (cq + ch); referred to the sample
-                         (it enters after the factor lam) kT (1/cq + 1/ch), the series capacitance's kT/C.
+            kT/cs at every t (equipartition; Liu et al., eq. 24).
+            Stopping the charge at the divider edge (the source switched off, or the switch in series with the
+            resistor opened) adds no kT/C of its own: it freezes the ramp's noise, which var(t) already holds.
+    ktc     kT/C of the charge-sharing switch (1 on, 0 off; only with ch > 0). It opens between cs and ch, which
+            are otherwise floating, so the charge on the pair is fixed and the switch's noise only drives their
+            difference, whose variance is kT over the two in series. Its share on ch is lam kT/ch,
+            lam = cs / (cs + ch); referred to the sample (it enters after the factor lam) it is kT (1/cs + 1/ch),
+            set by the smaller capacitor: about kT/ch when ch << cs, about kT/cs (on top of the sample's own
+            kT/cs) when ch >> cs. For the RC with gamma = 1 the hold settles to exactly kT/ch (equipartition).
     The time-domain noise is var / K^2: for the ideal source kT/(i SR) + 2 k T gamma gsrc t_res / i^2.
     Not modelled: flicker noise of the source (it would move the slope slowly), charge injection and clock
     feedthrough (a constant offset), the source's turn-on transient, hold droop and leakage, comparator noise.
 
-Sampling and hold
-    cs      0: the ramp capacitor holds the sample itself (the charging stops at the sample edge: Liao and Dai,
-            Jin et al.). > 0: a switch samples the ramp onto cs (Wu et al.'s CS1); count cs in c, since it
-            loads the ramp while it tracks.
-    ch      0: the sample is the output. > 0: once per cycle the sample (on cq = cs, or c when cs = 0) shares its
-            charge with the hold capacitor ch, which drives the gm stage:
-                v[k] = lam * sample[k] + (1 - lam) * v[k-1],    lam = cq / (cq + ch)
+Sampling and hold (two capacitors)
+    cs      the sampling capacitor: the ramp charges it and the divider edge stops the charging, so it holds the
+            sample (Mercandelli et al.'s C1, Wu et al.'s and Liu et al.'s CS1, Jin et al.'s C_CHG, Liao and Dai's
+            sampling capacitor). Count everything on that node while it charges.
+    ch      the hold capacitor. 0: none, the gm stage reads cs (Liao and Dai). > 0: once per cycle cs shares its
+            charge with ch, which drives the gm stage:
+                v[k] = lam * sample[k] + (1 - lam) * v[k-1],    lam = cs / (cs + ch)
             a first-order IIR in the loop (Wu et al., eq. 5, without its half-cycle delay, which would cost
-            180 f_c / f_ref degrees of phase margin; Jin et al.: 1 pF into 0.17 pF). With cs = 0 the charging
-            must have stopped at the sample edge (an RC ramp with its resistor switched off). The linear model
-            includes the IIR. Mercandelli et al.'s type-I loop shares C1 into the loop-filter capacitor C2 the same
-            way (250 fF into 750 fF).
+            180 f_c / f_ref degrees of phase margin; Wu et al.: CS1 = CS2 = 200 fF; Jin et al.: 1 pF into 0.17 pF).
+            Mercandelli et al.'s type-I loop shares C1 into the loop-filter capacitor C2 the same way (250 fF into
+            750 fF). The linear model includes the IIR.
 
 Comparator
     e is the sign of this cycle's sample against vth (before the charge sharing): +1 when the divider edge is late
@@ -82,16 +83,16 @@ Parameters
     i       ic: ramp current (A); negative for a discharge.
     ro      ic: output resistance of the current source (ohm); 0 = ideal (a straight ramp).
     r       rc: charging resistor (ohm).
-    c       ramp capacitance (F), everything on the ramp node while it charges.
+    cs      sampling capacitor (F): the ramp charges it and it holds the sample.
     v0      reset (start) level of the ramp (V).
     vtop    ic: the level where the source stops (compliance); rc: the supply the resistor charges toward (V).
     win     the fraction of the reference period the ramp runs before its reset (0 < win <= 1).
-    cs, ch  sampling and hold capacitors (F), see above.
+    ch      hold capacitor (F); 0 = none.
     vth     comparator threshold for e (V): set it to gm.vref.
     gsrc    ic: transconductance of the current source (S), for its noise.
     gamma   excess noise factor of the charging element; 0 = noiseless.
-    rst     1: kT/c of the ramp reset; 0: off.
-    ktc     1: kT/C of the sampling and hold stages (only with cs or ch > 0); 0: off.
+    rst     1: kT/cs of the ramp reset; 0: off.
+    ktc     1: kT/C of the charge sharing into ch (only with ch > 0); 0: off.
     temp    temperature (K).
 
 Inputs
@@ -104,20 +105,20 @@ Outputs
 
 State kept between cycles
     vh      the hold capacitor's voltage (with ch > 0).
-    zs, zr, zq, zh   one standard-normal draw per cycle for the source, reset, sampling and sharing noise, or
-            None when that source is off. All four are always drawn, in this order, so switching one off leaves
-            every other block's random numbers unchanged.
+    zs, zr, zh   one standard-normal draw per cycle for the source, reset and sharing noise, or None when that
+            source is off. All three are always drawn, in this order, so switching one off leaves every other
+            block's random numbers unchanged.
 
 Per-cycle variables in step()
     dt      time from the ramp's start to the sample, (div - ref) mod T (s).
-    vq      this cycle's sample, before the charge sharing (V).
+    v       this cycle's sample on cs, before the charge sharing (V).
 """
 import math
 
 inputs = {"ref": "time", "div": "time"}
 outputs = {"v": "voltage", "e": "digital"}
-params = {"shape": "ic", "i": 5e-4, "ro": 0.0, "r": 1e3, "c": 1e-12, "v0": 0.2, "vtop": 1.0,
-          "win": 0.5, "cs": 0.0, "ch": 0.0, "vth": 0.5,
+params = {"shape": "ic", "i": 5e-4, "ro": 0.0, "r": 1e3, "cs": 1e-12, "v0": 0.2, "vtop": 1.0,
+          "win": 0.5, "ch": 0.0, "vth": 0.5,
           "gsrc": 5e-3, "gamma": 1.0, "rst": 1, "ktc": 1, "temp": 300.0}
 noise = {"gamma": 0.0, "rst": 0, "ktc": 0}      # value that turns each noise source off (Contributions)
 
@@ -128,19 +129,19 @@ def reset(b):
     shape = str(b.shape).strip().lower()
     if shape not in ("ic", "rc"):
         raise ValueError(f"slope_spd: shape must be 'ic' or 'rc', not {b.shape!r}")
-    if not b.c > 0:
-        raise ValueError("slope_spd: need c > 0")
-    if b.ro < 0 or b.gsrc < 0 or b.gamma < 0 or b.ch < 0 or not 0 <= b.cs < b.c or not b.temp > 0:
-        raise ValueError("slope_spd: need ro, gsrc, gamma, ch >= 0, 0 <= cs < c (c includes cs) and temp > 0")
+    if not b.cs > 0:
+        raise ValueError("slope_spd: need cs > 0")
+    if b.ro < 0 or b.gsrc < 0 or b.gamma < 0 or b.ch < 0 or not b.temp > 0:
+        raise ValueError("slope_spd: need ro, gsrc, gamma, ch >= 0 and temp > 0")
     if not 0 < b.win <= 1:
         raise ValueError("slope_spd: need 0 < win <= 1")
     b.ic = shape == "ic"
     if b.ic:
         if b.i == 0:
             raise ValueError("slope_spd: need i != 0")
-        b.tau = b.ro * b.c if b.ro > 0 else 0.0            # 0: ideal source, straight ramp
+        b.tau = b.ro * b.cs if b.ro > 0 else 0.0            # 0: ideal source, straight ramp
         b.vf = b.v0 + b.i * b.ro if b.ro > 0 else math.copysign(math.inf, b.i)
-        b.sr = b.i / b.c
+        b.sr = b.i / b.cs
         b.g = b.gsrc                                        # noise conductance: S = 4 k T gamma g
         if (b.vtop - b.v0) * b.i <= 0:
             raise ValueError("slope_spd: vtop must lie on the side the current drives the ramp (above v0 for i > 0)")
@@ -153,26 +154,23 @@ def reset(b):
     else:
         if not b.r > 0 or b.vtop == b.v0:
             raise ValueError("slope_spd: rc needs r > 0 and vtop != v0")
-        b.tau, b.vf, b.g, b.t_end = b.r * b.c, b.vtop, 1.0 / b.r, math.inf
+        b.tau, b.vf, b.g, b.t_end = b.r * b.cs, b.vtop, 1.0 / b.r, math.inf
     b.s = 1.0 if (b.vtop > b.v0) else -1.0                  # rising or falling ramp
 
     kT = KB * b.temp
-    b.var_r = kT / b.c if b.rst else 0.0                    # reset kT/c at the start of the ramp
-    b.kq = kT * b.gamma * b.g / b.c ** 2 if b.gamma > 0 else 0.0     # S / (4 c^2): source noise, V^2/s
-    b.cq = b.cs if b.cs > 0 else b.c                        # the capacitor that carries the sample
-    b.lam = b.cq / (b.cq + b.ch) if b.ch > 0 else 1.0
-    # kT over the two capacitors in series drives their difference; this is its share on the one that is kept
-    sig_q = math.sqrt(kT * (1 / b.cs - 1 / b.c)) if (b.cs > 0 and b.ktc) else 0.0      # cs tapped off c
-    sig_h = math.sqrt(b.lam * kT / b.ch) if (b.ch > 0 and b.ktc) else 0.0             # cq shared into ch
+    b.var_r = kT / b.cs if b.rst else 0.0                   # reset kT/cs at the start of the ramp
+    b.kq = kT * b.gamma * b.g / b.cs ** 2 if b.gamma > 0 else 0.0    # S / (4 cs^2): source noise, V^2/s
+    b.lam = b.cs / (b.cs + b.ch) if b.ch > 0 else 1.0
+    # kT over cs and ch in series drives their difference; lam kT/ch is its share on ch
+    sig_h = math.sqrt(b.lam * kT / b.ch) if (b.ch > 0 and b.ktc) else 0.0
     b.vh = b.vth
 
-    # all four are drawn, so the random stream of every other block is the same with a source on or off; only the
+    # all three are drawn, so the random stream of every other block is the same with a source on or off; only the
     # lists of the sources that are on are kept
     rng, n = b.sim.rng, b.sim.n
-    zs, zr, zq, zh = (rng.standard_normal(n) for _ in range(4))
+    zs, zr, zh = (rng.standard_normal(n) for _ in range(3))
     b.zs = zs.tolist() if b.kq > 0 else None
     b.zr = zr.tolist() if b.var_r > 0 else None
-    b.zq = (zq * sig_q).tolist() if sig_q > 0 else None
     b.zh = (zh * sig_h).tolist() if sig_h > 0 else None
 
 
@@ -194,10 +192,8 @@ def step(b, ref, div):
             v += math.sqrt(var_r) * b.zr[k]
         if b.zs is not None:
             v += math.sqrt(var_s) * b.zs[k]
-    else:                                                  # in reset: the start level and its kT/c
+    else:                                                  # in reset: the start level and its kT/cs
         v = b.v0 + (math.sqrt(b.var_r) * b.zr[k] if b.zr is not None else 0.0)
-    if b.zq is not None:
-        v += b.zq[k]                                       # kT/cs of the sampling switch
     e = 1 if (v - b.vth) * b.s >= 0 else -1
     if b.lam < 1.0:
         b.vh = b.lam * v + (1.0 - b.lam) * b.vh + (b.zh[k] if b.zh is not None else 0.0)

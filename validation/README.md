@@ -73,6 +73,22 @@ oscillator is read off the chip's own far-out marker. Open: F11 shows an INL-ind
 6.2 GHz that is not a line of the code sequence. Fixes made after first runs (read-out, F9's hand value, and
 one extra cycle of delay in the F11/F12 hand loops, which had made F12's -3 dB look 11 % low) are in each docstring.
 
+### F13: the slope sampling PD in three published loops
+
+`f13_slope_papers.py` (about 1 min) puts `blocks/slope_spd.py` into loops from three papers in the Dropbox folder. The block has one sampling capacitor `cs`, which the ramp charges and which holds the sample, and one hold capacitor `ch`. The tolerances were fixed before the first run; there was no fitting. Fixture: `blocks/ref_fstep.py`, a reference with a frequency step.
+
+| | Loop | Check | PLLSim | Hand / paper | |
+|---|---|---|---|---|---|
+| M | Mercandelli et al., JSSC 2022: type I, I/C, cs = 250 fF into ch = 750 fF | M1 crossover | 5.57 MHz | paper 5.77 MHz (15 %) | pass |
+| | | M2 kT/C jitter, 10 kHz – 100 MHz | 2.59 fs | 2.58 fs (10 %) | pass |
+| | | M3 input-referred jitter per sample | 13.10 fs | 13.02 fs (5 %); paper Fig. 14: whole SPD < 20 fs | pass |
+| W | Wu et al., JSSC 2019: type II, RC, cs = ch = 200 fF (V6 loop) | W1 SPD floor in band, reference-referred | −169.81 dBc/Hz | 3kT/200 fF −169.91 (1 dB); paper < −170 for kT/CS1 (−174.7) | pass |
+| Y | Yang et al., TCAS-I 2025, Sec. II: type II, 5 GV/s over 200 ps, lock at 0.3 V, 2 MHz | Y1 designed loop | 2.00 MHz, 59.9° | 2 MHz, 60° | pass |
+| | | Y2 rail hit after 16 frequency/phase steps on two designs (2 MHz as crossover / as −3 dB): linear vs timestamp | agree in all 32 | | pass |
+| | | Y3 true cycle slips | none | | pass |
+
+7 of 7 pass. With 2 MHz read as the crossover, the rail is reached at 3.4·f_BW when the divider runs early (60 ps margin) and 7.9·f_BW when it runs late (140 ps). Read as the closed-loop −3 dB, it is 2.4 and 5.7·f_BW. The paper's rule of thumb is "slip at 2·f_BW"; their loop components are not given. Details are in the script's docstring and in `docs/PLLSim_guide.md` §5.8.
+
 ### Journal round (V9j–V12j)
 
 The same chips rebuilt from their JSSC versions (in the RF Digital / RF Analog PLL folders), which publish

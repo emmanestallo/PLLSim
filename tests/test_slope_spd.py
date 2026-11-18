@@ -7,9 +7,10 @@ A. The block alone: the ramp (ideal I/C, I/C with output resistance, RC) against
 B. Noise: the per-cycle variance of each source (Monte Carlo of the block) against the Ornstein-Uhlenbeck closed
    form, and the closed form against an Euler-Maruyama simulation of C dv/dt = I(v) + i_n from the circuit equation
    alone (white i_n of one-sided density S, so var(dQ) = S/2 dt). For an RC with gamma = 1 the variance is kT/C at
-   every t (equipartition): this pins the one-sided/two-sided convention. The sampling switch and the charge
-   sharing are checked against an Euler-Maruyama simulation of a noisy switch between two floating capacitors
-   (unequal ones: 0.8 pF / 0.2 pF, 1 pF / 0.17 pF, 0.2 pF / 1 pF), and an RC sampled onto cs against equilibrium.
+   every t (equipartition): this pins the one-sided/two-sided convention. The charge sharing of the sampling
+   capacitor cs into the hold capacitor ch is checked against an Euler-Maruyama simulation of a noisy switch
+   between two floating capacitors, with either one the smaller (1 pF into 0.17 pF, 0.2 pF into 1 pF), and the
+   hold of an RC ramp against equipartition (kT/ch).
 C. Published equations:
    - Liao and Dai, JSSC 56(3) 2021: eq. (6), the ramp of a current source with output resistance; eq. (1), the
      gain beta = (I/C) / (2 pi f_vco) = 0.02 and 1 GV/s; eq. (3), the form of the in-band sampler noise. Eq. (2)-(3)
@@ -68,18 +69,18 @@ def sample(b, dt, k=0):
 def closed_ramp(p, t):
     """v(t) from the circuit, written out independently of the block."""
     if p["shape"] == "rc":
-        tau, vf = p["r"] * p["c"], p["vtop"]
+        tau, vf = p["r"] * p["cs"], p["vtop"]
     elif p.get("ro", 0) > 0:
-        tau, vf = p["ro"] * p["c"], p["v0"] + p["i"] * p["ro"]
+        tau, vf = p["ro"] * p["cs"], p["v0"] + p["i"] * p["ro"]
     else:
-        return p["v0"] + p["i"] / p["c"] * t
+        return p["v0"] + p["i"] / p["cs"] * t
     return vf + (p["v0"] - vf) * np.exp(-t / tau)
 
 
 def euler_maruyama(p, times, trials=100_000, steps=600, seed=7):
     """var of v(t) at `times` from C dv = I(v) dt + dQ, dQ white with var (S/2) dt, the reset kT/C at t = 0."""
     rng = np.random.default_rng(seed)
-    c, g = p["c"], (1 / p["r"] if p["shape"] == "rc" else p["gsrc"])
+    c, g = p["cs"], (1 / p["r"] if p["shape"] == "rc" else p["gsrc"])
     S = 4 * kT * p["gamma"] * g                                   # one-sided current-noise density (A^2/Hz)
     v = p["v0"] + rng.standard_normal(trials) * math.sqrt(kT / c) * (1 if p["rst"] else 0)
     tmax = max(times)
@@ -108,17 +109,17 @@ class Checks:
         print(f"{'PASS' if good else 'FAIL'}  {name:70s} {detail}")
 
 
-def slope_params(kind, K, vref=0.5, c=1e-12, **extra):
-    """slope_spd parameters with slope K (V/s) where the sample is vref."""
+def slope_params(kind, K, vref=0.5, cs=1e-12, **extra):
+    """slope_spd parameters with slope K (V/s) where the sample is vref, on the sampling capacitor cs."""
     v0, vtop = 0.25, 1.0
     if kind == "ic":
-        p = dict(shape="ic", i=K * c, ro=0.0)
+        p = dict(shape="ic", i=K * cs, ro=0.0)
     elif kind == "ic_ro":
-        ro = 3e3                                                   # vf - vref = K ro c
-        p = dict(shape="ic", ro=ro, i=(K * ro * c + vref - v0) / ro)
+        ro = 3e3                                                   # vf - vref = K ro cs
+        p = dict(shape="ic", ro=ro, i=(K * ro * cs + vref - v0) / ro)
     else:
-        p = dict(shape="rc", r=(vtop - vref) / (K * c))
-    p.update(c=c, v0=v0, vtop=vtop, vth=vref, gsrc=2 * p.get("i", 5e-4) / 0.2)
+        p = dict(shape="rc", r=(vtop - vref) / (K * cs))
+    p.update(cs=cs, v0=v0, vtop=vtop, vth=vref, gsrc=2 * p.get("i", 5e-4) / 0.2)
     p.update(extra)
     return block_params(TYP, p)
 
@@ -163,17 +164,17 @@ def main():
        and sample(bf, tl - 1e-12)[1] == -1 and sample(bf, tl + 1e-12)[0] < 0.5)
     # charge sharing: step response of the held voltage is 1 - (1 - lam)^(k+1)  (Wu eq. 5 without z^-0.5)
     for cq, ch in ((1e-12, 0.17e-12), (0.2e-12, 0.2e-12)):
-        pc = dict(p, ch=ch, cs=0.0 if cq == 1e-12 else cq)
+        pc = slope_params("ic", K, cs=cq, ch=ch, **QUIET)
         bc = make(**pc)
         lam = cq / (cq + ch)
         L = slope_lock(pc, 0.5, FREF)
         dv = 1e-3
         y = np.array([sample(bc, L["t_res"] + dv / K, k)[0] - 0.5 for k in range(12)]) / dv
         want = 1 - (1 - lam) ** (np.arange(12) + 1)
-        ck(f"charge sharing cq = {cq * 1e15:.0f} fF into ch = {ch * 1e15:.0f} fF: step = 1 - (1 - lam)^(k+1)",
+        ck(f"charge sharing cs = {cq * 1e15:.0f} fF into ch = {ch * 1e15:.0f} fF: step = 1 - (1 - lam)^(k+1)",
            np.max(np.abs(y - want)) < 1e-6, f"lam = {lam:.4f} (Jin: 1 pF / 0.17 pF; Wu: CS1 = CS2)")
     s1, s2 = Sim(fref=FREF, cycles=1000, seed=5), Sim(fref=FREF, cycles=1000, seed=5)
-    for s_, q in ((s1, QUIET), (s2, dict(gamma=1.0, rst=1, ktc=1, cs=0.2e-12, ch=0.2e-12))):
+    for s_, q in ((s1, QUIET), (s2, dict(gamma=1.0, rst=1, ktc=1, ch=0.2e-12))):
         bb = SimpleNamespace(**block_params(TYP, q))
         bb.sim = s_
         TYP.reset(bb)
@@ -213,9 +214,9 @@ def main():
     p = slope_params("rc", K, gamma=1.0, rst=1, ktc=0)
     tot = [sum(slope_lock(p, v, FREF)["noise"].values()) for v in (0.3, 0.5, 0.9)]
     ck("rc, gamma = 1: reset + resistor = kT/C at every sample level (equipartition)",
-       max(abs(t / (kT / p["c"]) - 1) for t in tot) < 1e-12, f"{tot[0]:.4e} V^2 = kT/C")
-    # sampling and charge sharing, from the circuit: a switch between two capacitors that are otherwise floating
-    # (the ramp node's source is a current source, i.e. open for noise), its thermal current between them
+       max(abs(t / (kT / p["cs"]) - 1) for t in tot) < 1e-12, f"{tot[0]:.4e} V^2 = kT/C")
+    # charge sharing, from the circuit: a switch between cs and ch, which are otherwise floating (the charging
+    # has stopped at the sample edge), its thermal current between them
     def em_switch(ca, cb, rsw=300.0, trials=100_000, seed=11):
         """Variance left on cb after a switch rsw between ca and cb, both starting noiseless, has settled."""
         rng = np.random.default_rng(seed)
@@ -233,40 +234,35 @@ def main():
         b = make(n=n, **p)
         x = np.array([sample(b, L["t_res"], k)[0] for k in range(n)]) - 0.5
         return x[2000:].var(), L
-    c_, cs_, ch1, ch2 = 1e-12, 0.2e-12, 0.17e-12, 1e-12
-    em_tap = em_switch(c_ - cs_, cs_)                               # cs tapped off the ramp node (c includes cs)
-    p = slope_params("ic", K, c=c_, gamma=0.0, rst=0, ktc=1, cs=cs_)
-    v, _ = held_var(p)
-    ck("sampling switch: block's kT on cs vs the circuit (Euler-Maruyama)", abs(v / em_tap - 1) < 0.03,
-       f"{v:.4e} vs {em_tap:.4e} V^2 (kT/cs = {kT / cs_:.3e}, kT/cs - kT/c = {kT / cs_ - kT / c_:.3e})")
-    em_sh = em_switch(c_, ch1)                                      # Jin: 1 pF ramp capacitor into 0.17 pF
-    p = slope_params("ic", K, c=c_, gamma=0.0, rst=0, ktc=1, ch=ch1)
-    v, L = held_var(p)
-    lam = L["lam"]
-    got = v * (1 - (1 - lam) ** 2)                                  # the held voltage is AR(1): undo it
-    ck("charge sharing 1 pF into 0.17 pF: block's per-cycle noise on ch vs the circuit", abs(got / em_sh - 1) < 0.04,
-       f"{got:.4e} vs {em_sh:.4e} V^2 (lam kT/ch = {lam * kT / ch1:.3e}; kT/(cq+ch) would be {kT / (c_ + ch1):.3e})")
-    em_sh2 = em_switch(cs_, ch2)                                    # 0.2 pF sample into a 1 pF hold
-    p = slope_params("rc", K, c=c_, gamma=0.0, rst=0, ktc=1, cs=cs_, ch=ch2)
-    v, L = held_var(p)
-    lam = L["lam"]
-    want = (lam ** 2 * em_tap + em_sh2) / (1 - (1 - lam) ** 2)
-    ck("sampling 0.2 pF + sharing into 1 pF: held variance vs the circuit values through the AR(1)",
-       abs(v / want - 1) < 4 * math.sqrt(2 / (200_000 * lam / (2 - lam))), f"{v:.4e} vs {want:.4e} V^2, lam = {lam:.3f}")
-    ck("linear model's sampler term = sampling + sharing referred through lam (circuit values)",
-       abs(L["noise"]["sampler"] / (em_tap + em_sh2 / lam ** 2) - 1) < 0.03,
-       f"{L['noise']['sampler']:.4e} vs {em_tap + em_sh2 / lam ** 2:.4e} V^2")
-    p = slope_params("rc", K, c=c_, gamma=1.0, rst=1, ktc=1, cs=cs_)
-    v, _ = held_var(p)
-    ck("RC ramp sampled onto cs: total = kT/cs (equilibrium on the sampled node)", abs(v / (kT / cs_) - 1) < 4 * math.sqrt(2 / 198_000),
-       f"{v:.4e} vs {kT / cs_:.4e} V^2")
+    def ar1_tol(lam, n=198_000):
+        """4 sigma of a variance estimated from n samples of an AR(1) with pole 1 - lam."""
+        r = 1 - lam
+        return 4 * math.sqrt(2 * (1 + r * r) / ((1 - r * r) * n))
+    # the switch noise is kT over cs and ch in series, so the smaller capacitor sets it: test either one smaller
+    for cs_, ch_, kind, who in ((1e-12, 0.17e-12, "ic", "Jin: ch the smaller"), (0.2e-12, 1e-12, "rc", "cs the smaller")):
+        em_sh = em_switch(cs_, ch_)
+        p = slope_params(kind, K, cs=cs_, gamma=0.0, rst=0, ktc=1, ch=ch_)
+        v, L = held_var(p)
+        lam = L["lam"]
+        got = v * (1 - (1 - lam) ** 2)                              # the held voltage is AR(1): undo it
+        ck(f"sharing {cs_ * 1e12:g} pF into {ch_ * 1e12:g} pF: per-cycle noise on ch vs the circuit ({who})",
+           abs(got / em_sh - 1) < 0.04, f"{got:.4e} vs {em_sh:.4e} V^2 (lam kT/ch = {lam * kT / ch_:.3e}; "
+           f"kT/(cs+ch) would be {kT / (cs_ + ch_):.3e})")
+        ck(f"  linear model's sampler term = circuit / lam^2 = kT/C_series ({cs_ * 1e12:g} pF, {ch_ * 1e12:g} pF)",
+           abs(L["noise"]["sampler"] / (em_sh / lam ** 2) - 1) < 0.04,
+           f"{L['noise']['sampler']:.4e} vs {em_sh / lam ** 2:.4e} V^2 (kT/min = {kT / min(cs_, ch_):.3e})")
+    for cs_, ch_ in ((0.2e-12, 1e-12), (1e-12, 0.17e-12)):
+        p = slope_params("rc", K, cs=cs_, gamma=1.0, rst=1, ktc=1, ch=ch_)
+        v, L = held_var(p)
+        ck(f"RC ramp on {cs_ * 1e12:g} pF shared into {ch_ * 1e12:g} pF: the hold settles to kT/ch (equipartition)",
+           abs(v / (kT / ch_) - 1) < ar1_tol(L["lam"]), f"{v:.4e} vs {kT / ch_:.4e} V^2 (tol {ar1_tol(L['lam']) * 100:.1f} %)")
 
     # ---------------------------------------------------------------- C. published equations
     print("C. published equations")
     # Liao and Dai eq. (6): discharge through a source with output resistance Rs: V(t) = (V0 + Is Rs) e^(-t/tau) - Is Rs.
     # Their Is is the current at V = 0; the block's i is the current at the start, Is + V0 / Rs.
     Is, Cs, Rs, V0 = 0.5e-3, 500e-15, 20e3, 0.9
-    pl = block_params(TYP, dict(shape="ic", i=-(Is + V0 / Rs), ro=Rs, c=Cs, v0=V0, vtop=0.1, vth=0.5, **QUIET))
+    pl = block_params(TYP, dict(shape="ic", i=-(Is + V0 / Rs), ro=Rs, cs=Cs, v0=V0, vtop=0.1, vth=0.5, **QUIET))
     bl = make(**pl)
     ts = np.array([10e-12, 100e-12, 300e-12, 600e-12])
     got = np.array([sample(bl, t)[0] for t in ts])
@@ -274,7 +270,7 @@ def main():
     ck("Liao & Dai eq. (6): ramp of a current source with output resistance", np.max(np.abs(got - want)) < 1e-9,
        f"max err {np.max(np.abs(got - want)):.1e} V")
     # eq. (1): beta = (Is / Cs) / (2 pi f_vco): 0.5 mA, 500 fF, 8 GHz -> 1 GV/s and 0.02
-    pi_ = block_params(TYP, dict(shape="ic", i=0.5e-3, c=500e-15, v0=0.2, vtop=1.0, vth=0.5))
+    pi_ = block_params(TYP, dict(shape="ic", i=0.5e-3, cs=500e-15, v0=0.2, vtop=1.0, vth=0.5))
     amp, _, _, noise, lam = pd_model("slope_spd", pi_, 100e6, 0.5)
     m = SamplingPLL(100e6, 80, "rs", amp, 1e-3, 0.0, dict(r=1e3, c1=1e-9, c2=1e-11), 1e8, pd_noise=noise)
     ck("Liao & Dai eq. (1): S = 1 GV/s, beta = Is / Cs / (2 pi f_vco) = 0.0199 V/rad",
@@ -282,7 +278,7 @@ def main():
        f"beta = {m.kpd:.5f}")
     # eq. (3): in-band level of the sampler = kT C w^2 / (I^2 fref) (1 + X gamma gm t_res / C): X = 2 here, 4 printed
     for gm_s, tres in ((5e-3, 62.5e-12), (5e-3, 0.3e-9)):
-        pq = block_params(TYP, dict(shape="ic", i=0.5e-3, c=500e-15, v0=0.5 - 1e9 * tres, vtop=1.0, vth=0.5,
+        pq = block_params(TYP, dict(shape="ic", i=0.5e-3, cs=500e-15, v0=0.5 - 1e9 * tres, vtop=1.0, vth=0.5,
                                     gsrc=gm_s, gamma=1.0, rst=1, ktc=0))
         amp, _, _, noise, _ = pd_model("slope_spd", pq, 100e6, 0.5)
         m = SamplingPLL(100e6, 80, "rs", amp, 1e-3, 0.0, dict(r=1e3, c1=1e-9, c2=1e-11), 1e8, pd_noise=noise)
@@ -296,7 +292,7 @@ def main():
            f"{10 * math.log10(L4):.2f} (+{10 * math.log10(L4 / L2):.2f} dB)")
     # Liu et al. eq. (1)-(2), (24)-(25): RC discharge from VDD toward 0, sampled at V_SAMP0
     VDD, R, Ct, Vs = 0.9, 2e3, 400e-15, 0.45
-    pr = block_params(TYP, dict(shape="rc", r=R, c=Ct, v0=VDD, vtop=0.0, vth=Vs, gamma=1.0, rst=1, ktc=0))
+    pr = block_params(TYP, dict(shape="rc", r=R, cs=Ct, v0=VDD, vtop=0.0, vth=Vs, gamma=1.0, rst=1, ktc=0))
     br = make(**dict(pr, **QUIET))
     ts = np.array([50e-12, 300e-12, 900e-12])
     ck("Liu eq. (1): V_RC(t) = VDD exp(-t / RC)", np.max(np.abs(np.array([sample(br, t)[0] for t in ts])
@@ -310,17 +306,20 @@ def main():
        f"{math.sqrt(v2) / abs(L['K']) * 1e15:.1f} fs rms")
     # Wu et al. eq. (1): K_SPD = K_slope / (2 pi fref) = 48 / (2 pi) for 104 MHz and 5 GV/s (RC ramp)
     fw = 104e6
-    pw = block_params(TYP, dict(shape="rc", r=(1.0 - 0.5) / (5e9 * 1e-12), c=1e-12, v0=0.1, vtop=1.0, vth=0.5))
+    pw = block_params(TYP, dict(shape="rc", r=(1.0 - 0.5) / (5e9 * 1e-12), cs=1e-12, v0=0.1, vtop=1.0, vth=0.5))
     amp_w, _, _, _, _ = pd_model("slope_spd", pw, fw, 0.5)
     ck("Wu eq. (1): K_SPD = K_slope / (2 pi fref) = 48 / (2 pi) V/rad", abs(amp_w / (5e9 / (2 * math.pi * fw)) - 1) < 1e-12
        and abs(amp_w / (48 / (2 * math.pi)) - 1) < 3e-3, f"{amp_w:.3f} V/rad (48 / 2 pi = {48 / (2 * math.pi):.3f})")
-    # Wu: 200 fF keeps the sampler floor below -170 dBc/Hz (reference phase): kT/CS1, and with the CS2 sharing
-    pw2 = dict(pw, cs=200e-15, ch=200e-15, gamma=0.0, rst=0, ktc=1)
-    Lw = slope_lock(pw2, 0.5, fw)
-    first = kT / 200e-15 / amp_w ** 2 / fw
-    both = Lw["noise"]["sampler"] / amp_w ** 2 / fw
-    ck("Wu: kT/CS1 with CS1 = 200 fF is below -170 dBc/Hz (reference phase)", 10 * math.log10(first) < -170,
-       f"{10 * math.log10(first):.1f} dBc/Hz; with the CS2 sharing term {10 * math.log10(both):.1f} dBc/Hz")
+    # Wu: 200 fF keeps the sampler floor below -170 dBc/Hz (reference phase). The RC ramp on CS1 = 200 fF (r for
+    # the same 5 GV/s) leaves kT/CS1 on it (equipartition); the CS2 sharing adds kT (1/CS1 + 1/CS2)
+    pw2 = block_params(TYP, dict(shape="rc", r=(1.0 - 0.5) / (5e9 * 200e-15), cs=200e-15, ch=200e-15, v0=0.1,
+                                 vtop=1.0, vth=0.5, gamma=1.0, rst=1, ktc=1))
+    amp_2, _, _, nw, _ = pd_model("slope_spd", pw2, fw, 0.5)
+    first = (nw["ramp source"] + nw["ramp reset"]) / amp_2 ** 2 / fw
+    both = sum(nw.values()) / amp_2 ** 2 / fw
+    ck("Wu: kT/CS1 with CS1 = 200 fF is below -170 dBc/Hz (reference phase)", 10 * math.log10(first) < -170
+       and abs(first * amp_2 ** 2 * fw / (kT / 200e-15) - 1) < 1e-12 and abs(amp_2 / amp_w - 1) < 1e-12,
+       f"{10 * math.log10(first):.1f} dBc/Hz; with the CS2 sharing {10 * math.log10(both):.1f} dBc/Hz")
 
     # ---------------------------------------------------------------- D. linear model
     print("D. linear model")

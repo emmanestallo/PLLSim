@@ -241,7 +241,7 @@ def fig_compare(res):
     ax[0].set_ylim(-170, -105)
     ax[0].legend(fontsize=8)
     ax[0].set_title("Total phase noise, equal small-signal PD gain", fontsize=9)
-    labels = ["reference", "VCO", "hold kT/C\n(sine: 10 pF)", "ramp current\nsource", "ramp reset\nkT/c (1 pF)", "deterministic"]
+    labels = ["reference", "VCO", "hold kT/C\n(sine: 10 pF)", "ramp current\nsource", "ramp reset\nkT/cs (1 pF)", "deterministic"]
     keys = {"rspll_frac": ["ref.pn_dbc only", "vco1.jitter only", "spd.cs only", "-", "-", DETERMINISTIC],
             "rspll_frac_slope": ["ref.pn_dbc only", "vco1.jitter only", "spd.ktc only", "spd.gamma only", "spd.rst only",
                                  DETERMINISTIC]}

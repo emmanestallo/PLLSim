@@ -201,15 +201,15 @@ def slope_lock(p, vref, fref=None):
 
     Returns {t_res, K, lam, noise}: the ramp's running time at the sample (s), the slope there (V/s), the
     charge-sharing factor, and the white noise per sample referred to the sampled voltage (V^2):
-      "ramp source"  charging element, S tau / (4 c^2) (1 - exp(-2 t / tau))  (ideal source: 2 k T gamma gsrc t / c^2)
-      "ramp reset"   kT/c exp(-2 t / tau)                                     (ideal source: kT/c)
-      "sampler"      kT/cs - kT/c for tapping cs off the ramp node, plus kT (1/cq + 1/ch) for the charge sharing
-                     (lam kT/ch on ch, entering after the factor lam)
+      "ramp source"  charging element, S tau / (4 cs^2) (1 - exp(-2 t / tau))  (ideal source: 2 k T gamma gsrc t / cs^2)
+      "ramp reset"   kT/cs exp(-2 t / tau)                                     (ideal source: kT/cs)
+      "sampler"      kT (1/cs + 1/ch), the charge sharing of cs into the hold capacitor ch (lam kT/ch on ch,
+                     entering after the factor lam); 0 without a hold capacitor
     The ramp is v(t) = vf + (v0 - vf) exp(-t / tau): see blocks/slope_spd.py. fref is needed only to check that
     the lock point is inside the ramp's window (before its reset at win / fref).
     """
     kT = KB * p["temp"]
-    c, v0, vtop = p["c"], p["v0"], p["vtop"]
+    c, v0, vtop = p["cs"], p["v0"], p["vtop"]
     if str(p["shape"]).strip().lower() == "ic":
         i, ro, g = p["i"], p["ro"], p["gsrc"]
         if ro > 0:
@@ -237,11 +237,8 @@ def slope_lock(p, vref, fref=None):
     if p["gamma"] > 0:
         src = 2 * kT * p["gamma"] * g * t / c ** 2 if tau == 0 else kT * p["gamma"] * g * tau * (1 - d) / c ** 2
     rst = kT / c * d if p["rst"] else 0.0
-    cq = p["cs"] if p["cs"] > 0 else c
-    lam = cq / (cq + p["ch"]) if p["ch"] > 0 else 1.0
-    smp = 0.0
-    if p["ktc"]:
-        smp = (kT * (1 / p["cs"] - 1 / c) if p["cs"] > 0 else 0.0) + (kT * (1 / cq + 1 / p["ch"]) if p["ch"] > 0 else 0.0)
+    lam = c / (c + p["ch"]) if p["ch"] > 0 else 1.0
+    smp = kT * (1 / c + 1 / p["ch"]) if (p["ktc"] and p["ch"] > 0) else 0.0
     return {"t_res": t, "K": K, "lam": lam, "noise": {"ramp source": src, "ramp reset": rst, "sampler": smp}}
 
 

@@ -3,13 +3,13 @@
 Same harness and criteria as tests/crosscheck.py (comparison A: VCO phase at kT; B: VCO-edge L(f) to 3 fref;
 every log-spaced group within |z| <= 4 of the estimator scatter), on the reference-sampling cases of tests/cases.py
 with the sine PD replaced by a slope_spd of the same slope at the lock point (K = 2 pi fref * amp, lock at
-gm.vref = 0.5 V from v0 = 0.25 V) and five sources: reference, VCO, the sampling stages' kT/C (`pd.ktc`), the ramp's
-charging element (`pd.gamma`) and the ramp's reset kT/c (`pd.rst`), against the linear model's "sampler", "ramp
+gm.vref = 0.5 V from v0 = 0.25 V) and five sources: reference, VCO, the charge sharing's kT/C (`pd.ktc`), the ramp's
+charging element (`pd.gamma`) and the ramp's reset kT/cs (`pd.rst`), against the linear model's "sampler", "ramp
 source" and "ramp reset" terms.
-  - ic_narrow_hold: ideal current source, 1 pF, a 0.17 pF hold capacitor sharing charge with it (Jin et al.):
-    the IIR is in the loop and the sharing kT/C is the sampler term.
-  - rc_wide_pulse: RC ramp (1 pF), sampled onto CS1 = 200 fF, no second stage: the reset kT/c decays with the RC
-    and the resistor fills it back up, the sampler term is kT/CS1.
+  - ic_narrow_hold: ideal current source on cs = 1 pF, shared into a 0.17 pF hold capacitor (Jin et al.): the
+    IIR is in the loop and the sharing kT/C (set by the smaller ch) is the sampler term.
+  - rc_wide_pulse: RC ramp on CS1 = 200 fF, shared into CS2 = 200 fF (Wu et al.): the reset kT/cs decays with
+    the RC and the resistor fills it back up; the sampler term is kT (1/CS1 + 1/CS2).
 
     python3 tests/slope_crosscheck.py [--na 500000] [--plots DIR]
 """
@@ -30,13 +30,14 @@ _diagram = cases.diagram
 
 
 CASES = {"ic_narrow_hold": ("ic", False, False, {"ch": 0.17e-12}),
-         "rc_wide_pulse": ("rc", True, True, {"cs": 0.2e-12})}
+         "rc_wide_pulse": ("rc", True, True, {"cs": 0.2e-12, "ch": 0.2e-12})}
 
 
 def slope_params(kind, K, extra):
-    c, v0, vtop, vref = 1e-12, 0.25, 1.0, 0.5
+    extra = dict(extra)
+    c, v0, vtop, vref = extra.pop("cs", 1e-12), 0.25, 1.0, 0.5
     p = {"shape": "ic", "i": K * c, "gsrc": 2 * K * c / 0.2} if kind == "ic" else {"shape": "rc", "r": (vtop - vref) / (K * c)}
-    p.update(c=c, v0=v0, vtop=vtop, vth=vref, gamma=1.0, rst=1, ktc=1, temp=300.0, **extra)
+    p.update(cs=c, v0=v0, vtop=vtop, vth=vref, gamma=1.0, rst=1, ktc=1, temp=300.0, **extra)
     return p
 
 
