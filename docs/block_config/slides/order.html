@@ -1,0 +1,14 @@
+<section id="order" class="blk">
+<div class="bhead in" style="--i:0"><div class="ttl"><p class="eyebrow">BASICS</p><h2>The order to set a loop up in</h2></div></div>
+<div class="steps in" style="--i:1">
+<div class="card"><p class="num">1 · TARGETS</p><p class="txt">fref, f_out, loop bandwidth, phase margin, jitter budget</p></div>
+<div class="card"><p class="num">2 · FREQUENCY PLAN</p><p class="txt">reference · dsm (N = n_int + frac) · divider</p></div>
+<div class="card"><p class="num">3 · DETECTOR GAIN</p><p class="txt">spd, slope_spd or bbpd: volts (or ±1) per second of time error</p></div>
+<div class="card"><p class="num">4 · LOOP</p><p class="txt">gm · loop_filter (R, C1, C2) · KVCO: crossover and margin</p></div>
+<div class="card"><p class="num">5 · NOISE</p><p class="txt">pn_dbc, oscillator jitter, kT/C, ramp source</p></div>
+<div class="card"><p class="num">6 · FRACTIONAL-N</p><p class="txt">dtc (fsr, gain) · lms (step sizes, start)</p></div>
+<div class="card"><p class="num">7 · CHECK</p><p class="txt">linear overlay (fc, PM), METRICS, noise components, spurs</p></div>
+<div class="card note"><p class="num">THE LOOP GAIN</p><p class="txt mono">L(s) = K·gm·Z(s)·KVCO / (f0·s)</p></div>
+</div><div class="rules in" style="--i:2"><div class="rule"><p class="t">Crossover, first order</p><p class="d">fc ≈ K·gm·R·C1/(C1+C2)·KVCO / (2π·f0)   rspll_frac: 3.27 MHz by hand, 3.089 MHz linear model</p></div></div>
+<aside>K is the detector&#x27;s slope in volts per second of time error, Z(s) the loop filter&#x27;s impedance, and KVCO/(f0 s) turns a frequency change into a time error at the divider. The hand crossover ignores the C2 pole and the hold; it reads 6 % above the linear model for rspll_frac.</aside>
+</section>

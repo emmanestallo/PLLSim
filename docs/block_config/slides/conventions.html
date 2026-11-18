@@ -1,0 +1,10 @@
+<section id="conventions" class="blk">
+<div class="bhead in" style="--i:0"><div class="ttl"><p class="eyebrow">BASICS</p><h2>How parameters work</h2></div></div>
+<div class="grid2 in" style="--i:1">
+<div class="callout"><p class="t">A block is one file</p><p class="d">blocks/&lt;type&gt;.py. Its <b>params</b> dict gives every name and its default. A diagram stores only the values you change (examples/*.json, "params").</p></div>
+<div class="callout"><p class="t">SI units</p><p class="d">s, Hz, V, A, F, Ω, K; phase noise in dBc/Hz. The GUI takes suffixes f p n u m k meg g t: <span class="mono">190p</span>, <span class="mono">150meg</span>. <b>M is milli</b>.</p></div>
+<div class="callout"><p class="t">Noise switches</p><p class="d">Each block's <b>noise</b> dict lists its noise parameters and the value that turns each off (vco jitter 0, reference pn_dbc −400). Every run re-runs once per entry for the noise components.</p></div>
+<div class="callout"><p class="t">Help in the GUI</p><p class="d">Hover a block or a library entry for its docstring; <span class="mono">{ }</span> opens its code. Click a block to edit its parameters in the sidebar.</p></div>
+</div>
+<aside>Parameters are plain Python values in the block file&#x27;s params dict. The GUI&#x27;s parser follows SPICE: M means milli, meg means 1e6. A misspelt key in a diagram is silently ignored (see the last slide).</aside>
+</section>

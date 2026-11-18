@@ -45,7 +45,7 @@ The only expected difference is the locked DLF code: −52838 in MATLAB and −5
 
 ## Using the GUI
 
-- **Blocks:** double-click a block type in the library, or drag it onto the diagram. Select a block to edit its parameters in PROPERTIES. Values take SPICE notation (`190p`, `6.5g`, `100meg`, `2**-12`).
+- **Blocks:** double-click a block type in the library, or drag it onto the diagram. Select a block to edit its parameters in PROPERTIES. Values take SPICE notation (`190p`, `6.5g`, `100meg`, `2**-12`; `M` is milli, so write `150meg`, not `150M`). Each block shows an icon of what it does, in the colour of its main output wire: a sine in a circle for an oscillator, a low-pass curve for the loop filter, a shifted edge for the DTC, switched capacitors for a sampling PD (`gui/icons.py`). A block type without an icon, such as your own, shows none. What each parameter means and how to choose it is in the slides in [`docs/block_config/`](docs/block_config/README.md).
 - **Code:** **double-click a block**, or click the **{ }** in its header, to open its code in a tab. **Ctrl+S** saves the file and reloads the block, and every block of that type picks up the change. F5 also saves open code tabs before it runs. Errors show in OUTPUT and the line is highlighted.
 - **Wires:** drag from a pin to a pin. An input has one driver; Delete removes the selection.
 - **Plots:** after a run (F5), **click a wire or an output pin** to plot it. Ctrl+click adds another trace. The SIGNALS panel has two views:

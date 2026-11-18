@@ -21,6 +21,7 @@ from pllsim.report import (pn_curves, analyze, draw, save_figure, default_path, 
                            linear_source)
 from theme import C, QSS, TRACE, KIND, parse_eng, fmt_eng
 from canvas import Canvas, BlockItem, WireItem
+from icons import library_icon
 from editor import CodeEditor
 
 Qt = QtCore.Qt
@@ -577,12 +578,14 @@ class Main(QtWidgets.QMainWindow):
     # ================================================================ library
     def fill_library(self):
         self.libview.clear()
+        self.libview.setIconSize(QtCore.QSize(40, 16))
         for name, cls in sorted(self.lib.items()):
             doc = cls.doc
             it = QtWidgets.QListWidgetItem(name)
             it.setData(Qt.ItemDataRole.UserRole, name)
             it.setToolTip(f"{name}.py\n\n{doc}")
             it.setForeground(QtGui.QColor(C["fg"]))
+            it.setIcon(library_icon(name, cls))
             it.setSizeHint(QtCore.QSize(0, 24))
             self.libview.addItem(it)
         self.libview.setFixedHeight(min(24 * max(self.libview.count(), 1) + 6, 400))

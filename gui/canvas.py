@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from pyqtgraph.Qt import QtCore, QtGui, QtWidgets
 
 from pllsim import PLOTTABLE, TIME
+from icons import draw_icon, icon_color
 from theme import C, KIND
 
 Qt = QtCore.Qt
@@ -107,6 +108,12 @@ class BlockItem(QtWidgets.QGraphicsObject):
         f.setBold(False)
         f.setPixelSize(11)
         p.setFont(f)
+        # the block's icon, centred in the body between the input and output labels
+        fm = QtGui.QFontMetricsF(f)
+        lw = max((fm.horizontalAdvance(self.in_label(q)) for q in self.cls.inputs), default=-10.0)
+        rw = max((fm.horizontalAdvance(self.out_label(q)) for q in self.cls.outputs), default=-10.0)
+        draw_icon(p, self.spec["type"], QtCore.QRectF(16 + lw, self.HEAD + 2, self.W - 32 - lw - rw,
+                                                      self.height() - self.HEAD - 5), icon_color(self.cls))
         for side, ports in (("in", self.cls.inputs), ("out", self.cls.outputs)):
             for i, port in enumerate(ports):
                 c = self.pin_local(side, i)
@@ -117,14 +124,20 @@ class BlockItem(QtWidgets.QGraphicsObject):
                            else QtGui.QColor(C["block_bg"]))
                 p.drawEllipse(c, 4.5 if hot else 3.5, 4.5 if hot else 3.5)
                 p.setPen(QtGui.QColor(C["fg"]))
-                label = port.name + (" z⁻¹" if getattr(port, "delay", False) else "")
                 if side == "in":
                     p.drawText(QtCore.QRectF(10, c.y() - 9, self.W / 2, 18),
-                               int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), label)
+                               int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft), self.in_label(port))
                 else:
-                    label = ("z⁻¹ " if port.registered else "") + port.name
                     p.drawText(QtCore.QRectF(self.W / 2 - 10, c.y() - 9, self.W / 2, 18),
-                               int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight), label)
+                               int(Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignRight), self.out_label(port))
+
+    @staticmethod
+    def in_label(port):
+        return port.name + (" z⁻¹" if getattr(port, "delay", False) else "")
+
+    @staticmethod
+    def out_label(port):
+        return ("z⁻¹ " if getattr(port, "registered", False) else "") + port.name
 
     # interaction
     def hoverMoveEvent(self, e):
