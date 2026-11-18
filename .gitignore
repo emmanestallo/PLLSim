@@ -9,3 +9,4 @@ claudeSetup/settings.json
 claudeSetup/skills/analog-circuit-analysis/SKILL.md
 claudeSetup/skills/pll-system-analysis/SKILL.md
 runs/
+*.pyc
