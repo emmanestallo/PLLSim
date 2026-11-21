@@ -1,11 +1,30 @@
-"""F13. The slope sampling PD (blocks/slope_spd.py: one sampling capacitor cs, which the ramp charges, and one
-hold capacitor ch) in three published sampling PLLs. Functional checks only, no fitting; tolerances fixed
+"""F13. The slope sampling PD (blocks/slope_spd.py: an RC ramp on one sampling capacitor cs, and one hold
+capacitor ch) in three published sampling PLLs. Functional checks only, no fitting; tolerances fixed
 before the first run.
 
-M  Mercandelli et al., JSSC 57(2), 2022: type-I, I/C ramp on C1 = 250 fF, charge-shared into the loop-filter
-   capacitor C2 = 750 fF (cs is the smaller one); K_PD = 15.1 V/ns over 51 ps, K_F = 30 MHz/V, N = 25,
-   fref = 500 MHz; RC pole after C2 at 50 MHz (assumed, as in F12). Noise: reset kT/C1 and the sharing switch
-   only (ideal current source), so the hand budget is closed:
+Record: 2026-11-21 the block's ramp became an RC charging (a resistor r charging cs toward vdd) in place of an
+ideal current source. 2026-11-22: Mercandelli et al.'s loop now charges toward their Vdd = 0.9 V (was 1 V), and its
+description was corrected: their slope-control circuit is switched pMOS transistors from Vdd, not a separate
+current source. Each loop gets the RC ramp with the paper's slope at the lock point (r = (vdd - vlock) /
+(K cs)). The ramp's noise is then kT/cs at any on-time, the value the ideal source's reset had, so the M and W hand
+budgets are unchanged. Yang et al.'s ramp is linear and has a top rail; the RC ramp has none, so Y2 is re-posed on
+the start-level rail only (below). No tolerance was changed.
+Outcome of the RC rerun (kept as it came out): M1-M3, W1, Y1, Y3 pass; Y2 FAILS on 1 of 32 steps. At f_e = +3 f_BW
+(design a) the linear model's peak is -53.4 ps, past the 49.9 ps start-level margin, and the timestamp model's is
+-47.5 ps, short of it. The RC ramp's slope is (vdd - v)/tau: it rises to 1.43 K at v0 below the lock level and falls
+above it, so the loop gain is larger for early edges and smaller for late ones, and the linear model, exact for a
+straight ramp to 0.1 ps, is off by ~10 % for steps of tens of ps (late side: -4 f_BW, 71 ps linear, 86 ps timestamp).
+A check posed on a linear prediction near a rail is therefore not exact for an RC ramp; it is reported, not re-posed.
+
+M  Mercandelli et al., JSSC 57(2), 2022: type-I, ramp on C1 = 250 fF, charge-shared into the loop-filter
+   capacitor C2 = 750 fF (cs is the smaller one); K_PD = 15.1 V/ns, K_F = 30 MHz/V, N = 25, fref = 500 MHz; RC
+   pole after C2 at 50 MHz (assumed, as in F12). Their slope-control circuit is a digitally set number of pMOS
+   transistors switching C1 to Vdd = 0.9 V (Sec. IV-A); near lock the pMOS is saturated (an almost constant current,
+   linear over 0-51 ps, analysed as a current generator), and for a large error C1 charges asymptotically to Vdd.
+   Here the switch is a resistance to vdd = 0.9 V with 15.1 V/ns at the lock level 0.385 V (half their
+   51 ps x 15.1 V/ns range): tau = 34.1 ps, r = 136 ohm. The small-signal gain and the noise are theirs; the
+   saturated region, which makes their characteristic straighter near lock, is not. Noise: the ramp's kT/C1
+   (reset decayed + resistor) and the sharing switch, so the hand budget is closed:
        sigma_v^2 = kT/C1 + kT (1/C1 + 1/C2)        (the sharing term is kT over C1 and C2 in series)
    M1 crossover of PLLSim's linear model vs the paper's f_BW = K_PD K_F / (2 pi N fref) = 5.77 MHz, within
       15 % (the paper's formula leaves out the charge-sharing pole).
@@ -13,25 +32,29 @@ M  Mercandelli et al., JSSC 57(2), 2022: type-I, I/C ramp on C1 = 250 fF, charge
    M3 input-referred jitter per sample, sigma_v / K_PD, read from the timestamp model's in-band floor
       (10 kHz-1 MHz, divided by the hand |H|^2), vs the hand value, within 5 %. The paper's Fig. 14 puts its
       whole SPD input-referred jitter (sigma_Vsample / K_pd, current source included) under 20 fs rms (reported).
-W  Wu et al., JSSC 54(5), 2019: type-II, ramp at 5 GV/s from ground (linear: Wu et al.'s own K_slope model; an ideal
-   source, gn = 0), CS1 = CS2 = 200 fF
+W  Wu et al., JSSC 54(5), 2019: type-II, RC ramp (their circuit, Sec. IV-B) from ground toward vdd = 1 V with
+   K_slope = 5 GV/s at the 0.5 V lock level (r = 500 ohm, tau = 100 ps), CS1 = CS2 = 200 fF
    (equal capacitors: the series kT/C is 2 kT/CS1), fref 104 MHz, BW 600 kHz, the P+I loop of V6; integer
    channel N = 61 here (the DTC is not the point).
    W1 in-band floor of the SPD noise referred to the reference (10-60 kHz, every other source off), timestamp
-      model vs the hand value kT/CS1 (the reset) + kT (1/CS1 + 1/CS2) (the sharing) = 3 kT / 200 fF,
+      model vs the hand value kT/CS1 (the ramp) + kT (1/CS1 + 1/CS2) (the sharing) = 3 kT / 200 fF,
       within 1 dB. The paper: 200 fF "to keep the sampler PN floor below -170 dBc/Hz" (reported).
 Y  Yang et al., TCAS-I 72(9), 2025, Sec. II: type-II, fref 100 MHz, 6.5 GHz, slope 5 GV/s over T_CR = 200 ps
    (0 to 1 V), lock at V_SAM = 0.3 V, loop bandwidth 2 MHz, PM ~60 deg (their Fig. 17; R, C, gm not given, so
    designed here: open-loop crossover 2 MHz, PM 60 deg, KVCO 85 MHz/V from their 60-110 MHz/V). Their
    simulated claims: after a frequency step from lock, no cycle slip for f_e <= f_BW and a slip at 2 f_BW
    (Best's f_LI ~ 2 f_BW); after a phase step, none at T_CR/2 and a slip at T_CR. Their "cycle slip" is the
-   sample hitting 0 or VDD. Lock at 0.3 V leaves 60 ps to the start of the ramp (early side) and 140 ps to
-   its top (late side), so the sign of the step matters; the paper does not give it.
+   sample hitting 0 or VDD. On their linear ramp, lock at 0.3 V leaves 60 ps to the start (early side) and
+   140 ps to the top (late side). Here the ramp is RC, from 0 toward vdd = 1 V with 5 GV/s at 0.3 V
+   (tau = 140 ps): lock sits tau ln(1/0.7) = 50 ps after the start, and a late edge never reaches vdd, it only
+   meets a falling slope (exp(-dt/tau) of K, dt past lock). The sign of the step matters; the paper does not
+   give it.
    Their "loop bandwidth 2 MHz" is read two ways: (a) open-loop crossover (their Fig. 17(a) is an open-loop plot),
    (b) closed-loop -3 dB; the same loop shape, every frequency scaled. Both are run; Y4 reports both.
    Y1 design (a): crossover 2 MHz within 2 %, PM 60 deg within 1 deg.
-   Y2 rail hit (sample at 0 or 1 V) predicted by the linear model's peak time error against the margin on
-      that side, and seen in the timestamp model: they agree for every step of both designs.
+   Y2 rail hit (sample at the start level 0 V; the RC ramp has no top rail) predicted by the linear model's
+      peak early time error against the early margin, and seen in the timestamp model: they agree for every step
+      of both designs. Until 2026-11-21 (a linear ramp) the top rail at 1 V counted too.
    Y3 no true slip (the divider edge moving a whole reference period) for any step of both designs. This holds by
       construction: the block pairs reference edge k with divider edge k and holds a rail with the right sign
       however far the edge runs, so it is a check of the wiring, not of the detector.
@@ -63,13 +86,15 @@ NOISE_OFF = {"temp": 0.0}                     # a noiseless slope PD
 
 
 # ---------------------------------------------------------------------------------------------- M: Mercandelli
-M = dict(fref=500e6, n=25, kpd=15.1e9, kf=30e6, c1=250e-15, c2=750e-15, rng=51e-12, gm=1e-4, r=1e4, r3=1e3, fp=50e6)
+M = dict(fref=500e6, n=25, kpd=15.1e9, kf=30e6, c1=250e-15, c2=750e-15, rng=51e-12, gm=1e-4, r=1e4, r3=1e3, fp=50e6,
+         vdd=0.9)                                                  # their supply (Sec. IV-A, Fig. 12(a))
 
 
 def merc_diagram(cycles, pn):
     vmax = M["kpd"] * M["rng"]
     c3 = 1 / (2 * math.pi * (M["r"] + M["r3"]) * M["fp"])        # c2 = 0: the current sees R + r3 (as V12j)
-    spd = dict(i=M["kpd"] * M["c1"], cs=M["c1"], ch=M["c2"], v0=0.0, vtop=vmax, vth=vmax / 2, gn=0.0)
+    spd = dict(r=(M["vdd"] - vmax / 2) / (M["kpd"] * M["c1"]), cs=M["c1"], ch=M["c2"], v0=0.0, vdd=M["vdd"],
+               vth=vmax / 2)
     core = dict(tp=0.0, r=M["r"], c1=1.0, c2=0.0, r3=M["r3"], c3=c3, f0=M["n"] * M["fref"], kvco=M["kf"], v0=0.5,
                 jitter=0.0)
     return diagram([("ref", "ref_step", {"delta": 0.0, "k0": 10 ** 9}),
@@ -92,7 +117,8 @@ def merc_hand_H(f, f0):
 
 
 def check_merc(lib, out):
-    print("M. Mercandelli et al. 2022: type-I, I/C on C1 = 250 fF shared into C2 = 750 fF")
+    print("M. Mercandelli et al. 2022: type-I, switch resistance to 0.9 V (15.1 V/ns at lock) on C1 = 250 fF shared "
+          "into C2 = 750 fF")
     d = merc_diagram(360_000, 300_000)
     fc, pm = from_diagram(d, lib).metrics()
     fbw = M["kpd"] * M["kf"] / (2 * math.pi * M["n"] * M["fref"])
@@ -137,7 +163,7 @@ def wu_diagram(cycles, pn):
     kvco_p = 2 * math.pi * f0 * W["fc"] / W["k"]                     # V6: proportional path sets the bandwidth
     r = kvco_p / (W["kvco"] * W["gm"])
     c1 = 1 / (2 * math.pi * W["fc"] * W["fz_ratio"] * r)
-    spd = dict(i=W["k"] * W["cs"], cs=W["cs"], ch=W["ch"], v0=0.0, vtop=1.0, vth=0.5, gn=0.0)
+    spd = dict(r=(1.0 - 0.5) / (W["k"] * W["cs"]), cs=W["cs"], ch=W["ch"], v0=0.0, vdd=1.0, vth=0.5)
     core = dict(tp=0.0, r=r, c1=c1, c2=0.0, r3=0.0, c3=0.0, f0=f0, kvco=W["kvco"], v0=0.5, jitter=0.0)
     return diagram([("ref", "ref_step", {"delta": 0.0, "k0": 10 ** 9}),
                     ("dsm", "dsm", {"n_int": W["n"], "frac": 0.0, "order": 2, "bits": 16}),
@@ -149,7 +175,7 @@ def wu_diagram(cycles, pn):
 
 
 def check_wu(lib, out):
-    print("W. Wu et al. 2019: type-II, ramp at 5 GV/s on CS1 = 200 fF shared into CS2 = 200 fF")
+    print("W. Wu et al. 2019: type-II, RC ramp at 5 GV/s (at lock) on CS1 = 200 fF shared into CS2 = 200 fF")
     pn = int(1.6e-3 * W["fref"])
     d = wu_diagram(pn + int(150e-6 * W["fref"]), pn)
     mm = from_diagram(d, lib)
@@ -183,7 +209,8 @@ Y = dict(fref=100e6, n=65, k=5e9, cs=200e-15, vdd=1.0, vlock=0.3, kvco=85e6, gm=
 
 
 def yang_diagram(R, C1, ref=("ref_step", {"delta": 0.0, "k0": 10 ** 9})):
-    spd = dict(i=Y["k"] * Y["cs"], cs=Y["cs"], ch=0.0, v0=0.0, vtop=Y["vdd"], vth=Y["vlock"], **NOISE_OFF)
+    spd = dict(r=(Y["vdd"] - Y["vlock"]) / (Y["k"] * Y["cs"]), cs=Y["cs"], ch=0.0, v0=0.0, vdd=Y["vdd"],
+               vth=Y["vlock"], **NOISE_OFF)
     core = dict(tp=0.0, r=R, c1=C1, c2=0.0, r3=0.0, c3=0.0, f0=Y["n"] * Y["fref"], kvco=Y["kvco"], v0=0.5, jitter=0.0)
     n = Y["k0"] + Y["after"]
     return diagram([("ref", ref[0], ref[1]),
@@ -237,10 +264,13 @@ def yang_step(lib, R, C1, mm, kind, x):
         pred = x * y
         tgt = Y["n"] / T
     t_lock = e[k0 - 1]
-    early, late = t_lock, (Y["vdd"] - Y["vlock"]) / Y["k"]             # margins to the ramp's start and top
-    rail_pred = bool(pred.min() <= -early or pred.max() >= late)
+    early = t_lock                                                    # margin to the ramp's start (the only rail)
+    late = (Y["vdd"] - Y["vlock"]) / Y["k"]                           # where a linear ramp of slope K would top out
+    tau = (Y["vdd"] - Y["vlock"]) / Y["k"]
+    rail_pred = bool(pred.min() <= -early)
     vv = v[k0:]
-    rail_sim = bool(np.any(vv <= 1e-9) or np.any(vv >= Y["vdd"] - 1e-9))
+    rail_sim = bool(np.any(vv <= 1e-9))
+    slope_late = math.exp(-max(dlt.max(), 0.0) / tau)                # the RC slope at the latest edge, over K
     end = dlt[-300:].mean()
     slip = abs(round(end / T)) >= 1
     fk = Y["n"] / np.diff(div[k0 - 1:])
@@ -250,7 +280,7 @@ def yang_step(lib, R, C1, mm, kind, x):
     lock_1ps = int(badp[-1] + 1) if len(badp) else 0
     return dict(kind=kind, x=x, pred_min_ps=float(pred.min() * 1e12), pred_max_ps=float(pred.max() * 1e12),
                 sim_min_ps=float(dlt.min() * 1e12), sim_max_ps=float(dlt.max() * 1e12), rail_pred=rail_pred,
-                rail_sim=rail_sim,
+                rail_sim=rail_sim, slope_at_late_peak=float(slope_late),
                 slip=bool(slip), lock_100ppm_cycles=lock_ppm, lock_1ps_cycles=lock_1ps,
                 early_margin_ps=float(early * 1e12), late_margin_ps=float(late * 1e12)), (dlt, pred)
 
@@ -303,11 +333,16 @@ def check_yang(lib, out):
     both = rows + rows_b
     y2 = bool(all(r_["rail_pred"] == r_["rail_sim"] for r_ in both))
     y3 = bool(not any(r_["slip"] for r_ in both))
-    print(f"  Y2 rail hit: linear prediction = timestamp model for every step, both designs  {'PASS' if y2 else 'FAIL'}")
+    print(f"  Y2 start-level rail hit: linear prediction = timestamp model for every step, both designs  "
+          f"{'PASS' if y2 else 'FAIL'}")
+    worst = min(both, key=lambda r_: r_["slope_at_late_peak"])
+    print(f"     late side (no rail): the slope at the latest edge falls to {worst['slope_at_late_peak']:.2f} K at worst "
+          f"({worst['sim_max_ps']:.0f} ps late, {'phase' if worst['kind'] == 'p' else 'frequency'} step)")
     print(f"  Y3 no true cycle slip for any step, both designs  {'PASS' if y3 else 'FAIL'}")
-    print(f"  Y4 margins: early {rows[0]['early_margin_ps']:.0f} ps, late {rows[0]['late_margin_ps']:.0f} ps. Rail reached at "
-          f"(a) {b_e:.2f} / {b_l:.2f} f_BW ({per:.1f} ps per f_BW), (b) {b_eb:.2f} / {b_lb:.2f} f_BW ({per_b:.1f} ps per "
-          f"f_BW), divider early / late. Paper: slip at 2 f_BW")
+    print(f"  Y4 early margin {rows[0]['early_margin_ps']:.1f} ps (no rail late). Rail reached at (a) {b_e:.2f} f_BW "
+          f"({per:.1f} ps per f_BW), (b) {b_eb:.2f} f_BW ({per_b:.1f} ps per f_BW), divider early; a linear ramp of "
+          f"the same slope would top out {rows[0]['late_margin_ps']:.0f} ps late ({b_l:.2f} / {b_lb:.2f} f_BW). "
+          f"Paper: slip at 2 f_BW")
     out["Y"] = dict(R_ohm=R, C1_pF=C1 * 1e12, fc_mhz=fc / 1e6, pm_deg=pm, f3db_mhz=f3 / 1e6, Y1=y1, Y2=y2, Y3=y3,
                     peak_ps_per_fbw=per, rail_fbw_early=b_e, rail_fbw_late=b_l, steps=rows,
                     b=dict(R_ohm=Rb, C1_pF=C1b * 1e12, fc_mhz=fcb / 1e6, pm_deg=pmb, f3db_mhz=f3b / 1e6,
@@ -321,7 +356,7 @@ def figure(merc, wu, traces):
     f, L, Lh = merc
     ax[0].semilogx(f, L, color="#1f77b4", lw=0.8, label="timestamp model")
     ax[0].semilogx(f, Lh, "--", color="k", lw=1.2, label="hand: kT/C1 + kT(1/C1 + 1/C2), F12 loop")
-    ax[0].set(title="Mercandelli 2022: cs = 250 fF into ch = 750 fF\n(kT/C noise only)", xlabel="offset (Hz)",
+    ax[0].set(title="Mercandelli 2022: RC ramp to 0.9 V, cs = 250 fF into ch = 750 fF\n(kT/C noise only)", xlabel="offset (Hz)",
               ylabel="L(f) at 12.5 GHz (dBc/Hz)", ylim=(-160, -120))
     f, L, lvl = wu
     ax[1].semilogx(f, L, color="#d62728", lw=0.8, label="timestamp model")
@@ -337,8 +372,9 @@ def figure(merc, wu, traces):
         k = np.arange(len(dlt))
         ax[2].plot(k[:160] * T * 1e9, dlt[:160] * 1e12, color=cols[m], lw=1.4, label=f"f_e = {m:g} f_BW")
         ax[2].plot(k[:160] * T * 1e9, pred[:160] * 1e12, ":", color=cols[m], lw=1.2)
-    ax[2].axhline(-60, color="k", lw=0.8)
-    ax[2].text(700, -57, "ramp start (0 V): 60 ps before lock", fontsize=8)
+    t_lock = (Y["vdd"] - Y["vlock"]) / Y["k"] * math.log(Y["vdd"] / (Y["vdd"] - Y["vlock"]))
+    ax[2].axhline(-t_lock * 1e12, color="k", lw=0.8)
+    ax[2].text(700, -t_lock * 1e12 + 3, f"ramp start (0 V): {t_lock * 1e12:.0f} ps before lock", fontsize=8)
     ax[2].set(title="Yang 2025: frequency step from lock, divider early\n(solid: timestamp model, dotted: linear model)",
               xlabel="time after the step (ns)", ylabel="divider - reference, from lock (ps)", xlim=(0, 1500))
     for a in ax:

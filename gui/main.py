@@ -36,7 +36,7 @@ EXAMPLE_INFO = {     # shown in the EXAMPLES section; any other examples/*.json 
     "sspll": "Sub-sampling PLL: the reference samples the VCO, gm pulsed for T/10, exact loop filter + VCO",
     "rspll": "Reference-sampling PLL: the divider edge samples a reference sine, gm held for the period",
     "rspll_frac": "Fractional-N reference sampling: MASH 1-1 divider, DTC with INL, spur at 300 kHz in band",
-    "rspll_frac_slope": "rspll_frac with a slope sampling PD: an I/C ramp started by the DTC edge, sampled by the "
+    "rspll_frac_slope": "rspll_frac with a slope sampling PD: an RC ramp started by the DTC edge, sampled by the "
                         "divider; the LMS takes its sign from the PD's comparator",
     "bbpd_dpll_rr": "Bang-bang DPLL with DTC range reduction: half-period divider, 47 % duty DCO, LMS for gain, "
                     "2nd/3rd-order INL and duty cycle",

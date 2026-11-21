@@ -1,0 +1,33 @@
+=== F14 Wu JSSC 2019 with the RC slope_spd: white at the PD 247 fs (reference path 156, quantization 185, kT/C 49.9), VCO 1.12 fs/period; calibrated reference path 319 fs (-153.80 dBc/Hz at 104 MHz)
+  ran main (4 s)
+  ran cal104 (7 s)
+  ran cal52 (11 s)
+  ran spd104 (14 s)
+  ran det104 (17 s)
+  ran near (23 s)
+  ran lms nodc (28 s)
+  ran dcc on (34 s)
+  ran dcc off (39 s)
+  ran r1 rc main (42 s)
+  ran r1 rc near (46 s)
+  ran r1 rc nodtc (49 s)
+  ran r1 lin main (52 s)
+  ran r1 lin near (55 s)
+  ran r1 lin nodtc (58 s)
+FAIL  B1 |H| vs hand in band (10-200 kHz) within 0.3 dB; -3 dB, crossover within 10 % in band +0.30 dB; -3 dB 876 vs 786 kHz; crossover 569 vs 617 kHz
+PASS  B2 PLLSim crossover vs paper ~600 kHz (15 %); -3 dB reported           crossover 569 kHz, -3 dB 876 kHz
+FAIL  N1 PLLSim vs hand: PN at 100k / 1M / 10M within 1 dB, jitter 10k-10M within 10 % PN diff -3.37 -1.54 -0.82 dB; jitter 42.6 vs hand 49.6 fs
+INFO  N2 chip, doubler 104 MHz (reported)                                    jitter 10k-10M 59.3 fs vs chip 74.2 fs (V6, linear ramp: 57.7 fs); chip minus PLLSim at 10k +10.9, 100k +4.9, 200k +1.7, 400k +0.6, 1000k +3.0, 10000k -0.3 dB
+INFO  N2 chip, no doubler 52 MHz (reported)                                  jitter 10k-10M 78.4 fs vs chip 96.2 fs (V6, linear ramp: 76.9 fs); chip minus PLLSim at 10k +8.3, 100k +4.0, 200k +1.5, 400k +1.9, 1000k -0.2, 10000k -0.6 dB
+  paper: DTC QN ~10 dB below the thermal noise; with plain truncation and the calibrated reference path it is 4.8 dB below
+PASS  N2b doubler IPN improvement vs measured 2.26 dB (1 dB)                 2.43 dB
+PASS  N3 SPD share of the calibrated IPN (10 kHz-52 MHz) under 10 %          1.6 % (7.7 of 60.1 fs; V6 6.3 %)
+PASS  S1 near-integer 6240.1 MHz, 1 LSB bow: lines at 100 and 200 kHz        found 100.0 kHz, 200.0 kHz, -; strongest lines 100.0, 200.0, 4794.1, 4994.0 kHz
+PASS  L1 KDTC: g1 from 0.5 settles to 1 within 1 % (no duty error)           final 1.0000, settled (1 % band) in 59 us (paper: < 50 us)
+PASS  L2 DCC: gdc settles to delta / T_vco = 0.307 within 2 %                final 0.3069 vs 0.3070, settled in 65 us (paper: 20 us)
+PASS  T1 DCC on: g1, gdc settle; alternating PD error < 1 ps; jitter within 10 % of no duty error g1 1.0000, gdc 0.3069, alternating 0 fs, jitter 52.5 vs 51.7 fs
+PASS  T1 DCC off: alternating PD error ~ delta/2 (10 %); g1 worse and jitter higher than DCC on alternating 24.39 ps (delta/2 = 24.25); g1 0.8791; jitter 427.3 fs = 8.14 x DCC on
+FAIL  R1 RC bend: deterministic jitter within 1 % of an ideal linear ramp (6.33 GHz, near-integer) 6.33 GHz 19.45 vs 19.27 fs (+0.97 %); near-integer 57.32 vs 56.68 fs (+1.13 %)
+INFO  R1 with the DTC off (reported): RC vs linear ramp, the SPD spanning the MASH error 1030 fs (RC) vs 723 fs (linear)
+FAILURES
+figure: /home/ej/Documents/GitHub/PLLSim/validation/figures/f14_wu2019_rc.png

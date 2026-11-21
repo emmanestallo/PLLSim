@@ -241,9 +241,9 @@ def fig_compare(res):
     ax[0].set_ylim(-170, -105)
     ax[0].legend(fontsize=8)
     ax[0].set_title("Total phase noise, equal small-signal PD gain", fontsize=9)
-    labels = ["reference", "VCO", "hold kT/C\n(sine: 10 pF)", "ramp current\nsource", "ramp reset\nkT/cs (1 pF)", "deterministic"]
+    labels = ["reference", "VCO", "hold kT/C\n(sine: 10 pF)", "ramp\nresistor", "ramp reset\nkT/cs (1 pF)", "deterministic"]
     keys = {"rspll_frac": ["ref.pn_dbc only", "vco1.jitter only", "spd.cs only", "-", "-", DETERMINISTIC],
-            "rspll_frac_slope": ["ref.pn_dbc only", "vco1.jitter only", "spd.ktc only", "spd.src only", "spd.rst only",
+            "rspll_frac_slope": ["ref.pn_dbc only", "vco1.jitter only", "spd.ktc only", "spd.res only", "spd.rst only",
                                  DETERMINISTIC]}
     w = 0.38
     for j, (name, col) in enumerate((("rspll_frac", "#1f77b4"), ("rspll_frac_slope", "#d62728"))):
@@ -299,7 +299,7 @@ def fig_blocks(res, name="rspll_frac", out="block_diagram.png"):
     W, H = 2.2, 1.0
     pos = {"ref": (0.2, 4.6), "dtc": (2.9, 4.6), "spd": (5.6, 4.6), "gm": (8.3, 4.6), "loop_filter1": (10.8, 4.6),
            "vco1": (13.5, 4.6), "lms1": (2.9, 2.5), "divider1": (10.8, 2.5), "bbpd1": (5.6, 0.4), "dsm": (13.5, 0.4)}
-    pd_name = "sine" if types["spd"] == "spd" else "slope I/C"
+    pd_name = "sine" if types["spd"] == "spd" else "slope RC"
     title = {"ref": "reference\n(edges + white PN)", "dtc": "DTC\n(delay set by code)", "spd": f"sampling PD\n({pd_name})",
              "gm": "gm\n(v to i)", "loop_filter1": "loop filter\nR, C1, C2", "vco1": "VCO\nf0 + Kvco (v - v0)",
              "divider1": "divider ÷N\n(registered)", "dsm": "MASH 1-1 DSM\n(half-period mode)",

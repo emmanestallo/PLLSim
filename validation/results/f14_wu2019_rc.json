@@ -1,0 +1,195 @@
+{
+ "rows": [
+  [
+   "B1 |H| vs hand in band (10-200 kHz) within 0.3 dB; -3 dB, crossover within 10 %",
+   "FAIL",
+   "in band +0.30 dB; -3 dB 876 vs 786 kHz; crossover 569 vs 617 kHz"
+  ],
+  [
+   "B2 PLLSim crossover vs paper ~600 kHz (15 %); -3 dB reported",
+   "PASS",
+   "crossover 569 kHz, -3 dB 876 kHz"
+  ],
+  [
+   "N1 PLLSim vs hand: PN at 100k / 1M / 10M within 1 dB, jitter 10k-10M within 10 %",
+   "FAIL",
+   "PN diff -3.37 -1.54 -0.82 dB; jitter 42.6 vs hand 49.6 fs"
+  ],
+  [
+   "N2 chip, doubler 104 MHz (reported)",
+   "INFO",
+   "jitter 10k-10M 59.3 fs vs chip 74.2 fs (V6, linear ramp: 57.7 fs); chip minus PLLSim at 10k +10.9, 100k +4.9, 200k +1.7, 400k +0.6, 1000k +3.0, 10000k -0.3 dB"
+  ],
+  [
+   "N2 chip, no doubler 52 MHz (reported)",
+   "INFO",
+   "jitter 10k-10M 78.4 fs vs chip 96.2 fs (V6, linear ramp: 76.9 fs); chip minus PLLSim at 10k +8.3, 100k +4.0, 200k +1.5, 400k +1.9, 1000k -0.2, 10000k -0.6 dB"
+  ],
+  [
+   "N2b doubler IPN improvement vs measured 2.26 dB (1 dB)",
+   "PASS",
+   "2.43 dB"
+  ],
+  [
+   "N3 SPD share of the calibrated IPN (10 kHz-52 MHz) under 10 %",
+   "PASS",
+   "1.6 % (7.7 of 60.1 fs; V6 6.3 %)"
+  ],
+  [
+   "S1 near-integer 6240.1 MHz, 1 LSB bow: lines at 100 and 200 kHz",
+   "PASS",
+   "found 100.0 kHz, 200.0 kHz, -; strongest lines 100.0, 200.0, 4794.1, 4994.0 kHz"
+  ],
+  [
+   "L1 KDTC: g1 from 0.5 settles to 1 within 1 % (no duty error)",
+   "PASS",
+   "final 1.0000, settled (1 % band) in 59 us (paper: < 50 us)"
+  ],
+  [
+   "L2 DCC: gdc settles to delta / T_vco = 0.307 within 2 %",
+   "PASS",
+   "final 0.3069 vs 0.3070, settled in 65 us (paper: 20 us)"
+  ],
+  [
+   "T1 DCC on: g1, gdc settle; alternating PD error < 1 ps; jitter within 10 % of no duty error",
+   "PASS",
+   "g1 1.0000, gdc 0.3069, alternating 0 fs, jitter 52.5 vs 51.7 fs"
+  ],
+  [
+   "T1 DCC off: alternating PD error ~ delta/2 (10 %); g1 worse and jitter higher than DCC on",
+   "PASS",
+   "alternating 24.39 ps (delta/2 = 24.25); g1 0.8791; jitter 427.3 fs = 8.14 x DCC on"
+  ],
+  [
+   "R1 RC bend: deterministic jitter within 1 % of an ideal linear ramp (6.33 GHz, near-integer)",
+   "FAIL",
+   "6.33 GHz 19.45 vs 19.27 fs (+0.97 %); near-integer 57.32 vs 56.68 fs (+1.13 %)"
+  ],
+  [
+   "R1 with the DTC off (reported): RC vs linear ramp, the SPD spanning the MASH error",
+   "INFO",
+   "1030 fs (RC) vs 723 fs (linear)"
+  ]
+ ],
+ "bw": {
+  "pllsim_3db": 875709.8645424388,
+  "pllsim_cross": 569079.4510230112,
+  "hand_3db": 785698.2599099099,
+  "hand_cross": 616608.4095313398,
+  "inband_db": 0.2991478602875468
+ },
+ "noise": {
+  "sig_in": 2.473625314395399e-13,
+  "j": 4.2569993937331145e-14,
+  "j_hand": 4.960984951679778e-14,
+  "pn": [
+   -121.88406337083003,
+   -123.67455939744653,
+   -143.467829816608
+  ],
+  "pn_hand": [
+   -118.51839780761242,
+   -122.13935266566979,
+   -142.6456007207846
+  ],
+  "cal": {
+   "sig_ref": 3.186649527173528e-13,
+   "j104": 5.928118592406637e-14,
+   "j52": 7.837903281105762e-14,
+   "gaps": {
+    "104000000": [
+     10.924692897507711,
+     4.851466046872986,
+     1.6896863945851948,
+     0.5944437430181182,
+     3.012785246349111,
+     -0.25595717693354914
+    ],
+    "52000000": [
+     8.349117841387638,
+     4.003855146667576,
+     1.451519839233299,
+     1.9253911867192954,
+     -0.16945163850489564,
+     -0.6423305960615266
+    ]
+   },
+   "doubler_db": 2.4256603375838406,
+   "qn_below_db": 4.812803097371025
+  },
+  "spd_share": 0.016317366019924298,
+  "j_spd": 7.672776213441228e-15,
+  "j_tot": 6.006583294478095e-14
+ },
+ "spurs": [
+  [
+   99975.5859375,
+   -57.196197078023765
+  ],
+  [
+   199951.171875,
+   -67.89683473289004
+  ],
+  [
+   4794067.3828125,
+   -86.62567121356217
+  ],
+  [
+   4994018.5546875,
+   -87.47918474437527
+  ],
+  [
+   4894042.96875,
+   -88.30249245294523
+  ],
+  [
+   5093994.140625,
+   -88.95026245571356
+  ],
+  [
+   24801879.8828125,
+   -91.08797897952127
+  ],
+  [
+   24701904.296875,
+   -94.52288618384168
+  ]
+ ],
+ "lms": {
+  "nodc": {
+   "g1": 1.0000081587491745,
+   "t_g1": 5.9346153846153845e-05,
+   "gdc": 2.6470981538295746e-05,
+   "t_gdc": 0.003472307692307692
+  },
+  "dcc_on": {
+   "g1": 1.0000253137760047,
+   "t_g1": 6.698076923076924e-05,
+   "gdc": 0.3069193046540022,
+   "t_gdc": 6.489423076923077e-05
+  },
+  "dcc_off": {
+   "g1": 0.8790559320233648,
+   "t_g1": 0.003472307692307692,
+   "gdc": 0.0,
+   "t_gdc": NaN
+  },
+  "gdc_hand": 0.30700500011563303
+ },
+ "dcc": {
+  "alt_on": 1.2367881186263538e-16,
+  "alt_off": 2.4394349373312558e-11,
+  "j_nodc": 5.1734777654091323e-14,
+  "j_on": 5.247015688992025e-14,
+  "j_off": 4.273098550705478e-13
+ },
+ "r1": {
+  "r1 rc main": 1.9454046187554973e-14,
+  "r1 rc near": 5.73157139125573e-14,
+  "r1 rc nodtc": 1.0298052939499093e-12,
+  "r1 lin main": 1.9266482935880845e-14,
+  "r1 lin near": 5.6676087963308e-14,
+  "r1 lin nodtc": 7.229013287321406e-13
+ },
+ "seconds": 58.04541277885437
+}

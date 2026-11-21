@@ -75,19 +75,41 @@ one extra cycle of delay in the F11/F12 hand loops, which had made F12's -3 dB l
 
 ### F13: the slope sampling PD in three published loops
 
-`f13_slope_papers.py` (about 1 min) puts `blocks/slope_spd.py` into loops from three papers in the Dropbox folder. The block has one sampling capacitor `cs`, which the ramp charges and which holds the sample, and one hold capacitor `ch`. The tolerances were fixed before the first run; there was no fitting. Fixture: `blocks/ref_fstep.py`, a reference with a frequency step.
+`f13_slope_papers.py` (about 1 min) puts `blocks/slope_spd.py` into loops from three papers in the Dropbox folder. The block is an RC ramp: a resistor charges the sampling capacitor `cs`, which holds the sample, toward `vdd`; one hold capacitor `ch`. Each loop gets the paper's slope at the lock point. The tolerances were fixed before the first run (2026-11-18, with the earlier linear ramp) and were not changed when the block became an RC ramp (2026-11-21); there was no fitting. Fixture: `blocks/ref_fstep.py`, a reference with a frequency step.
 
 | | Loop | Check | PLLSim | Hand / paper | |
 |---|---|---|---|---|---|
-| M | Mercandelli et al., JSSC 2022: type I, I/C, cs = 250 fF into ch = 750 fF | M1 crossover | 5.57 MHz | paper 5.77 MHz (15 %) | pass |
-| | | M2 kT/C jitter, 10 kHz – 100 MHz | 2.59 fs | 2.58 fs (10 %) | pass |
-| | | M3 input-referred jitter per sample | 13.10 fs | 13.02 fs (5 %); paper Fig. 14: whole SPD < 20 fs | pass |
-| W | Wu et al., JSSC 2019: type II, 5 GV/s, cs = ch = 200 fF (V6 loop) | W1 SPD floor in band, reference-referred | −169.97 dBc/Hz | 3kT/200 fF −169.91 (1 dB); paper < −170 for kT/CS1 (−174.7) | pass |
-| Y | Yang et al., TCAS-I 2025, Sec. II: type II, 5 GV/s over 200 ps, lock at 0.3 V, 2 MHz | Y1 designed loop | 2.00 MHz, 59.9° | 2 MHz, 60° | pass |
-| | | Y2 rail hit after 16 frequency/phase steps on two designs (2 MHz as crossover / as −3 dB): linear vs timestamp | agree in all 32 | | pass |
+| M | Mercandelli et al., JSSC 2022: type I, their pMOS switches to Vdd = 0.9 V as a resistance, 15.1 V/ns at lock (their saturated pMOS, straighter near lock, is not modelled), cs = 250 fF into ch = 750 fF | M1 crossover | 5.57 MHz | paper 5.77 MHz (15 %) | pass |
+| | | M2 kT/C jitter, 10 kHz – 100 MHz | 2.58 fs | 2.58 fs (10 %) | pass |
+| | | M3 input-referred jitter per sample | 13.32 fs | 13.02 fs (5 %); paper Fig. 14: whole SPD < 20 fs | pass |
+| W | Wu et al., JSSC 2019: type II, their RC ramp, 5 GV/s at lock, cs = ch = 200 fF (V6 loop) | W1 SPD floor in band, reference-referred | −169.81 dBc/Hz | 3kT/200 fF −169.91 (1 dB); paper < −170 for kT/CS1 (−174.7) | pass |
+| Y | Yang et al., TCAS-I 2025, Sec. II: type II, 5 GV/s at the 0.3 V lock level (their ramp linear over 200 ps; here RC, τ = 140 ps), 2 MHz | Y1 designed loop | 2.00 MHz, 59.9° | 2 MHz, 60° | pass |
+| | | Y2 start-level rail hit after 16 frequency/phase steps on two designs (2 MHz as crossover / as −3 dB): linear vs timestamp | agree in 31 of 32 | | **fail** |
 | | | Y3 true cycle slips (none by construction: edge k pairs with edge k) | none | | pass |
 
-7 of 7 pass. With 2 MHz read as the crossover, the rail is reached at 3.4·f_BW when the divider runs early (60 ps margin) and 7.9·f_BW when it runs late (140 ps). Read as the closed-loop −3 dB, it is 2.4 and 5.7·f_BW. The paper's rule of thumb is "slip at 2·f_BW"; their loop components are not given. Details are in the script's docstring and in `docs/PLLSim_guide.md` §5.8.
+6 of 7 pass. Y2 fails at f_e = +3·f_BW (2 MHz read as crossover): the linear model peaks at −53.4 ps, past the 49.9 ps margin to the ramp's start, and the timestamp model at −47.5 ps. The RC ramp's slope rises to 1.43·K below the lock level and falls above it, so early edges see more loop gain than the linear model and late ones less; a linear prediction near the rail is no longer exact (it was to 0.1 ps on the linear ramp, 7 of 7). The RC ramp has no top rail. The linear model puts the early rail at 2.8·f_BW (crossover) or 2.0·f_BW (−3 dB); the runs hit it between 3 and 4·f_BW, or between 2 and 3·f_BW. The paper's rule of thumb is "slip at 2·f_BW"; their loop components are not given. Details are in the script's docstring and in `docs/PLLSim_guide.md` §5.8.
+
+### F14: Wu et al., JSSC 2019, rebuilt with the RC slope PD
+
+`f14_wu2019_rc.py` (about 1 min; `--plot`, `--diag`) rebuilds the 28 nm, 75 fs analog sampling PLL with `slope_spd`, the RC-charging SPD the paper describes (Sec. IV-B). The model has the 104 MHz doubled reference with the measured 48.5 ps duty error (fixture `blocks/ref_dbl.py`: every other edge late, `h` for the DCC) and MASH 1-1. The `lms` learns KDTC (g1) and the DCC (gdc) from the SPD's comparator. The DTC is 10 b with a 642 fs LSB, followed by the RC ramp (500 Ω, CS1 = CS2 = 200 fF, 5 GV/s at lock) and V6's P+I loop. The tolerances were fixed before the first run; the hand budget uses only the paper's numbers (DTC floor −160 dBc/Hz, 642 fs/√12, 3kT/CS1, VCO −125 dBc/Hz at 1 MHz). Expected before the run: the calibrated jitter would land near V6's, since the RC ramp's noise is kT/CS1, the value V6's linear ramp used.
+
+| Check | PLLSim | Hand / paper | |
+|---|---|---|---|
+| B1 loop vs hand: in band 0.3 dB, −3 dB and crossover 10 % | +0.30 dB; −3 dB 876 kHz; crossover 569 kHz | 786 kHz; 617 kHz | **fail** (post-hoc: record scatter; 4× record 787 kHz, +0.02 dB) |
+| B2 crossover vs paper ~600 kHz (15 %) | 569 kHz (−3 dB 876) | 600 kHz | pass |
+| N1 vs hand budget: PN 1 dB, jitter 10 % | −3.4 / −1.5 / −0.8 dB; 42.6 fs | 49.6 fs | **fail** (post-hoc: white LSB/√12, 27.9 fs, is an upper bound; the undithered truncation is tonal, 11.0 fs, and with it the hand budget gives 42.5 fs; with the LMS running it is 18.8 fs) |
+| N2 vs chip, reference floor set by hand for −115 dBc/Hz at 400 kHz (lands 0.6 dB under; reported) | 59.3 fs (104 MHz), 78.4 fs (52 MHz) | chip 74.2, 96.2 fs; V6 57.7, 76.9 fs | info |
+| N2b doubler IPN improvement (1 dB) | 2.43 dB | 2.26 dB | pass |
+| N3 SPD share of IPN (< 10 %) | 1.6 % net (5.8 % counted as V6 did) | paper: SPD + GM + MMDIV < 10 % | pass |
+| S1 near-integer 6240.1 MHz, 1 LSB DTC bow: lines at 100, 200 kHz | 100.0, 200.0 kHz | | pass |
+| L1 KDTC from 0.5 settles to 1 (1 %) | 1.0000 in 59 µs | paper: < 1 %, < 50 µs | pass |
+| L2 DCC settles to δ/T_vco = 0.307 (2 %) | 0.3069 in 65 µs | paper: 20 µs | pass |
+| T1 DCC on: g1, gdc settle, no alternating error, jitter within 10 % of no duty error | 0 fs alternating; 52.5 vs 51.7 fs | | pass |
+| T1 DCC off: alternating error δ/2 (10 %), g1 and jitter worse | 24.39 ps; g1 0.879; 427 fs (8.1×) | δ/2 = 24.25 ps | pass |
+| R1 RC bend vs an ideal linear ramp, noise off (1 %) | +0.97 % (6.33 GHz), +1.13 % (near-integer) | | **fail**: a real RC effect, against a tight limit (post-hoc: the bend adds 2.7 and 8.5 fs in power, 0.1 % and 1 % of the calibrated 6.33 GHz total, 59 fs) |
+| R1 with the DTC off (reported) | 1030 fs | linear ramp 723 fs | info |
+
+7 of 10 pass (T1's two rows are one check). None of the three fails is a model fault. B1's tolerance was tighter than its 2¹⁸-cycle record supports. N1's hand budget used white DTC quantization, an upper bound that an undithered MASH-driven code undercuts with lines. R1 measures a real RC effect, the bend rectifying the picosecond DTC residual, just over a tight 1 % limit at the near-integer channel. The RC SPD changes nothing measurable at the chip level: 59.3 fs against V6's 57.7 fs with a linear ramp, and the chip's 74.2 fs. The remaining gap is V6's (close-in reference noise, unpublished loop shape). What the model adds is that both calibrations work through the SPD's comparator. Without the DCC, the duty error corrupts KDTC and costs 8× in jitter, as the paper argues. Details and the post-hoc reads are in the script's docstring.
 
 ### Journal round (V9j–V12j)
 

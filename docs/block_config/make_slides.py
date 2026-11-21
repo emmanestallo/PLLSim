@@ -87,7 +87,7 @@ S["order"] = section("order", head("BASICS", "The order to set a loop up in") + 
 <div class="card"><p class="num">2 · FREQUENCY PLAN</p><p class="txt">reference · dsm (N = n_int + frac) · divider</p></div>
 <div class="card"><p class="num">3 · DETECTOR GAIN</p><p class="txt">spd, slope_spd or bbpd: volts (or ±1) per second of time error</p></div>
 <div class="card"><p class="num">4 · LOOP</p><p class="txt">gm · loop_filter (R, C1, C2) · KVCO: crossover and margin</p></div>
-<div class="card"><p class="num">5 · NOISE</p><p class="txt">pn_dbc, oscillator jitter, kT/C, ramp source</p></div>
+<div class="card"><p class="num">5 · NOISE</p><p class="txt">pn_dbc, oscillator jitter, kT/C, ramp resistor</p></div>
 <div class="card"><p class="num">6 · FRACTIONAL-N</p><p class="txt">dtc (fsr, gain) · lms (step sizes, start)</p></div>
 <div class="card"><p class="num">7 · CHECK</p><p class="txt">linear overlay (fc, PM), METRICS, noise components, spurs</p></div>
 <div class="card note"><p class="num">THE LOOP GAIN</p><p class="txt mono">L(s) = K·gm·Z(s)·KVCO / (f0·s)</p></div>
@@ -158,20 +158,20 @@ S["spd"] = section("spd", head("PHASE DETECTORS · spd, sspd", "spd and sspd: a 
     "The sine PD's slope at its zero crossing is 2 pi fref amp volts per second of time error. Sub-sampling divides by "
     "nothing, which is why its in-band floor is low.")
 
-S["slope"] = section("slope", head("PHASE DETECTORS · slope_spd", "slope_spd: PoliMi's and Wu's ramp", "slope_spd") + ptable([
-    ("i", "0.5m", "charging current (A)", "i = K·cs for the slope K you want"),
-    ("cs", "1p", "sampling capacitor: charged by the ramp, holds the sample", "larger: less kT/C, more current"),
+S["slope"] = section("slope", head("PHASE DETECTORS · slope_spd", "slope_spd: the RC ramp (Wu, PoliMi)", "slope_spd") + ptable([
+    ("r", "1k", "charging resistor, switch included (Ω)", "r = (vdd − vref)/(K·cs) for the slope K you want"),
+    ("cs", "1p", "sampling capacitor: charged through r, holds the sample", "larger: less kT/C, smaller r"),
     ("ch", "0", "hold capacitor cs shares into (F); 0 = none", "λ = cs/(cs + ch): an IIR pole in the loop"),
-    ("v0, vtop", "0.2, 1.0", "reset level; where the ramp stops (V)", "v0 below the lock level by K·t_res"),
+    ("v0, vdd", "0.2, 1.0", "reset level; the rail r charges toward (V)", "vref between them; vdd < v0: a discharge"),
     ("vth", "0.5", "comparator threshold for e (V)", "= gm.vref"),
-    ("gn", "5m", "source noise conductance γ·g_m (S)", "γ·2i/V_eff for a MOS"),
     ("temp", "300", "temperature (K)", "300; 0 makes the block noiseless"),
 ]) + rules([
-    ("On-time = div − ref", "v = v0 + (i/cs)·(div − ref), clipped to v0 and vtop · t_res = (vref − v0)·cs/i"),
-    ("Noise, always on", "reset kT/cs · source 2kT·gn·t_res/cs² · sharing kT·(1/cs + 1/ch)"),
-]), "Mercandelli et al.: I_spd charges C1 from the reference edge until the divider edge, K_pd = I_spd/C1. The three noise "
-    "sources have no switches; the noise components still show them apart. rspll_frac_slope: 0.4712 mA into 1 pF from "
-    "0.25 V, 0.471 V/ns, t_res 0.531 ns, per-sample jitter 137 fs (reset) and 305 fs (source).")
+    ("On-time = div − ref", "v = vdd + (v0 − vdd)·e^(−(div − ref)/rcs) · K = (vdd − vref)/rcs · t_res = rcs·ln((vdd − v0)/(vdd − vref))"),
+    ("Noise, always on", "reset + resistor = kT/cs at any t_res · sharing kT·(1/cs + 1/ch)"),
+]), "Wu et al.: an RC charging generates the ramp (the resistor code of the DTC tracks it); its bend is negligible once "
+    "the DTC leaves only a few ps of error. Mercandelli et al. switch C1 to the 0.9 V supply through pMOS transistors. The reset kT/cs decays through r as the resistor noise builds up, so the "
+    "ramp noise is kT/cs whatever t_res. rspll_frac_slope: 1061 Ω into 1 pF from 0.25 V toward 1 V, 0.471 V/ns at "
+    "0.5 V, t_res 0.430 ns, per-sample jitter 137 fs.")
 
 S["bbpd"] = section("bbpd", head("PHASE DETECTORS · bbpd", "bbpd: early or late, nothing else", "bbpd") + ptable([
     ("sigma", "0", "rms input-referred jitter of the decision (s)", "flip-flop noise and metastability window; 0 = ideal"),
@@ -267,7 +267,7 @@ S["check"] = section("check", head("PUTTING IT TOGETHER", "Checking a configurat
 <div class="callout"><p class="t">In-band level</p><p class="d">Flat floor = reference pn_dbc + 20·log10 N, plus the detector's own noise referred the same way.</p></div>
 <div class="callout"><p class="t">Noise components</p><p class="d">Each source's curve next to its linear-model value; a large gap means a nonlinearity or a wiring mistake.</p></div>
 <div class="callout"><p class="t">Spurs and calibration</p><p class="d">Fractional spurs at frac_q·fref and harmonics; plot lms1.g1 and gdc and see them settle.</p></div>
-<div class="callout"><p class="t">Detector in range</p><p class="d">Plot spd.v: it should sit near vref. A slope PD's sample must stay off its rails (v0, vtop).</p></div>
+<div class="callout"><p class="t">Detector in range</p><p class="d">Plot spd.v: it should sit near vref. A slope PD's sample must stay off v0 and away from vdd, where its slope fades.</p></div>
 <div class="callout"><p class="t">Run length</p><p class="d">Settled before the last pn_cycles; fmin above a couple of resolution bins.</p></div>
 </div>""", "Most configuration errors show up as a loop that does not match the hand crossover, or a noise component that "
     "does not match its linear value.")

@@ -21,7 +21,7 @@ Every run, from the GUI or the command line, also re-runs each noise source alon
 | `examples/sspll.json` | **sub-sampling PLL**: the reference samples the VCO (sspd) → gm, pulsed for T/10 → `lf_vco` (exact continuous-time loop filter + VCO) |
 | `examples/rspll.json` | **reference-sampling PLL**: the ÷N edge of `lf_vco` samples a reference sine (spd) → gm, current held for the whole period → `lf_vco` |
 | `examples/rspll_frac.json` | **fractional-N reference sampling** with the cycle-average blocks (`loop_filter` + `vco` + registered `divider`): MASH 1-1 drives the ÷N, and a reference-path DTC (with the thesis INL bow) driven by `dsm.qacc` cancels the quantization error; the fractional spur at 300 kHz falls inside the 3.1 MHz loop bandwidth |
-| `examples/rspll_frac_slope.json` | `rspll_frac` with the sine sampling PD replaced by the **slope PD** (`slope_spd`: an I/C ramp started by the DTC edge and sampled by the divider edge, locking 0.53 ns late at 0.5 V; the LMS takes its sign from the PD's comparator instead of a BBPD); same loop gain, see **Slope sampling PD** below and `docs/PLLSim_guide.md` |
+| `examples/rspll_frac_slope.json` | `rspll_frac` with the sine sampling PD replaced by the **slope PD** (`slope_spd`: an RC ramp started by the DTC edge and sampled by the divider edge, locking 0.43 ns late at 0.5 V; the LMS takes its sign from the PD's comparator instead of a BBPD); same loop gain, see **Slope sampling PD** below and `docs/PLLSim_guide.md` |
 
 See **Analog sampling PLLs** below for `lf_vco`, the phase-domain linear model, and the cross-check between them.
 A full guide to the tool, with `rspll_frac` as the worked reference design and the slope-PD study, is in [`docs/PLLSim_guide.md`](docs/PLLSim_guide.md).
@@ -281,16 +281,16 @@ The screenshots are regenerated with `QT_QPA_PLATFORM=offscreen python3 docs/mak
 
 ## Slope sampling PD
 
-`blocks/slope_spd.py` is a drop-in for `spd` (same `ref`, `div`, `v` ports, plus a comparator output `e`): the slope sampling PD of Mercandelli et al. (PoliMi, JSSC 2022) and Wu et al. (JSSC 2019). The reference-path edge (after the DTC) starts a current charging the sampling capacitor `cs`; the divider edge stops it, so `cs` holds a voltage proportional to the phase difference:
+`blocks/slope_spd.py` is a drop-in for `spd` (same `ref`, `div`, `v` ports, plus a comparator output `e`): the resistive (RC) slope sampling PD of Wu et al. (JSSC 2019, Sec. IV-B: "an RC charging for ramp generation") and PoliMi (Mercandelli et al., JSSC 2022: pMOS switches charging the sampling capacitor from Vdd). The reference-path edge (after the DTC) connects a resistor `r` that charges the sampling capacitor `cs` toward the rail `vdd`; the divider edge disconnects it, so `cs` holds a voltage set by the phase difference:
 
-    v = v0 + (i/cs)·(div − ref)      clipped to v0 (divider edge first: no charge) and to vtop (the source's headroom)
+    v = vdd + (v0 − vdd)·exp(−(div − ref)/(r·cs))      v0 when the divider edge comes first (no charge)
 
-- **Lock and gain.** The loop locks where the sample equals `gm.vref`: the on-time at lock is t_res = (vref − v0)·cs/i and the gain is K = i/cs V/s (Mercandelli et al.'s K_pd = I_spd/C1). Set the comparator threshold `vth` to `gm.vref`. `examples/rspll_frac_slope.json` uses i = 0.4712 mA into 1 pF from v0 = 0.25 V to the 0.5 V lock level: the sine PD's gain (2π·fref·0.5 V), t_res = 0.53 ns.
-- **Eight parameters:** `i`, `cs`, `ch` (hold capacitor, 0 = none), `v0`, `vtop`, `vth`, `gn` (the current source's noise conductance γ·g_m) and `temp`.
-- **Noise, always on:** the reset kT/cs, the current source's 2kT·gn·t_res/cs², and the kT/C of sharing `cs` into `ch`. The sharing kT/C is λ·kT/ch on the hold, kT·(1/cs + 1/ch) referred to the sample, so the smaller capacitor sets it; it is not kT/(cs + ch), and it is checked against a circuit simulation. The sharing also puts a first-order IIR λ/(1 − (1−λ)z⁻¹), λ = cs/(cs + ch), in the loop. None of the three has an on/off parameter. A run's noise components still show them apart (`spd.rst`, `spd.src`, `spd.ktc`): they are internal noise switches, which only the contribution runs turn off (a block lists them in `noise` without listing them in `params`).
-- **Far from lock** the sample holds a rail with the right sign, so this model acquires from any frequency offset; real designs pair this detector with a separate frequency-acquisition loop.
+- **Lock and gain.** The loop locks where the sample equals `gm.vref`: the on-time at lock is t_res = r·cs·ln((vdd − v0)/(vdd − vref)) and the gain is the slope there, K = (vdd − vref)/(r·cs) V/s (Wu et al.'s K_slope). Set the comparator threshold `vth` to `gm.vref`. `examples/rspll_frac_slope.json` uses r = 1061 Ω into 1 pF from v0 = 0.25 V toward vdd = 1 V: 0.4712 V/ns at the 0.5 V lock level (the sine PD's gain, 2π·fref·0.5 V), t_res = 0.43 ns. The ramp bends toward vdd; with a DTC in front the sample only moves by the DTC's residual and the bend is negligible (Wu et al.).
+- **Seven parameters:** `r`, `cs`, `ch` (hold capacitor, 0 = none), `v0`, `vdd`, `vth` and `temp`. A falling ramp (vdd < v0, a discharge as in Liu et al., JSSC 2026) has a negative gain.
+- **Noise, always on:** the reset's kT/cs decays through r while the resistor's noise builds up, so the ramp's noise is exactly **kT/cs at any t_res** (Liu et al., eq. 24). A current source of the same slope would multiply it by 1 + 4γ·ΔV/V_eff (ΔV = K·t_res, the swing to the lock point). The kT/C of sharing `cs` into `ch` is λ·kT/ch on the hold, kT·(1/cs + 1/ch) referred to the sample, so the smaller capacitor sets it; it is not kT/(cs + ch), and it is checked against a circuit simulation. The sharing also puts a first-order IIR λ/(1 − (1−λ)z⁻¹), λ = cs/(cs + ch), in the loop. None of the three has an on/off parameter. A run's noise components still show them apart (`spd.rst`, `spd.res`, `spd.ktc`): they are internal noise switches, which only the contribution runs turn off (a block lists them in `noise` without listing them in `params`).
+- **Far from lock** a late divider edge reads close to vdd and an early one v0, both with the right sign, so this model acquires from any frequency offset; real designs pair this detector with a separate frequency-acquisition loop.
 - **Comparator** `e` = sign of the sample against `vth` (+1 when the divider edge is late): the phase-error sign the LMS needs. A BBPD on the DTC and divider edges does not work with a slope PD, because at lock the divider edge is t_res late.
-- `pllsim/linear.py` knows it (`slope_lock`, `pd_model`): K and the noise at the lock point, the IIR in the loop gain, and `ramp source`, `ramp reset` and `sampler` sources in the dashed linear model.
+- `pllsim/linear.py` knows it (`slope_lock`, `pd_model`): K and the noise at the lock point, the IIR in the loop gain, and `ramp resistor`, `ramp reset` and `sampler` sources in the dashed linear model.
 
 ```bash
 python3 -m pllsim examples/rspll_frac_slope.json
@@ -298,9 +298,10 @@ python3 tests/test_slope_spd.py            # closed forms, Euler-Maruyama noise,
 python3 tests/slope_crosscheck.py          # timestamp vs sampled-data model, 5 sources x 2 loops (~5 min)
 python3 docs/slope_spd_study.py all        # characteristic, noise vs cs and t_res, pull-in (docs/slope_spd/)
 python3 validation/f13_slope_papers.py     # in Mercandelli 2022, Wu 2019 and Yang 2025 loops (~3 min)
+python3 validation/f14_wu2019_rc.py --plot # Wu 2019 rebuilt with it: loop, noise, KDTC + DCC through the comparator (~1 min)
 ```
 
-`validation/blocks/ramp_spd.py` (Wu et al.'s two-stage ramp sampler parameterized by K_slope) stays a validation fixture. Details, the checks against Mercandelli et al., Liao and Dai and Wu et al., the sine-vs-slope comparison and the sizing are in [`docs/PLLSim_guide.md`](docs/PLLSim_guide.md), section 5.
+`validation/blocks/ramp_spd.py` (Wu et al.'s two-stage ramp sampler parameterized by a linear K_slope) stays a validation fixture. Details, the checks against Wu et al. and Liu et al., the sine-vs-slope comparison and the sizing are in [`docs/PLLSim_guide.md`](docs/PLLSim_guide.md), section 5.
 
 ## DTC range reduction, duty cycle and the extended LMS
 

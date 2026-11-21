@@ -59,7 +59,7 @@ class SamplingPLL:
            vco_jitter: rms period jitter per VCO cycle (white FM, L = f0^3 sigma^2 / f^2)
            cs, temp: sampling capacitor (kT/C on each sample; 0 = off)
            pd_noise: {name: V^2 per sample} of further white noise on the sample, referred to the PD input
-                     (the slope PD's ramp source, ramp reset and sampling stages; see pd_model)
+                     (the slope PD's ramp resistor, ramp reset and sampling stages; see pd_model)
     lam    charge sharing into a hold capacitor after the sampler: the held voltage follows
            v[k] = lam * sample[k] + (1 - lam) * v[k-1], so the loop gain carries lam / (1 - (1 - lam) z^-1).
            It is periodic in fref, so it factors out of the alias sum. 1 = none.
@@ -199,27 +199,30 @@ class SamplingPLL:
 def slope_lock(p, vref):
     """Lock point of a slope_spd block with parameters p, where its sample equals vref (the gm stage's reference).
 
-    The sample is v0 + (i/cs) dt for an on-time dt = div - ref (blocks/slope_spd.py). Returns {t_res, K, lam, noise}:
-    the on-time at lock (s), the slope i/cs (V/s), the charge-sharing factor, and the white noise per sample
-    referred to the sampled voltage (V^2):
-      "ramp source"  the current source, 2 k T gn t_res / cs^2 (gn = gamma gm)
-      "ramp reset"   kT/cs
-      "sampler"      kT (1/cs + 1/ch), the charge sharing of cs into the hold capacitor ch (lam kT/ch on ch,
-                     entering after the factor lam); 0 without a hold capacitor
+    The sample is vdd + (v0 - vdd) exp(-dt / tau), tau = r cs, for an on-time dt = div - ref (blocks/slope_spd.py).
+    Returns {t_res, K, lam, noise}: the on-time at lock, tau ln((vdd - v0) / (vdd - vref)) (s); the slope there,
+    (vdd - vref) / tau (V/s); the charge-sharing factor; and the white noise per sample referred to the sampled
+    voltage (V^2):
+      "ramp resistor"  the resistor's noise built up over t_res, kT/cs (1 - d), d = exp(-2 t_res / tau)
+      "ramp reset"     the reset's kT/cs, decayed through r: kT/cs d (the two add to kT/cs)
+      "sampler"        kT (1/cs + 1/ch), the charge sharing of cs into the hold capacitor ch (lam kT/ch on ch,
+                       entering after the factor lam); 0 without a hold capacitor
     """
     kT = KB * p["temp"]
-    cs, v0, vtop, i = p["cs"], p["v0"], p["vtop"], p["i"]
-    K = i / cs
-    t = (vref - v0) / K
-    if not 0 < t < (vtop - v0) / K:
+    cs, v0, vdd = p["cs"], p["v0"], p["vdd"]
+    tau = p["r"] * cs
+    if not min(v0, vdd) < vref < max(v0, vdd):
         raise ValueError(f"slope_spd: the ramp never reaches the lock level vref = {vref} V "
-                         f"(v0 = {v0} V, vtop = {vtop} V)")
+                         f"(v0 = {v0} V, vdd = {vdd} V)")
+    t = tau * math.log((vdd - v0) / (vdd - vref))
+    K = (vdd - vref) / tau
+    d = ((vdd - vref) / (vdd - v0)) ** 2                # exp(-2 t / tau): the share of the reset left at the sample
     on = lambda k: p.get(k) != 0                       # internal noise switches: on unless a contribution run cleared them
-    src = 2 * kT * p["gn"] * t / cs ** 2 if on("src") else 0.0
-    rst = kT / cs if on("rst") else 0.0
+    res = kT / cs * (1 - d) if on("res") else 0.0
+    rst = kT / cs * d if on("rst") else 0.0
     lam = cs / (cs + p["ch"]) if p["ch"] > 0 else 1.0
     smp = kT * (1 / cs + 1 / p["ch"]) if (on("ktc") and p["ch"] > 0) else 0.0
-    return {"t_res": t, "K": K, "lam": lam, "noise": {"ramp source": src, "ramp reset": rst, "sampler": smp}}
+    return {"t_res": t, "K": K, "lam": lam, "noise": {"ramp resistor": res, "ramp reset": rst, "sampler": smp}}
 
 
 def pd_model(ptype, p, fref, vref=0.0):

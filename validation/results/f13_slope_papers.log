@@ -1,51 +1,52 @@
-M. Mercandelli et al. 2022: type-I, I/C on C1 = 250 fF shared into C2 = 750 fF
+M. Mercandelli et al. 2022: type-I, switch resistance to 0.9 V (15.1 V/ns at lock) on C1 = 250 fF shared into C2 = 750 fF
   M1 crossover 5.57 MHz (PM 69.9 deg) vs paper f_BW 5.77 MHz: -3.4 %  PASS
-  M2 sampler jitter: timestamp 2.59 fs vs hand 2.58 fs (+0.1 %)  PASS   (old kT/(C1 + C2) sharing: 3.8 fs)  (26 s)
-  M3 input-referred jitter per sample: timestamp 13.10 fs vs hand 13.02 fs (+0.6 %)  PASS   paper Fig. 14: whole SPD < 20 fs; old kT/(C1 + C2) sharing: 19.1 fs
-W. Wu et al. 2019: type-II, ramp at 5 GV/s on CS1 = 200 fF shared into CS2 = 200 fF
+  M2 sampler jitter: timestamp 2.58 fs vs hand 2.58 fs (+0.0 %)  PASS   (old kT/(C1 + C2) sharing: 3.8 fs)  (25 s)
+  M3 input-referred jitter per sample: timestamp 13.32 fs vs hand 13.02 fs (+2.3 %)  PASS   paper Fig. 14: whole SPD < 20 fs; old kT/(C1 + C2) sharing: 19.1 fs
+W. Wu et al. 2019: type-II, RC ramp at 5 GV/s (at lock) on CS1 = 200 fF shared into CS2 = 200 fF
   loop: crossover 617 kHz, PM 73.1 deg (paper ~600 kHz)
-  W1 in-band SPD floor (reference-referred): timestamp -169.97 dBc/Hz vs hand 3 kT/CS -169.91 (linear model -169.91): -0.06 dB  PASS   paper: < -170 with 200 fF; kT/CS1 alone -174.7  (12 s)
+  W1 in-band SPD floor (reference-referred): timestamp -169.81 dBc/Hz vs hand 3 kT/CS -169.91 (linear model -169.91): +0.10 dB  PASS   paper: < -170 with 200 fF; kT/CS1 alone -174.7  (12 s)
 Y. Yang et al. 2025: lock-in of a plain slope-SPD type-II loop (5 GV/s, 0-1 V, lock at 0.3 V)
   Y1 (a) crossover 2 MHz: R = 171.7 ohm, C1 = 929.8 pF, gm = 1 mA/V: crossover 1.998 MHz, PM 59.9 deg, closed-loop -3 dB 2.84 MHz  PASS
      (b) -3 dB 2 MHz: R = 121.2 ohm, C1 = 1771.9 pF: crossover 1.423 MHz, PM 59.9 deg, -3 dB 2.00 MHz
   (a) crossover 2 MHz
    step                         linear peak (ps)    sim peak (ps)  rail lin/sim  slip  lock 100 ppm / 1 ps (cycles)
-   f_e = +0.5 f_BW (+1.0 MHz)     -8.9      0.5     -8.9     0.5   no  / no    no        5 /    42
-   f_e = -0.5 f_BW (-1.0 MHz)     -0.5      8.9     -0.5     8.9   no  / no    no        5 /    42
-   f_e = +1.0 f_BW (+2.0 MHz)    -17.8      1.1    -17.8     1.1   no  / no    no        8 /    67
-   f_e = -1.0 f_BW (-2.0 MHz)     -1.1     17.8     -1.1    17.8   no  / no    no        8 /    67
-   f_e = +2.0 f_BW (+4.0 MHz)    -35.6      2.1    -35.6     2.1   no  / no    no       39 /    79
-   f_e = -2.0 f_BW (-4.0 MHz)     -2.1     35.6     -2.1    35.6   no  / no    no       39 /    80
-   f_e = +3.0 f_BW (+6.0 MHz)    -53.4      3.2    -53.4     3.2   no  / no    no       44 /    84
-   f_e = -3.0 f_BW (-6.0 MHz)     -3.2     53.4     -3.2    53.4   no  / no    no       45 /    84
-   f_e = +4.0 f_BW (+8.0 MHz)    -71.2      4.3    -78.8     6.2   yes / yes   no       50 /    88
-   f_e = -4.0 f_BW (-8.0 MHz)     -4.3     71.2     -4.3    71.3   no  / no    no       48 /    87
-   t_e = +50 ps (+0.25 T_CR)     -11.8     50.0    -11.8    50.0   no  / no    no       19 /    56
-   t_e = -50 ps (-0.25 T_CR)     -50.0     11.8    -50.0    11.8   no  / no    no       19 /    56
-   t_e = +100 ps (+0.50 T_CR)    -23.5    100.0    -23.5   100.0   no  / no    no       22 /    86
-   t_e = -100 ps (-0.50 T_CR)   -100.0     23.5   -100.0    23.2   yes / yes   no       24 /    87
-   t_e = +200 ps (+1.00 T_CR)    -47.0    200.0    -46.7   200.0   yes / yes   no       56 /    96
-   t_e = -200 ps (-1.00 T_CR)   -200.0     47.0   -200.0    42.5   yes / yes   no       61 /   102
+   f_e = +0.5 f_BW (+1.0 MHz)     -8.9      0.5     -8.7     0.5   no  / no    no        5 /    42
+   f_e = -0.5 f_BW (-1.0 MHz)     -0.5      8.9     -0.6     9.1   no  / no    no        5 /    43
+   f_e = +1.0 f_BW (+2.0 MHz)    -17.8      1.1    -17.1     0.9   no  / no    no        8 /    45
+   f_e = -1.0 f_BW (-2.0 MHz)     -1.1     17.8     -1.2    18.6   no  / no    no        9 /    71
+   f_e = +2.0 f_BW (+4.0 MHz)    -35.6      2.1    -32.9     1.6   no  / no    no       35 /    77
+   f_e = -2.0 f_BW (-4.0 MHz)     -2.1     35.6     -2.9    38.8   no  / no    no       43 /    82
+   f_e = +3.0 f_BW (+6.0 MHz)    -53.4      3.2    -47.5     2.1   yes / no    no       40 /    81
+   f_e = -3.0 f_BW (-6.0 MHz)     -3.2     53.4     -5.0    61.1   no  / no    no       49 /    87
+   f_e = +4.0 f_BW (+8.0 MHz)    -71.2      4.3    -73.7     5.1   yes / yes   no       47 /    86
+   f_e = -4.0 f_BW (-8.0 MHz)     -4.3     71.2     -7.6    85.6   no  / no    no       53 /    90
+   t_e = +50 ps (+0.25 T_CR)     -11.8     50.0    -11.2    50.0   no  / no    no       20 /    57
+   t_e = -50 ps (-0.25 T_CR)     -50.0     11.8    -50.0    12.3   yes / yes   no       18 /    56
+   t_e = +100 ps (+0.50 T_CR)    -23.5    100.0    -21.6   100.0   no  / no    no       23 /    84
+   t_e = -100 ps (-0.50 T_CR)   -100.0     23.5   -100.0    25.0   yes / yes   no       46 /    90
+   t_e = +200 ps (+1.00 T_CR)    -47.0    200.0    -39.8   200.0   no  / no    no       54 /    96
+   t_e = -200 ps (-1.00 T_CR)   -200.0     47.0   -200.0    47.8   yes / yes   no       65 /   104
   (b) closed-loop -3 dB 2 MHz
    step                         linear peak (ps)    sim peak (ps)  rail lin/sim  slip  lock 100 ppm / 1 ps (cycles)
-   f_e = +0.5 f_BW (+1.0 MHz)    -12.4      0.8    -12.4     0.8   no  / no    no        6 /    60
-   f_e = -0.5 f_BW (-1.0 MHz)     -0.8     12.4     -0.8    12.4   no  / no    no        6 /    60
-   f_e = +1.0 f_BW (+2.0 MHz)    -24.7      1.7    -24.7     1.7   no  / no    no       11 /   105
-   f_e = -1.0 f_BW (-2.0 MHz)     -1.7     24.7     -1.7    24.7   no  / no    no       11 /   105
-   f_e = +2.0 f_BW (+4.0 MHz)    -49.4      3.4    -49.4     3.4   no  / no    no       54 /   115
-   f_e = -2.0 f_BW (-4.0 MHz)     -3.4     49.4     -3.4    49.4   no  / no    no       54 /   116
-   f_e = +3.0 f_BW (+6.0 MHz)    -74.1      5.0    -85.7     8.3   yes / yes   no       67 /   123
-   f_e = -3.0 f_BW (-6.0 MHz)     -5.0     74.1     -5.1    74.2   no  / no    no       62 /   120
-   f_e = +4.0 f_BW (+8.0 MHz)    -98.8      6.7   -168.2    27.1   yes / yes   no       92 /   186
-   f_e = -4.0 f_BW (-8.0 MHz)     -6.7     98.8     -6.8    98.9   no  / no    no       66 /   123
-   t_e = +50 ps (+0.25 T_CR)     -11.9     50.0    -11.9    50.0   no  / no    no       24 /    78
-   t_e = -50 ps (-0.25 T_CR)     -50.0     11.9    -50.0    11.9   no  / no    no       24 /    78
-   t_e = +100 ps (+0.50 T_CR)    -23.8    100.0    -23.8   100.0   no  / no    no       29 /   122
-   t_e = -100 ps (-0.50 T_CR)   -100.0     23.8   -100.0    23.5   yes / yes   no       31 /   124
-   t_e = +200 ps (+1.00 T_CR)    -47.6    200.0    -47.3   200.0   yes / yes   no       72 /   134
-   t_e = -200 ps (-1.00 T_CR)   -200.0     47.6   -200.0    43.0   yes / yes   no       78 /   142
-  Y2 rail hit: linear prediction = timestamp model for every step, both designs  PASS
+   f_e = +0.5 f_BW (+1.0 MHz)    -12.4      0.8    -12.0     0.8   no  / no    no        6 /    60
+   f_e = -0.5 f_BW (-1.0 MHz)     -0.8     12.4     -0.9    12.7   no  / no    no        6 /    61
+   f_e = +1.0 f_BW (+2.0 MHz)    -24.7      1.7    -23.4     1.4   no  / no    no       11 /   101
+   f_e = -1.0 f_BW (-2.0 MHz)     -1.7     24.7     -2.0    26.2   no  / no    no       12 /   108
+   f_e = +2.0 f_BW (+4.0 MHz)    -49.4      3.4    -44.4     2.3   no  / no    no       47 /   112
+   f_e = -2.0 f_BW (-4.0 MHz)     -3.4     49.4     -4.9    55.9   no  / no    no       61 /   120
+   f_e = +3.0 f_BW (+6.0 MHz)    -74.1      5.0    -80.7     7.3   yes / yes   no       64 /   121
+   f_e = -3.0 f_BW (-6.0 MHz)     -5.0     74.1     -8.8    89.9   no  / no    no       70 /   125
+   f_e = +4.0 f_BW (+8.0 MHz)    -98.8      6.7   -163.8    28.4   yes / yes   no       91 /   188
+   f_e = -4.0 f_BW (-8.0 MHz)     -6.7     98.8    -14.0   129.1   no  / no    no       76 /   130
+   t_e = +50 ps (+0.25 T_CR)     -11.9     50.0    -11.4    50.0   no  / no    no       25 /    79
+   t_e = -50 ps (-0.25 T_CR)     -50.0     11.9    -50.0    12.5   yes / yes   no       23 /    77
+   t_e = +100 ps (+0.50 T_CR)    -23.8    100.0    -21.8   100.0   no  / no    no       31 /   120
+   t_e = -100 ps (-0.50 T_CR)   -100.0     23.8   -100.0    25.3   yes / yes   no       31 /   126
+   t_e = +200 ps (+1.00 T_CR)    -47.6    200.0    -40.2   200.0   no  / no    no       67 /   134
+   t_e = -200 ps (-1.00 T_CR)   -200.0     47.6   -200.0    48.4   yes / yes   no       85 /   145
+  Y2 start-level rail hit: linear prediction = timestamp model for every step, both designs  FAIL
+     late side (no rail): the slope at the latest edge falls to 0.24 K at worst (200 ps late, phase step)
   Y3 no true cycle slip for any step, both designs  PASS
-  Y4 margins: early 60 ps, late 140 ps. Rail reached at (a) 3.37 / 7.86 f_BW (17.8 ps per f_BW), (b) 2.43 / 5.67 f_BW (24.7 ps per f_BW), divider early / late. Paper: slip at 2 f_BW
+  Y4 early margin 49.9 ps (no rail late). Rail reached at (a) 2.80 f_BW (17.8 ps per f_BW), (b) 2.02 f_BW (24.7 ps per f_BW), divider early; a linear ramp of the same slope would top out 140 ps late (7.86 / 5.67 f_BW). Paper: slip at 2 f_BW
 figure: /home/ej/Documents/GitHub/PLLSim/validation/figures/f13_slope_papers.png
-all passed
+FAILURES

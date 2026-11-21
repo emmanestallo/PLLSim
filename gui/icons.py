@@ -137,8 +137,9 @@ def g_sspd(p):
 
 
 def g_slope_spd(p):
-    """A ramp on the sampling capacitor, switched onto the hold capacitor."""
-    _line(p, (2, 17), (9, 17), (16, 6))                         # the ramp
+    """An RC ramp on the sampling capacitor, switched onto the hold capacitor."""
+    rc = [(9 + 7 * u / 8, 17 - 12 * (1 - math.exp(-2.5 * u / 8)) / (1 - math.exp(-2.5))) for u in range(9)]
+    _line(p, (2, 17), *rc)                                      # flat, then the RC charging
     _line(p, (16, 6), (24, 6))
     _switch(p, 24, 32, 6)
     _line(p, (32.9, 6), (47, 6))

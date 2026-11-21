@@ -5,7 +5,7 @@
 <div class="callout"><p class="t">In-band level</p><p class="d">Flat floor = reference pn_dbc + 20·log10 N, plus the detector's own noise referred the same way.</p></div>
 <div class="callout"><p class="t">Noise components</p><p class="d">Each source's curve next to its linear-model value; a large gap means a nonlinearity or a wiring mistake.</p></div>
 <div class="callout"><p class="t">Spurs and calibration</p><p class="d">Fractional spurs at frac_q·fref and harmonics; plot lms1.g1 and gdc and see them settle.</p></div>
-<div class="callout"><p class="t">Detector in range</p><p class="d">Plot spd.v: it should sit near vref. A slope PD's sample must stay off its rails (v0, vtop).</p></div>
+<div class="callout"><p class="t">Detector in range</p><p class="d">Plot spd.v: it should sit near vref. A slope PD's sample must stay off v0 and away from vdd, where its slope fades.</p></div>
 <div class="callout"><p class="t">Run length</p><p class="d">Settled before the last pn_cycles; fmin above a couple of resolution bins.</p></div>
 </div>
 <aside>Most configuration errors show up as a loop that does not match the hand crossover, or a noise component that does not match its linear value.</aside>

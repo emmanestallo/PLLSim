@@ -126,13 +126,17 @@ ck("dsm", "f_out = (n_int + frac) fref", f"{nbar * fref / 1e9:.5f} GHz", abs(nba
 ds = load_diagram(ROOT / "examples" / "rspll_frac_slope.json")
 sp, gms = P(ds, "spd"), P(ds, "gm")
 Ls = slope_lock(sp, gms["vref"])
-ck("slope_spd", "K = i / cs (ideal I/C) = the sine PD's gain", f"{sp['i'] / sp['cs'] / 1e9:.4f} V/ns", abs(sp["i"] / sp["cs"] - K) / K < 1e-3)
-ck("slope_spd", "t_res = (vref - v0) cs / i", f"{Ls['t_res'] * 1e9:.3f} ns", abs(Ls["t_res"] - 0.531e-9) < 2e-12)
-ck("slope_spd", "8 parameters", list(sp), len(sp) == 8)
-rst_t = math.sqrt(KB * 300 / sp["cs"]) / (sp["i"] / sp["cs"])
-src_t = math.sqrt(2 * KB * 300 * sp["gn"] * Ls["t_res"]) / sp["i"]
-ck("slope_spd", "per-sample jitter: reset sqrt(kT/cs)/K, source sqrt(2kT gn t_res)/i",
-   f"{rst_t * 1e15:.0f} fs and {src_t * 1e15:.0f} fs", abs(rst_t * 1e15 - 137) < 1 and abs(src_t * 1e15 - 305) < 2)
+tau = sp["r"] * sp["cs"]
+ck("slope_spd", "K = (vdd - vref) / (r cs) (RC slope at lock) = the sine PD's gain", f"{Ls['K'] / 1e9:.4f} V/ns",
+   abs((sp["vdd"] - gms["vref"]) / tau - K) / K < 1e-3)
+ck("slope_spd", "t_res = r cs ln((vdd - v0) / (vdd - vref))", f"{Ls['t_res'] * 1e9:.3f} ns",
+   abs(Ls["t_res"] - tau * math.log((sp["vdd"] - sp["v0"]) / (sp["vdd"] - gms["vref"]))) < 1e-15
+   and abs(Ls["t_res"] - 0.430e-9) < 2e-12)
+ck("slope_spd", "7 parameters", list(sp), len(sp) == 7)
+ramp_t = math.sqrt(KB * 300 / sp["cs"]) / Ls["K"]
+ck("slope_spd", "per-sample jitter of the ramp: sqrt(kT/cs)/K at any t_res (reset + resistor)",
+   f"{ramp_t * 1e15:.0f} fs", abs(ramp_t * 1e15 - 137) < 1
+   and abs(sum(Ls["noise"].values()) / (KB * 300 / sp["cs"]) - 1) < 1e-12)
 cs_, ch_ = 1e-12, 0.17e-12
 smp = slope_lock(dict(sp, ch=ch_), gms["vref"])["noise"]["sampler"]
 ck("slope_spd", "sharing kT/C referred = kT (1/cs + 1/ch), set by the smaller (1 pF into 0.17 pF)",

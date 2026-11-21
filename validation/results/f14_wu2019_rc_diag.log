@@ -1,0 +1,8 @@
+  B1 run 1, seed 2: in band -0.41 dB, -3 dB 739 (hand 786), crossover 601 (hand 617) kHz
+  B1 4x record: in band +0.02 dB, -3 dB 787 (hand 786), crossover 598 (hand 617) kHz
+  N1: DTC truncation alone: 11.0 fs (white LSB/sqrt(12) by hand: 27.9 fs); floor at 20k / 100k / 1M -137.0 / -136.7 / -139.4 vs white -122.8 / -122.1 / -127.5 dBc/Hz; 118 lines
+  N1: DTC truncation with the LMS running (g1, gdc dithering the code every cycle; noise off): 18.8 fs, floor at 20k / 100k / 1M -126.5 / -128.0 / -132.5 dBc/Hz; 25 lines
+  N1 with the measured quantization term: hand 42.5 fs (white sources 41.0 + truncation 11.0 in power) vs PLLSim 42.6 fs (+0.2 %)
+  N3 counted as V6 did (SPD-only run, deterministic part left in): 5.8 % (14.4 of 60.1 fs); net of it (the check): see the main run
+  R1 main: the bend adds 2.7 fs in power to 19.3 fs; against the calibrated chip-level total (59.3 fs) that is 0.10 %
+  R1 near: the bend adds 8.5 fs in power to 56.7 fs; against the calibrated chip-level total (59.3 fs) that is 1.03 %
