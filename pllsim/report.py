@@ -9,7 +9,8 @@ The figure (styled after docs/fractional_spurs.png; analyze() computes it, draw(
 matplotlib Figure, so the GUI's plot window shows the same thing) shows
 - total: L(f) of the oscillator edges from the run itself, every FFT bin, so spurs keep their height;
 - components: one re-run per noise source with the others off (each block's `noise` entries), plus one
-  run with no random noise at all (delta-sigma, DTC and DLF quantization, limit cycles), smoothed in
+  run with no random noise at all (delta-sigma, DTC and DLF quantization, a DTC's dither sequence, which is the
+  same in every run, limit cycles), smoothed in
   log-spaced bins. Each single-source run also carries the deterministic part, so unless the loop has a
   BBPD it is treated as linear and the no-noise run is subtracted from each source. A bang-bang loop's
   components do not add (its gain depends on the jitter, and its no-noise run limit-cycles); the spur
@@ -38,14 +39,17 @@ from .engine import load_block_file, noise_sources, only_noise, run
 
 DETERMINISTIC = "no random noise (DSM, quantization, limit cycles)"
 COLORS = {"reference": "#ff7f0e", "oscillator": "#2ca02c", "sampler": "#9467bd", "phase detector": "#8c564b",
-          "ramp resistor": "#d99a00", "ramp reset": "#a0522d", "deterministic": "#7f7f7f", "other": "#e377c2"}
+          "ramp resistor": "#d99a00", "ramp reset": "#a0522d", "dtc": "#17a589", "deterministic": "#7f7f7f",
+          "other": "#e377c2"}
 CATEGORY = {"reference": "reference", "ref_step": "reference", "ref_pm": "reference",
             "vco": "oscillator", "dco": "oscillator", "lf_vco": "oscillator",
             "spd": "sampler", "sspd": "sampler", "slope_spd": "sampler", "ramp_spd": "sampler",
-            "bbpd": "phase detector"}
+            "bbpd": "phase detector", "dtc": "dtc"}
 LINEAR_CATEGORY = {"reference": "reference", "vco": "oscillator", "sampler": "sampler", "ramp resistor": "ramp resistor",
-                   "ramp reset": "ramp reset"}
-LINEAR_SOURCE = {"reference": "reference", "oscillator": "vco", "sampler": "sampler"}   # category -> linear source
+                   "ramp reset": "ramp reset", "dtc": "dtc",
+                   "dtc quantization": "deterministic"}   # dithered DTC quantization: it sits in the no-noise run
+LINEAR_SOURCE = {"reference": "reference", "oscillator": "vco", "sampler": "sampler",
+                 "dtc": "dtc"}                                                          # category -> linear source
 LINEAR_PARAM = {("slope_spd", "res"): "ramp resistor", ("slope_spd", "rst"): "ramp reset"}     # (block type, noise parameter) -> linear source
 
 

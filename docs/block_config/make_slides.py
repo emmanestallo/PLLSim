@@ -126,8 +126,9 @@ S["dtc"] = section("dtc", head("FREQUENCY PLAN · dtc", "dtc: delays the referen
     ("a2, a3", "−0.00865, 0", "INL bow, a polynomial in x", "from the DTC's measured INL; 0 for an ideal DTC"),
     ("sat", "0", "1: clip x to 0..1 − 1/2^bits", "1 to see what an out-of-range code costs"),
     ("jitter", "0", "rms time noise per edge (s)", "the DTC's thermal jitter; 0 turns it off"),
+    ("dither", "0", "0 none, 1 rectangular, 2 triangular", "1 or 2 whitens truncation spurs: ×2, ×3 of LSB²/12"),
 ]) + rules([
-    ("Delay", "x = floor((gain·code + offset)·2^bits)/2^bits · delay = (x + a2·x² + a3·x³)·fsr"),
+    ("Delay", "x = floor((gain·code + offset)·2^bits + d)/2^bits · delay = (x + a2·x² + a3·x³)·fsr"),
     ("In rspll_frac (half = 1)", "gain = offset = 0.456 = T_vco/340 ps (an older fsr): g1 = 1.90 absorbs it; x spans −0.15 … 0.88"),
 ]), "With the code in VCO periods, the ideal gain is T_vco/fsr. The example still carries the value for a 340 ps full "
     "scale; the LMS scales the code by g1 = 1.90 instead, so it works, but the code spans x = −0.15 … 0.88.")

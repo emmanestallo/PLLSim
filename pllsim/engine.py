@@ -85,7 +85,8 @@ class Sim:
         self.fref, self.tref = float(fref), 1.0 / float(fref)
         self.n, self.k = int(cycles), 0
         self.pn_cycles = min(int(pn_cycles), self.n)
-        self.rng = np.random.default_rng(int(seed))
+        self.seed = int(seed)                 # for blocks that need their own generator (dtc dither)
+        self.rng = np.random.default_rng(self.seed)
 
 
 class SimError(Exception):

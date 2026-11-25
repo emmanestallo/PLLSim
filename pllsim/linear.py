@@ -19,7 +19,7 @@ The sampled-data model is exact for a loop that is linear and time-invariant bet
 
     L(f) = sum_n G(f + n fref)             loop gain seen by the sampler
     H    = G / (1 + L)
-    sampled inputs (reference, sampler noise):  S_out = |H|^2 * S_in      (S_in folded, two-sided)
+    sampled inputs (reference, sampler, DTC):   S_out = |H|^2 * S_in      (S_in folded, two-sided)
     VCO noise:  S_out = |1 - H|^2 * S_vco(f) + |H|^2 * sum_{n != 0} S_vco(f - n fref)
 
 The continuous-time approximation uses H = G / (1 + G) and 1 / (1 + G) instead.
@@ -60,6 +60,12 @@ class SamplingPLL:
            cs, temp: sampling capacitor (kT/C on each sample; 0 = off)
            pd_noise: {name: V^2 per sample} of further white noise on the sample, referred to the PD input
                      (the slope PD's ramp resistor, ramp reset and sampling stages; see pd_model)
+           dtc_jitter: rms white time noise (s) of the DTCs on the sampled edges (blocks/dtc.py jitter; several
+                     DTCs add in power). A sampled input like the reference: |H|^2 (2 pi f_vco sigma)^2 / fref.
+           dtc_qvar: variance (s^2) per sample of the dithered DTC quantization error (blocks/dtc.py dither):
+                     m Delta^2 / 12 with Delta = fsr / 2^bits, m = 2 (rectangular, an average over the code's
+                     residue) or 3 (triangular, exact for any code). Undithered truncation is tonal, so it is
+                     not a noise source here.
     lam    charge sharing into a hold capacitor after the sampler: the held voltage follows
            v[k] = lam * sample[k] + (1 - lam) * v[k-1], so the loop gain carries lam / (1 - (1 - lam) z^-1).
            It is periodic in fref, so it factors out of the alias sum. 1 = none.
@@ -69,7 +75,8 @@ class SamplingPLL:
     """
 
     def __init__(self, fref, N, mode, amp, gm, tau, lf, kvco,
-                 ref_dbc=None, vco_jitter=0.0, cs=0.0, temp=300.0, nalias=500, pd_noise=None, lam=1.0):
+                 ref_dbc=None, vco_jitter=0.0, cs=0.0, temp=300.0, nalias=500, pd_noise=None, lam=1.0,
+                 dtc_jitter=0.0, dtc_qvar=0.0):
         self.fref, self.T, self.N = float(fref), 1.0 / float(fref), float(N)
         self.fvco = self.N * self.fref
         self.mode = mode
@@ -81,11 +88,19 @@ class SamplingPLL:
         self.cs, self.temp = float(cs), float(temp)
         self.pd_noise = {k: float(v) for k, v in (pd_noise or {}).items() if v > 0}
         self.lam = float(lam)
+        self.dtc_jitter, self.dtc_qvar = float(dtc_jitter), float(dtc_qvar)
         self.nalias = int(nalias)
+        self.eps = self.fref * 1e-9          # alias terms closer than this to 0 Hz are evaluated at +-eps
 
     # ------------------------------------------------------------------ loop
+    def _off_zero(self, f):
+        """f with |f| < eps moved to +-eps (sign kept, 0 -> +eps). An alias term f + n fref is exactly 0 Hz
+        when f is a multiple of fref, where Z and the VCO's 1/f are infinite; L there is huge but finite,
+        so H and every source take their limit (np.sign is not used: np.sign(0) = 0)."""
+        return np.where(np.abs(f) < self.eps, np.where(f >= 0, self.eps, -self.eps), f)
+
     def G(self, f):
-        f = np.asarray(f, float)
+        f = self._off_zero(np.asarray(f, float))
         D = self.tau / self.T
         pulse = D * np.exp(-1j * np.pi * f * self.tau) * np.sinc(f * self.tau)
         g = self.kpd * self.gm * pulse * rc_impedance(f, **self.lf) * self.kvco / (1j * f)
@@ -143,6 +158,22 @@ class SamplingPLL:
         """c in L_vco(f) = c / f^2 (white FM): c = f0^3 * sigma^2."""
         return self.fvco ** 3 * self.vco_jitter ** 2
 
+    def _near(self, f):
+        """f - (nearest multiple of fref), kept off 0: sin(pi f / fref)^2 = sin(pi delta / fref)^2, accurate
+        next to the multiples and finite on them."""
+        f = np.asarray(f, float)
+        return self._off_zero(f - np.round(f / self.fref) * self.fref)
+
+    def dtc_levels(self):
+        """{source: two-sided density at the PD (rad^2/Hz of VCO phase)} of the DTC noise: a white time error of
+        variance s2 on every sampled edge is (2 pi f_vco)^2 s2 / fref (the reference's N^2 (2 pi fref s)^2 / fref)."""
+        w2, out = (2 * math.pi * self.fvco) ** 2, {}
+        if self.dtc_jitter > 0:
+            out["dtc"] = w2 * self.dtc_jitter ** 2 / self.fref
+        if self.dtc_qvar > 0:
+            out["dtc quantization"] = w2 * self.dtc_qvar / self.fref
+        return out
+
     def contributions(self, f, model="sd"):
         """{source: L(f)} (two-sided S_phi in rad^2/Hz of VCO phase) for every source that is on."""
         f = np.asarray(f, float)
@@ -154,7 +185,7 @@ class SamplingPLL:
             c, F = self.vco_level(), self.fref
             direct = np.abs(S) ** 2 * c / f ** 2
             if model == "sd":                                # sum_{n != 0} 1/(f - nF)^2 in closed form
-                fold = c * ((np.pi / F) ** 2 / np.sin(np.pi * f / F) ** 2 - 1 / f ** 2)
+                fold = c * ((np.pi / F) ** 2 / np.sin(np.pi * self._near(f) / F) ** 2 - 1 / f ** 2)
                 out["vco"] = direct + h2 * fold
             else:
                 out["vco"] = direct
@@ -162,6 +193,7 @@ class SamplingPLL:
             out["sampler"] = h2 * KB * self.temp / (self.cs * self.kpd ** 2 * self.fref)
         for name, v2 in self.pd_noise.items():
             out[name] = out.get(name, 0.0) + h2 * v2 / (self.kpd ** 2 * self.fref)
+        out.update({k: h2 * v for k, v in self.dtc_levels().items()})
         return out
 
     def sampled_contributions(self, f):
@@ -179,11 +211,12 @@ class SamplingPLL:
             out["reference"] = t2 * self.N ** 2 * 10 ** (self.ref_dbc / 10)
         if self.vco_jitter > 0:
             F = self.fref
-            out["vco"] = s2 * self.vco_level() * (np.pi / F) ** 2 / np.sin(np.pi * f / F) ** 2
+            out["vco"] = s2 * self.vco_level() * (np.pi / F) ** 2 / np.sin(np.pi * self._near(f) / F) ** 2
         if self.cs > 0:
             out["sampler"] = t2 * KB * self.temp / (self.cs * self.kpd ** 2 * self.fref)
         for name, v2 in self.pd_noise.items():
             out[name] = out.get(name, 0.0) + t2 * v2 / (self.kpd ** 2 * self.fref)
+        out.update({k: t2 * v for k, v in self.dtc_levels().items()})
         return out
 
     def total(self, f, model="sd"):
@@ -238,6 +271,31 @@ def pd_model(ptype, p, fref, vref=0.0):
     return L["K"] / (2 * math.pi * fref), 0.0, p["temp"], L["noise"], L["lam"]
 
 
+DITHER_M = {1: 2.0, 2: 3.0}   # dithered DTC quantization variance in units of Delta^2/12 (rectangular, triangular)
+
+
+def dtc_noise(blocks, P, wired, pins):
+    """(rms jitter in s, dithered quantization variance in s^2) of the dtc blocks on the sampled edges.
+
+    Walks upstream from each sampling-time input pin (bid, port) through chains of dtc blocks (their t input):
+    a DTC on the reference path, on the divider path, or several in series. Each one's white jitter and, when
+    dithered, its quantization error are independent white time errors on the sampled edge, so they add in power.
+    """
+    seen, j2, qv = set(), 0.0, 0.0
+    stack = [wired.get(pin) for pin in pins]
+    while stack:
+        src = stack.pop()
+        if not src or src[0] in seen or blocks[src[0]]["type"] != "dtc":
+            continue
+        seen.add(src[0])
+        p = P[src[0]]
+        j2 += float(p.get("jitter", 0.0)) ** 2
+        m = DITHER_M.get(int(p.get("dither", 0)), 0.0)
+        qv += m * (float(p["fsr"]) / 2 ** int(p["bits"])) ** 2 / 12
+        stack.append(wired.get((src[0], "t")))
+    return math.sqrt(j2), qv
+
+
 def from_diagram(diagram, lib):
     """Build the SamplingPLL that a PLLSim diagram describes.
 
@@ -257,6 +315,7 @@ def from_diagram(diagram, lib):
     T = 1 / fref
 
     core = one("lf_vco")
+    pd_id = None
     rs_pd = next((t for t in ("slope_spd", "spd") if t in by_type), "spd")      # reference-sampling PD
     need = ["gm"] + ((["sspd"] if (core, "stop") in wired else [rs_pd]) if core else [rs_pd, "loop_filter", "vco"])
     missing = [t for t in need if t not in by_type]
@@ -270,8 +329,11 @@ def from_diagram(diagram, lib):
         if mode == "ss":
             pd, ptype = P[one("sspd")], "sspd"
             N = round(c["f0"] / fref)
+            pins = [(core, "stop")]                       # the reference edge sets the sampling instant
         else:
-            pd, ptype = P[one(rs_pd)], rs_pd
+            pd_id = one(rs_pd)
+            pd, ptype = P[pd_id], rs_pd
+            pins = [(pd_id, "ref"), (pd_id, "div")]
             src = wired.get((core, "N"))
             if src and blocks[src[0]]["type"] == "dsm":          # mean ratio, fraction as the DSM rounds it
                 q = P[src[0]]
@@ -283,13 +345,17 @@ def from_diagram(diagram, lib):
         tau, kvco, jit = c["tp"], c["kvco"], c["jitter"]
     else:
         mode = "rs"
-        pd, ptype, lfp, vco = P[one(rs_pd)], rs_pd, P[one("loop_filter")], P[one("vco")]
+        pd_id = one(rs_pd)
+        pd, ptype, lfp, vco = P[pd_id], rs_pd, P[one("loop_filter")], P[one("vco")]
+        pins = [(pd_id, "ref"), (pd_id, "div")]
         div = one("divider")
         src = wired.get((div, "N"))
         N = P[src[0]]["n_int"] if src and blocks[src[0]]["type"] == "dsm" else 43
         lf = {k: lfp[k] for k in ("r", "c1", "c2")}
         tau, kvco, jit = lfp["duty"] * T, vco["kvco"], vco["jitter"]
     amp, cs, temp, pd_noise, lam = pd_model(ptype, pd, fref, gm.get("vref", 0.0))
+    dtc_jit, dtc_qv = dtc_noise(blocks, P, wired, pins)
     return SamplingPLL(fref, N, mode, amp, gm["gm"], tau, lf, kvco,
                        ref_dbc=ref["pn_dbc"] if ref["pn_dbc"] > -300 else None,
-                       vco_jitter=jit, cs=cs, temp=temp, pd_noise=pd_noise, lam=lam)
+                       vco_jitter=jit, cs=cs, temp=temp, pd_noise=pd_noise, lam=lam,
+                       dtc_jitter=dtc_jit, dtc_qvar=dtc_qv)

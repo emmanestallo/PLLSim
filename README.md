@@ -76,10 +76,10 @@ After every run (F5 in the GUI, or `python3 -m pllsim`), PLLSim saves `runs/<dia
 ![Phase-noise report of examples/rspll_frac.json](docs/report_rspll_frac.png)
 
 - **Total** (thin blue): L(f) of the oscillator edges from the run itself, every FFT bin, so spurs keep their height.
-- **Components** (solid, coloured by source): one re-run per noise source with the others off, plus one run with no random noise (ΔΣ, DTC and DLF quantization, limit cycles). They run in parallel worker processes: the report costs about one run's time plus a few seconds of start-up (`spd_pll`: 0.8 s run, 4 s report; `bbpd_dpll`: 2.5 s and 6 s; `rspll_frac`: 0.8 s and 6.5 s). They are smoothed in log bins.
+- **Components** (solid, coloured by source): one re-run per noise source with the others off, plus one run with no random noise (ΔΣ, DTC and DLF quantization, a DTC's dither sequence, limit cycles). They run in parallel worker processes: the report costs about one run's time plus a few seconds of start-up (`spd_pll`: 0.8 s run, 4 s report; `bbpd_dpll`: 2.5 s and 6 s; `rspll_frac`: 0.8 s and 6.5 s). They are smoothed in log bins.
   - Each single-source run also carries the deterministic part. Unless the loop has a BBPD, the loop is treated as linear: the no-noise run is subtracted from each source edge by edge (every run carries the same deterministic sequence, so t_source − t_no-noise is the source's own edge deviation), before the spectrum is taken, and the label says so. This stays exact when the deterministic part is far above the source, e.g. a fractional-N loop without a DTC, and the components then add up to the total. The box at the top left shows their root sum of squares against the total (103 % in the example above).
   - In a bang-bang loop they are shown as they are, and the box says they do not add: the BBPD gain depends on the jitter, and the no-noise run limit-cycles.
-- **Linear model** (dashed), per source and in total, when `pllsim/linear.py` knows the diagram (the sampling PLLs), with its crossover fc dotted.
+- **Linear model** (dashed), per source and in total, when `pllsim/linear.py` knows the diagram (the sampling PLLs), with its crossover fc dotted. It includes the white jitter of the DTCs on the sampled edges, and their quantization when it is dithered (grey dashed, next to the no-noise run that carries it).
 - **Spurs**: lines at least 10 dB over the local floor, numbered on the plot and listed with their integrated power in dBc (the sum of L·df over the Hann main lobe, minus the floor). This number does not depend on the resolution. The listed frequency is the peak FFT bin, within one bin of the line (301.4 kHz for the 299.8 kHz spur above).
 - **Resolution** in the x label is fs/nperseg, the basis of the Hann noise bandwidth (1.5·fs/nperseg). The FFT bin spacing fs/nfft (in METRICS) is up to 2× finer because of zero padding; it is not the resolution.
 
@@ -184,9 +184,14 @@ The conventions are those of PLLDesigner: phases are in rad of VCO phase, L(f) =
     G(f) = kpd · gm · (τ/T) · e^(−jπfτ) · sinc(fτ) · Z(f) · kvco / (j f)        (τ = T: zero-order hold)
     L(f) = Σₙ G(f + n·fref),   H = G / (1 + L)
     reference, sampler:  |H|² · S_in          VCO:  |1 − H|² · S_vco(f) + |H|² · Σ_{n≠0} S_vco(f − n·fref)
+    DTC jitter σ:        |H|² · (2π·f_vco·σ)² / fref
+    DTC dither:          |H|² · (2π·f_vco·Δ)² · (m/12) / fref,   Δ = fsr/2^bits, m = 2 (rectangular) or 3 (triangular)
+
+- **DTC sources:** `from_diagram` walks upstream from the sampling-time inputs (`spd`/`slope_spd` `ref` and `div`, `lf_vco` `stop` for sub-sampling) through chains of `dtc` blocks, and adds their jitter, and their quantization if dithered, in power. A DTC on the reference path, on the divider path, or several in series all count. Undithered truncation is tonal, so it is not a noise source here (see **DTC dither** below). In a fractional-N design (MASH 1-1 + DTC, 80 fs DTC jitter) the linear `dtc` term reads 26.03 fs and the timestamp model's `dtc.jitter` component 25.89 fs.
+- **Multiples of fref:** at f = k·fref one alias term G(f − k·fref) sits at 0 Hz, where Z and the VCO's 1/f are infinite. Alias terms closer than fref·10⁻⁹ to 0 Hz are evaluated there instead, so every source takes its limit (reference, sampler and DTC → 0, because L(0) is infinite in every loop; VCO → its direct part c/f², plus a finite folded part in a type-I loop). Before this, `fmax` = k·fref (the default 100 MHz with a 100, 50 or 25 MHz reference) made every linear jitter NaN.
 
 - **Pulse shape:** the gm pulse enters with its own shape, D·e^(−jπfτ)·sinc(fτ), where D = τ/T, starting at the sampling instant. A full-period hold scaled by D is a different loop: it places the charge T/2 after the sample on average instead of τ/2. At fc/fref = 0.1 with τ = T/10 it reads 45.9° of phase margin where a pulse that starts at the sample (and the timestamp model) gives 55.9°. If the real pulser fires later in the hold phase, model that delay instead.
-- **Building it:** `from_diagram(diagram, lib)` builds the model from a PLLSim diagram (`lf_vco` + `sspd`/`spd` + `gm`, or the older `spd` + `loop_filter` + `vco`).
+- **Building it:** `from_diagram(diagram, lib)` builds the model from a PLLSim diagram (`lf_vco` + `sspd`/`spd` + `gm`, or the older `spd` + `loop_filter` + `vco`), with the `dtc` blocks on the sampled edges.
 - **Methods:**
   - `contributions(f, "sd" | "ct")`: L(f) per source, sampled-data or continuous-time.
   - `sampled_contributions(f)`: the VCO phase sampled at kT.
@@ -200,7 +205,8 @@ The conventions are those of PLLDesigner: phases are in rad of VCO phase, L(f) =
 
 ```bash
 python3 tests/test_ctloop.py     # propagator vs a hand-written ODE (DOP853, rtol 1e-13)
-python3 tests/test_linear.py     # linear model vs published kT/C test vectors (Gao 2015, Sharma JSSC'19)
+python3 tests/test_linear.py     # linear model vs published kT/C test vectors (Gao 2015, Sharma JSSC'19), multiples of fref, DTC sources
+python3 tests/test_dtc_dither.py # DTC dither: statistics, spurs, contribution runs, closed loop vs the linear model (~30 s)
 python3 tests/test_step.py       # noise off, reference phase step: timestamp model vs 1/(1+L(z))
 python3 tests/crosscheck.py --plots docs/sampling_crosscheck    # noise, 8 cases x 3 sources (~10 min)
 ```
@@ -273,11 +279,34 @@ What this shows:
 
 **Moving the spur:** change `dsm.frac` (the spur is at round(frac·65536)/65536 · fref). For an exact start and DTC gain, also set `vco1.f0` = (43 + F/65536)·fref and `dtc.gain` = `dtc.offset` = 1/(f0·fsr). With only `frac` changed it still works: at frac = 0.1 it pulls in 25.0 MHz and locks, and the stale DTC gain is only 0.23 % off (jitter 130.2 fs, vs 131.3 fs with everything updated).
 
-In the phase-noise window, the dashed linear model is the noise model only: reference, VCO and sampler. The 300 kHz spur and the DTC lines above it are the DTC residual that overlay leaves out; they are not a model mismatch.
+In the phase-noise window, the dashed linear model is the noise model only: reference, VCO, sampler and DTC jitter (and a dithered DTC's quantization). The 300 kHz spur and the DTC lines above it are the DTC residual that overlay leaves out; they are not a model mismatch.
 
 ![rspll_frac.json: fractional spur at 300 kHz above the linear (noise-only) model; the no-noise run (grey) carries it](docs/screenshots/rspll_frac_figure.png)
 
 The screenshots are regenerated with `QT_QPA_PLATFORM=offscreen python3 docs/make_screenshots.py`.
+
+### DTC dither
+
+Without dither the DTC truncates, x = floor(u)/2^bits with u = (gain·code + offset)·2^bits, and the error floor(u) − u is a fixed function of the code. A code that follows the ΔΣ accumulator makes it periodic, so it comes out as **spurs**. For example, a 450 ps, 11-bit DTC with a 1 % gain error, cancelling a MASH 1-1 at frac = 0.2371 (f_ref = 100 MHz, f_c = 2.5 MHz), shows a −64 dBc line at 5.35 MHz. `dtc.dither` adds a dither d before the floor, x = floor(u + d)/2^bits, as an on-chip pseudo-random sequence would:
+
+| `dither` | d (LSB) | error mean | error variance (LSB²) | linear model |
+|---|---|---|---|---|
+| 0 (default) | none | −frac(u); −½ LSB averaged over a busy code (a constant delay) | deterministic, tonal | not a noise source |
+| 1 rectangular | uniform on [0, 1) | 0 | r(1 − r) for residue r = frac(u); 1/6 = 2 × 1/12 averaged over a busy code | m = 2 (an average) |
+| 2 triangular | U + U′ − ½ on [−½, 3/2) | 0 | 1/4 = 3 × 1/12 for every code | m = 3 (exact) |
+
+- **Same in every run.** The sequence comes from the block's own generator, seeded by the run's seed and the block id (crc32), so it does not touch the shared generator and is identical in every contribution run. It is part of the digital signal path, like the ΔΣ, so it is not in the block's `noise` dict: it stays in the "no random noise" run, and the edge-by-edge subtraction removes it exactly from each random source. Listing it as a noise source would be wrong, because the dither replaces the truncation error instead of adding to it.
+- **Saturation.** With `sat = 1`, keep the code 1 LSB (rectangular) or 1.5 LSB (triangular) inside the range, or the clip biases the dithered codes at the ends.
+- **`dither = 0` is unchanged.** It makes no draws, and `tests/fingerprint.py` stays bit-identical.
+
+`python3 tests/test_dtc_dither.py` checks:
+
+| Check | Result |
+|---|---|
+| fixed code u = 100 + r, r = 0, 0.3, 0.5 (400 k samples) | mean and variance as in the table, within 0.004 |
+| open loop, the MASH 1-1 code above | lines ≥ 10 dB over the floor without dither; none with triangular dither, whose level is (2π·f0)²·(Δ²/4)/fref within 0.02 dB |
+| contribution runs | identical dither in the full and the no-noise run; the reference component is the same with and without dither (0.00 %) |
+| closed loop, `lf_vco` RS-PLL, 6-bit DTC, ideal gain, no INL: no-noise run vs the linear `dtc quantization` source, 50 kHz–1 MHz | triangular +0.31 dB, rectangular −0.08 dB |
 
 ## Slope sampling PD
 
