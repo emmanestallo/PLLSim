@@ -36,11 +36,22 @@ Noise (always on; white from cycle to cycle, because the capacitor is reset befo
         resistor  kT/cs (1 - exp(-2 dt / tau))     the resistor's noise, building up
 
     which add to exactly kT/cs at any dt (equipartition; Liu et al., eq. 24): the ramp costs no noise beyond the
-    reset's kT/cs, however long it runs. (A current source of the same slope multiplies kT/cs by
-    1 + 4 gamma K t_res / V_eff.) Opening the resistor's switch at the divider edge freezes the node, adding nothing.
+    reset's kT/cs, however long it runs. Opening the resistor's switch at the divider edge freezes the node, adding
+    nothing.
+    current source (gamma > 0, off by default) a current-source ramp adds the source's channel noise, one-sided
+              4kT gamma g_m with g_m = 2 I / veff, integrated on cs over the on-time:
+
+                  var_cs = 4 kT gamma I dt / (veff cs^2),   I = |vdd - v0| / r,   0 for dt <= 0
+
+              = kT/cs * 4 gamma K dt / veff with K = I / cs (Jin et al., JSSC 2024, eq. 1), so the ramp's total is
+              kT/cs (1 + 4 gamma K t_res / V_eff) at lock. Use it to model a current-source ramp as an RC toward a
+              far rail: vdd = I r_o (the source's current times its output resistance), r = r_o, so the ramp is
+              nearly linear and the RC's kT/cs is the reset plus the output resistance's noise. The current is
+              taken at the start of the ramp and the channel noise is not filtered by r, which is right to first
+              order in dt / tau (a few % for the far rails this is meant for).
     sharing   kT/C of the cs -> ch sharing switch (with ch > 0), below.
-    The time-domain jitter per sample is var / K^2. The noise components of a run show the three apart (`rst`,
-    `res`, `ktc`: internal switches, not parameters); temp = 0 makes the block noiseless.
+    The time-domain jitter per sample is var / K^2. The noise components of a run show the sources apart (`rst`,
+    `res`, `isrc`, `ktc`: internal switches, not parameters); temp = 0 makes the block noiseless.
     Not modelled: flicker noise, charge injection and clock feedthrough (a constant offset), the switch's
     turn-on delay, hold droop and leakage, comparator noise.
 
@@ -67,6 +78,8 @@ Parameters
     vdd     the rail the resistor charges toward (V); below v0 for a discharge.
     vth     comparator threshold for e (V): set it to gm.vref.
     temp    temperature (K).
+    gamma   channel-noise factor of a current-source ramp; 0 (default) = an RC ramp, no extra noise.
+    veff    the current source's overdrive V_eff (V), g_m = 2 I / V_eff (used only with gamma > 0).
 
 Inputs
     ref     reference edge time, after the DTC if there is one (s): starts the ramp.
@@ -81,13 +94,23 @@ State kept between cycles
     zs, zr, zh   one standard-normal draw per cycle for the resistor, reset and sharing noise, or None when that
             source is off. All three are always drawn, in this order, so switching one off leaves every other
             block's random numbers unchanged.
+    zc      the current-source noise per cycle (standard normal), or None when gamma = 0 or the `isrc` switch
+            is off. It comes from the block's own generator (seeded by the run's seed and the block id, as the dtc
+            dither), drawn only when gamma > 0: gamma = 0 is bit-identical to the block without it, and turning
+            gamma on changes no other block's random numbers, so two runs that differ only in gamma differ only by
+            this term.
+    ccs     4 kT gamma I / (veff cs^2): var_cs per second of on-time (V^2/s).
 """
 import math
+import zlib
+
+import numpy as np
 
 inputs = {"ref": "time", "div": "time"}
 outputs = {"v": "voltage", "e": "digital"}
-params = {"r": 1e3, "cs": 1e-12, "ch": 0.0, "v0": 0.2, "vdd": 1.0, "vth": 0.5, "temp": 300.0}
-noise = {"res": 0, "rst": 0, "ktc": 0}          # internal switches: always on, cleared one by one for the components
+params = {"r": 1e3, "cs": 1e-12, "ch": 0.0, "v0": 0.2, "vdd": 1.0, "vth": 0.5, "temp": 300.0,
+          "gamma": 0.0, "veff": 0.2}
+noise = {"res": 0, "rst": 0, "ktc": 0, "isrc": 0}  # internal switches: always on, cleared one by one for the components
 
 KB = 1.380649e-23
 
@@ -99,6 +122,8 @@ def reset(b):
         raise ValueError("slope_spd: vdd must differ from v0 (above it for a rising ramp, below for a falling one)")
     if b.ch < 0 or b.temp < 0:
         raise ValueError("slope_spd: need ch, temp >= 0")
+    if b.gamma < 0 or (b.gamma > 0 and not b.veff > 0):
+        raise ValueError("slope_spd: need gamma >= 0, and veff > 0 with gamma > 0")
     b.tau = b.r * b.cs                                      # time constant (s)
     b.s = 1.0 if b.vdd > b.v0 else -1.0                     # rising or falling ramp
 
@@ -116,6 +141,15 @@ def reset(b):
     b.zr = zr.tolist() if (b.var_c > 0 and on("rst")) else None
     b.zh = (zh * sig_h).tolist() if sig_h > 0 else None
 
+    # current-source ramp: own generator, drawn only when gamma > 0 (gamma = 0 leaves everything as it was)
+    b.zc, b.ccs = None, 0.0
+    if b.gamma > 0:
+        g = np.random.default_rng([int(getattr(b.sim, "seed", 1)), zlib.crc32(f"{getattr(b, 'id', '')}.cs".encode())])
+        zc = g.standard_normal(n)
+        b.ccs = 4 * kT * b.gamma * (abs(b.vdd - b.v0) / b.r) / (b.veff * b.cs * b.cs)
+        if b.ccs > 0 and on("isrc"):
+            b.zc = zc.tolist()
+
 
 def step(b, ref, div):
     k = b.sim.k
@@ -127,6 +161,8 @@ def step(b, ref, div):
             v += math.sqrt(b.var_c) * d * b.zr[k]
         if b.zs is not None:                               # the resistor's noise over the on-time
             v += math.sqrt(-b.var_c * math.expm1(-2 * dt / b.tau)) * b.zs[k]
+        if b.zc is not None:                               # a current source's channel noise over the on-time
+            v += math.sqrt(b.ccs * dt) * b.zc[k]
     else:
         v = b.v0
         if b.zr is not None:

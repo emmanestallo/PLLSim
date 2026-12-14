@@ -12,6 +12,9 @@ B. Noise: the per-cycle variance of each source (Monte Carlo of the block) again
    share decays as exp(-2t/tau) and the resistor's builds up as its complement. The charge sharing of cs into ch
    against an Euler-Maruyama simulation of a noisy switch between two floating capacitors, with either one the
    smaller (1 pF into 0.17 pF, 0.2 pF into 1 pF), and the hold of the RC ramp settling to kT/ch (equipartition).
+   The optional current-source term (gamma > 0): 4 kT gamma I dt / (veff cs^2) at two on-times, the total
+   kT/cs (1 + 4 gamma K t_res / veff) (Jin et al., eq. 1), the linear model's term, and that gamma = 0 changes
+   nothing (samples and random stream).
 C. Published equations:
    - Wu et al., JSSC 54(5) 2019: eq. (1), K_SPD = K_slope / (2 pi f_ref) at 104 MHz and 5 GV/s (the slope at the
      sampling point); eq. (5), the two-stage sampler IIR lam / (1 - (1 - lam) z^-1) with lam = CS1 / (CS1 + CS2)
@@ -188,6 +191,44 @@ def main():
     blk = np.array([sum(slope_lock(p, p["vdd"] + (p["v0"] - p["vdd"]) * math.exp(-t / tau))["noise"].values())
                     for t in times])
     ck("slope_lock's ramp noise is kT/cs at every lock level", np.allclose(blk, kT / p["cs"], rtol=1e-12))
+
+    # current-source ramp (gamma > 0): a far rail (vdd = 5 V from v0 = 0.1 V, nearly a current source) plus the
+    # source's channel noise var_cs = 4 kT gamma I dt / (veff cs^2), I = |vdd - v0| / r (Jin et al., eq. 1)
+    gam, veff = 1.0, 0.2
+    pg = slope_params(4e9, v0=0.1, vdd=5.0, gamma=gam, veff=veff)
+    Lg = slope_lock(pg, 0.5)
+    I = (pg["vdd"] - pg["v0"]) / pg["r"]
+    for dt, label in ((Lg["t_res"], "t_res"), (37e-12, "37 ps")):
+        want = 4 * kT * gam * I * dt / (veff * pg["cs"] ** 2)
+        b = make(n=n, **dict(pg, **QUIET))                          # the current source alone
+        x = np.array([sample(b, dt, k)[0] for k in range(n)])
+        err = x.var() / want - 1
+        ck(f"current source alone at dt = {label}: var = 4 kT gamma I dt / (veff cs^2)", abs(err) < tol,
+           f"{x.var():.4e} vs {want:.4e} V^2 ({err * 100:+.2f} %, tol {tol * 100:.1f} %)")
+    want = 4 * kT * gam * I * Lg["t_res"] / (veff * pg["cs"] ** 2)
+    jin = kT / pg["cs"] * 4 * gam * (I / pg["cs"]) * Lg["t_res"] / veff
+    b = make(n=n, **pg)
+    x = np.array([sample(b, Lg["t_res"], k)[0] for k in range(n)]) - 0.5
+    err = x.var() / (kT / pg["cs"] + want) - 1
+    ck("all sources at t_res: kT/cs (1 + 4 gamma K t_res / veff), K = I / cs", abs(err) < tol and abs(jin / want - 1) < 1e-12,
+       f"{x.var():.4e} vs {kT / pg['cs'] + want:.4e} V^2 ({err * 100:+.2f} %), x {1 + want / (kT / pg['cs']):.3f} of kT/cs")
+    ck("slope_lock: 'ramp current source' = the same closed form at t_res",
+       abs(Lg["noise"]["ramp current source"] / want - 1) < 1e-12, f"{Lg['noise']['ramp current source']:.4e} V^2")
+    # gamma = 0 is the block without the term: the same samples and the same shared random stream; gamma > 0 draws
+    # from the block's own generator, so the shared stream is the same with it on; the isrc switch off is gamma = 0
+    ps = slope_params(K)
+    sims = [Sim(fref=FREF, cycles=2000, seed=9) for _ in range(4)]
+    outs = []
+    for s_, q in zip(sims, (dict(), dict(gamma=0.0, veff=0.3), dict(gamma=1.0), dict(gamma=1.0, isrc=0))):
+        bb = SimpleNamespace(**block_params(TYP, dict(ps, **q), switches=True))
+        bb.sim = s_
+        TYP.reset(bb)
+        outs.append(np.array([sample(bb, 0.2e-9, k)[0] for k in range(2000)]))
+    nxt = [s_.rng.standard_normal() for s_ in sims]
+    ck("gamma = 0: the same samples and random stream as the block without the parameter",
+       np.array_equal(outs[0], outs[1]) and nxt[0] == nxt[1])
+    ck("gamma > 0: the shared random stream is unchanged; isrc off gives the gamma = 0 samples",
+       len(set(nxt)) == 1 and not np.array_equal(outs[0], outs[2]) and np.array_equal(outs[0], outs[3]))
 
     # charge sharing, from the circuit: a switch between cs and ch, which are otherwise floating (the charging has
     # stopped at the divider edge), its thermal current between them

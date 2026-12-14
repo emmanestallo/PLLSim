@@ -315,15 +315,16 @@ Without dither the DTC truncates, x = floor(u)/2^bits with u = (gain·code + off
     v = vdd + (v0 − vdd)·exp(−(div − ref)/(r·cs))      v0 when the divider edge comes first (no charge)
 
 - **Lock and gain.** The loop locks where the sample equals `gm.vref`: the on-time at lock is t_res = r·cs·ln((vdd − v0)/(vdd − vref)) and the gain is the slope there, K = (vdd − vref)/(r·cs) V/s (Wu et al.'s K_slope). Set the comparator threshold `vth` to `gm.vref`. `examples/rspll_frac_slope.json` uses r = 1061 Ω into 1 pF from v0 = 0.25 V toward vdd = 1 V: 0.4712 V/ns at the 0.5 V lock level (the sine PD's gain, 2π·fref·0.5 V), t_res = 0.43 ns. The ramp bends toward vdd; with a DTC in front the sample only moves by the DTC's residual and the bend is negligible (Wu et al.).
-- **Seven parameters:** `r`, `cs`, `ch` (hold capacitor, 0 = none), `v0`, `vdd`, `vth` and `temp`. A falling ramp (vdd < v0, a discharge as in Liu et al., JSSC 2026) has a negative gain.
-- **Noise, always on:** the reset's kT/cs decays through r while the resistor's noise builds up, so the ramp's noise is exactly **kT/cs at any t_res** (Liu et al., eq. 24). A current source of the same slope would multiply it by 1 + 4γ·ΔV/V_eff (ΔV = K·t_res, the swing to the lock point). The kT/C of sharing `cs` into `ch` is λ·kT/ch on the hold, kT·(1/cs + 1/ch) referred to the sample, so the smaller capacitor sets it; it is not kT/(cs + ch), and it is checked against a circuit simulation. The sharing also puts a first-order IIR λ/(1 − (1−λ)z⁻¹), λ = cs/(cs + ch), in the loop. None of the three has an on/off parameter. A run's noise components still show them apart (`spd.rst`, `spd.res`, `spd.ktc`): they are internal noise switches, which only the contribution runs turn off (a block lists them in `noise` without listing them in `params`).
+- **Nine parameters:** `r`, `cs`, `ch` (hold capacitor, 0 = none), `v0`, `vdd`, `vth`, `temp`, and `gamma` (default 0) and `veff` (default 0.2 V) for a current-source ramp. A falling ramp (vdd < v0, a discharge as in Liu et al., JSSC 2026) has a negative gain.
+- **Noise, always on:** the reset's kT/cs decays through r while the resistor's noise builds up, so the ramp's noise is exactly **kT/cs at any t_res** (Liu et al., eq. 24).
+- **Current-source ramp (`gamma` > 0):** model the source as an RC toward a far rail (`vdd` = I·r_o, `r` = r_o) and set `gamma`, the channel-noise factor, and `veff`, the source's overdrive (g_m = 2I/V_eff). The block then adds the source's channel noise integrated on `cs` over the on-time, var = 4kT·γ·I·dt/(V_eff·cs²) with I = |vdd − v0|/r, so the ramp's total at lock is kT/cs·(1 + 4γ·K·t_res/V_eff) (Jin et al., JSSC 2024, eq. 1; K·t_res is the swing to the lock point). The current is taken at the start of the ramp and the term is not filtered by r, which holds to first order in t_res/τ. The draws come from the block's own generator, so `gamma` = 0 is bit-identical to the block without it and switching it on changes no other block's random numbers. The kT/C of sharing `cs` into `ch` is λ·kT/ch on the hold, kT·(1/cs + 1/ch) referred to the sample, so the smaller capacitor sets it; it is not kT/(cs + ch), and it is checked against a circuit simulation. The sharing also puts a first-order IIR λ/(1 − (1−λ)z⁻¹), λ = cs/(cs + ch), in the loop. None of them has an on/off parameter. A run's noise components still show them apart (`spd.rst`, `spd.res`, `spd.isrc` for the current source, `spd.ktc`): they are internal noise switches, which only the contribution runs turn off (a block lists them in `noise` without listing them in `params`).
 - **Far from lock** a late divider edge reads close to vdd and an early one v0, both with the right sign, so this model acquires from any frequency offset; real designs pair this detector with a separate frequency-acquisition loop.
 - **Comparator** `e` = sign of the sample against `vth` (+1 when the divider edge is late): the phase-error sign the LMS needs. A BBPD on the DTC and divider edges does not work with a slope PD, because at lock the divider edge is t_res late.
-- `pllsim/linear.py` knows it (`slope_lock`, `pd_model`): K and the noise at the lock point, the IIR in the loop gain, and `ramp resistor`, `ramp reset` and `sampler` sources in the dashed linear model.
+- `pllsim/linear.py` knows it (`slope_lock`, `pd_model`): K and the noise at the lock point, the IIR in the loop gain, and `ramp resistor`, `ramp reset`, `ramp current source` (with `gamma` > 0) and `sampler` sources in the dashed linear model.
 
 ```bash
 python3 -m pllsim examples/rspll_frac_slope.json
-python3 tests/test_slope_spd.py            # closed forms, Euler-Maruyama noise, paper equations, step response (~1 min)
+python3 tests/test_slope_spd.py            # closed forms, Euler-Maruyama noise, current-source term, paper equations, step response (~1 min)
 python3 tests/slope_crosscheck.py          # timestamp vs sampled-data model, 5 sources x 2 loops (~5 min)
 python3 docs/slope_spd_study.py all        # characteristic, noise vs cs and t_res, pull-in (docs/slope_spd/)
 python3 validation/f13_slope_papers.py     # in Mercandelli 2022, Wu 2019 and Yang 2025 loops (~3 min)
@@ -331,6 +332,23 @@ python3 validation/f14_wu2019_rc.py --plot # Wu 2019 rebuilt with it: loop, nois
 ```
 
 `validation/blocks/ramp_spd.py` (Wu et al.'s two-stage ramp sampler parameterized by a linear K_slope) stays a validation fixture. Details, the checks against Wu et al. and Liu et al., the sine-vs-slope comparison and the sizing are in [`docs/PLLSim_guide.md`](docs/PLLSim_guide.md), section 5.
+
+## Voltage-domain QE cancellation (`vdac`)
+
+`blocks/vdac.py` is the voltage analogue of `dtc`. In a fractional-N sampling PLL without a DTC, the divider edge reaches the slope PD early or late by the ΔΣ quantization error q·T_vco, so the sample moves by about K·q·T_vco. `vdac` sits between `slope_spd.v` and `gm.v` and subtracts a DAC voltage set by the same code, so the gm stage sees the sample with the error removed. It stands for a capacitor DAC on the sampling capacitor or a DAC on the other gm input.
+
+    u = (gain·code + offset)·2^bits,   x = floor(u + d)/2^bits,   y(x) = x + a2·x² + a3·x³
+    v_out = v_in − pol·fsr·(y(x) − y(center)) + noise
+
+- **Code path:** the DTC's, with the same quantization, saturation (`sat`) and dither (`dither` 0, 1, 2; own generator seeded by the run seed and the block id). With the code in oscillator periods (`lms.d` or `dsm.qacc`), `gain` = K·T_vco/`fsr` matches the DAC to the ramp, and `offset` = `center` = 0.5 keeps x inside 0…1. The DAC voltage at x = `center` is zero, so the sampler's lock point does not move.
+- **Comparator:** `e` = +1 when (v_out − `vth`)·`pol` ≥ 0, else −1. Wire it to `lms.e`: `slope_spd.e` is taken before the cancellation and still carries the quantization error.
+- **Noise:** `vn`, white voltage noise per sample at the output (the DAC's thermal noise plus the input-referred noise of the stage after it), vn/K in time. It is drawn from the shared generator only when `vn` > 0. The linear model adds it as a white `vdac` source referred to the sampled voltage (exact without a hold capacitor, in band with one).
+- **Parameters (defaults):** `fsr` 0.5 V, `bits` 10, `gain` 0.5, `offset` 0.5, `center` 0.5, `a2` 0, `a3` 0, `sat` 0, `vn` 0, `dither` 0, `vth` 0.5 V, `pol` +1 (−1 for a falling ramp).
+- **Not modelled:** DAC settling and glitches, code-dependent loading of the reference or of the sampling capacitor (a capacitor DAC changes the sampler's capacitance with the code), DAC flicker noise, comparator noise and offset.
+
+```bash
+python3 tests/test_vdac.py                 # cancellation of an ideal ramp, LSB, noise, INL, comparator, dither, linear model (a few seconds)
+```
 
 ## DTC range reduction, duty cycle and the extended LMS
 

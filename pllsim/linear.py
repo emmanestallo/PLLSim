@@ -240,6 +240,8 @@ def slope_lock(p, vref):
       "ramp reset"     the reset's kT/cs, decayed through r: kT/cs d (the two add to kT/cs)
       "sampler"        kT (1/cs + 1/ch), the charge sharing of cs into the hold capacitor ch (lam kT/ch on ch,
                        entering after the factor lam); 0 without a hold capacitor
+      "ramp current source"  with gamma > 0, a current source's channel noise over t_res,
+                       4 kT gamma I t_res / (veff cs^2), I = |vdd - v0| / r (only present when gamma > 0)
     """
     kT = KB * p["temp"]
     cs, v0, vdd = p["cs"], p["v0"], p["vdd"]
@@ -255,7 +257,12 @@ def slope_lock(p, vref):
     rst = kT / cs * d if on("rst") else 0.0
     lam = cs / (cs + p["ch"]) if p["ch"] > 0 else 1.0
     smp = kT * (1 / cs + 1 / p["ch"]) if (on("ktc") and p["ch"] > 0) else 0.0
-    return {"t_res": t, "K": K, "lam": lam, "noise": {"ramp resistor": res, "ramp reset": rst, "sampler": smp}}
+    noise = {"ramp resistor": res, "ramp reset": rst, "sampler": smp}
+    gamma = float(p.get("gamma", 0.0))
+    if gamma > 0:                                      # current-source ramp (blocks/slope_spd.py, gamma)
+        I = abs(vdd - v0) / p["r"]
+        noise["ramp current source"] = 4 * kT * gamma * I * t / (p["veff"] * cs * cs) if on("isrc") else 0.0
+    return {"t_res": t, "K": K, "lam": lam, "noise": noise}
 
 
 def pd_model(ptype, p, fref, vref=0.0):
@@ -302,6 +309,7 @@ def from_diagram(diagram, lib):
     New style: lf_vco + sspd (sub-sampling; lf_vco.stop wired to the reference) or
                lf_vco + spd or slope_spd (reference sampling; lf_vco.stop unconnected), with gm and reference.
     Old style: spd or slope_spd -> gm -> loop_filter -> vco -> divider (examples/spd_pll.json).
+    A vdac between the sampler and gm (voltage-domain QE cancellation) adds its vn as a white source on the sample.
     """
     from .engine import block_params
     blocks = {b["id"]: b for b in diagram["blocks"]}
@@ -354,6 +362,9 @@ def from_diagram(diagram, lib):
         lf = {k: lfp[k] for k in ("r", "c1", "c2")}
         tau, kvco, jit = lfp["duty"] * T, vco["kvco"], vco["jitter"]
     amp, cs, temp, pd_noise, lam = pd_model(ptype, pd, fref, gm.get("vref", 0.0))
+    vn2 = sum(float(P[v].get("vn", 0.0)) ** 2 for v in by_type.get("vdac", []))
+    if vn2 > 0:            # vdac: white voltage noise on the sample (referred to the PD input; exact with ch = 0,
+        pd_noise = dict(pd_noise, vdac=vn2)       # in band otherwise, since the hold IIR has unity gain at DC)
     dtc_jit, dtc_qv = dtc_noise(blocks, P, wired, pins)
     return SamplingPLL(fref, N, mode, amp, gm["gm"], tau, lf, kvco,
                        ref_dbc=ref["pn_dbc"] if ref["pn_dbc"] > -300 else None,
