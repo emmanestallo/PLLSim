@@ -36,6 +36,17 @@ Parameters
     mu1, mu2, mu3, mudc   step sizes of g1, g2, g3, gdc (0 freezes that coefficient).
     g1_0, g2_0, g3_0, gdc_0   starting values.
     start   adaptation starts after this many reference cycles (lets the loop lock first).
+    dcpre   0 (default): the duty term is added to the code, gdc * h, as above.
+            1: the duty term is applied to the error before the polynomial (the unfolded counterpart of
+            fold_lms), so the INL terms are evaluated at the duty-corrected lateness:
+                q' = q + gdc * (h - 1/2)                 (gdc in oscillator periods, settles at duty - 0.5)
+                d  = g1 * q' + g2 * (q'^2 - E[q'^2]) + g3 * (q'^3 - E[q'^4]/E[q'^2] * q')
+            with the running means taken over q'. Why: with a bent ramp (or DTC) the falling-edge shift
+            (duty - 0.5) T_vco multiplies the local slope, which depends on q, so the error has a cross term
+            ~ (duty - 0.5) * q * h that none of the terms of the code above (q, q^2, q^3, h) can cancel; with
+            the shift inside the polynomial's argument the q^2 term carries it (2 g2 gdc q h). The update is
+            the same, gdc += mudc * e * (h - 1/2): a falling-edge stop that is late by more than gdc leaves a
+            residue of the sign of h - 1/2.
 
 The terms (basis functions)
     b1  = q                              the linear part: DTC gain.
@@ -60,7 +71,7 @@ starting values at 0 (the defaults) the code d is bit-identical to the thesis ga
 inputs = {"e": "digital", "qacc": "digital", "h": "digital"}
 outputs = {"d": "digital", "g1": "digital", "g3": "digital", "g2": "digital", "gdc": "digital"}
 params = {"mu1": 2 ** -12, "mu2": 0.0, "mu3": 0.0, "mudc": 0.0,
-          "g1_0": 1.0, "g2_0": 0.0, "g3_0": 0.0, "gdc_0": 0.0, "start": 20000}
+          "g1_0": 1.0, "g2_0": 0.0, "g3_0": 0.0, "gdc_0": 0.0, "start": 20000, "dcpre": 0}
 defaults = {"h": 0}
 delayed = ["e"]      # the PD decision of the previous cycle
 
@@ -79,6 +90,9 @@ def step(b, e, q, h):
         b.g3 += b.mu3 * e * b.b3_prev
         b.gdc += b.mudc * e * b.hdc_prev
 
+    if b.dcpre:                                # duty correction before the polynomial (see dcpre)
+        q = q + b.gdc * (h - 0.5)
+
     # 2. track the code statistics that centre the INL terms
     b.n += 1
     q2 = q * q
@@ -92,5 +106,8 @@ def step(b, e, q, h):
     b.q_prev, b.b2_prev, b.b3_prev, b.hdc_prev = q, b2, b3, hdc
 
     # 4. the predistorted DTC code
-    d = b.g1 * q + b.g2 * b2 + b.g3 * b3 + b.gdc * h
+    if b.dcpre:
+        d = b.g1 * q + b.g2 * b2 + b.g3 * b3   # q is q' here: the duty term is inside
+    else:
+        d = b.g1 * q + b.g2 * b2 + b.g3 * b3 + b.gdc * h
     return d, b.g1, b.g3, b.g2, b.gdc

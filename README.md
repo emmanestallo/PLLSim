@@ -343,11 +343,34 @@ python3 validation/f14_wu2019_rc.py --plot # Wu 2019 rebuilt with it: loop, nois
 - **Code path:** the DTC's, with the same quantization, saturation (`sat`) and dither (`dither` 0, 1, 2; own generator seeded by the run seed and the block id). With the code in oscillator periods (`lms.d` or `dsm.qacc`), `gain` = K·T_vco/`fsr` matches the DAC to the ramp, and `offset` = `center` = 0.5 keeps x inside 0…1. The DAC voltage at x = `center` is zero, so the sampler's lock point does not move.
 - **Comparator:** `e` = +1 when (v_out − `vth`)·`pol` ≥ 0, else −1. Wire it to `lms.e`: `slope_spd.e` is taken before the cancellation and still carries the quantization error.
 - **Noise:** `vn`, white voltage noise per sample at the output (the DAC's thermal noise plus the input-referred noise of the stage after it), vn/K in time. It is drawn from the shared generator only when `vn` > 0. The linear model adds it as a white `vdac` source referred to the sampled voltage (exact without a hold capacitor, in band with one).
-- **Parameters (defaults):** `fsr` 0.5 V, `bits` 10, `gain` 0.5, `offset` 0.5, `center` 0.5, `a2` 0, `a3` 0, `sat` 0, `vn` 0, `dither` 0, `vth` 0.5 V, `pol` +1 (−1 for a falling ramp).
+- **Complementary pair (`comp` = 1):** two DACs, the P side at x and the N side at 1 − x, read differentially: y_c(x) = (y(x) − y(1 − x) + y(1))/2. The even-symmetric bow about x = ½ cancels into a gain (y_c = (1 + a2)·x for a3 = 0); the odd part (a3) stays. `comp` = 0 (default) is unchanged.
+- **Parameters (defaults):** `fsr` 0.5 V, `bits` 10, `gain` 0.5, `offset` 0.5, `center` 0.5, `a2` 0, `a3` 0, `sat` 0, `vn` 0, `dither` 0, `vth` 0.5 V, `pol` +1 (−1 for a falling ramp), `comp` 0.
 - **Not modelled:** DAC settling and glitches, code-dependent loading of the reference or of the sampling capacitor (a capacitor DAC changes the sampler's capacitance with the code), DAC flicker noise, comparator noise and offset.
 
 ```bash
 python3 tests/test_vdac.py                 # cancellation of an ideal ramp, LSB, noise, INL, comparator, dither, linear model (a few seconds)
+```
+
+## Sign-folded sampler (`fold_spd`, `pswap`, `fold_lms`)
+
+A slope sampler that cancels the ΔΣ error after the sampler (`vdac`) must cover the whole error span with its ramp. The ΔΣ knows the sign of the centred error u in advance, S = sgn(u). The sign-folded sampler starts the ramp with whichever edge comes first and samples it with the other one, delayed by a fixed t0, so the on-time is |u|·T_vco + S·ε + t0 (ε: the loop's time error): the ramp covers half the span, at twice the slope in the same voltage window. A unipolar DAC subtracts a voltage proportional to |u|, and a polarity swap multiplies the residue by S before the gm stage, so the loop sees the slope with one sign in both modes.
+
+    fold_lms:  u = q − qc + gdc·(h − ½),  s = sgn(u),  d = g1·|u| + g2·b2 + g3·b3 + gos     (unipolar code to vdac)
+    fold_spd:  on = s·(div − ref) + t0 + s·skew/2 (+ jitter jt0);  v = v0 + Σ_sides (vdd − v0)(1 − exp(−on/τ_i))
+    vdac:      v_r = v − fsr·(y(x) − y(center)),  e = sgn(v_r − vth)   (the folded-domain sign)
+    pswap:     v_out = vref + s·(v_r − vref) + s·vos_post                (to gm)
+
+- **`fold_spd`:** the RC ramp of `slope_spd` (an RC toward a far rail, or a current source with `vdd` = I·r_o), one side or a complementary pair (`sides` = 2, the second side with slope mismatch `kmis`). An on-time ≤ 0 (wrong edge order) reads v0 and is counted in `nwrong`. Noise per side as `slope_spd` (`rst`, `res`, `isrc` internal switches, independent between the sides) and the delay jitter `jt0` on the on-time (a parameter, a time-domain source). Slope at |u| = 0: K = (vdd − v0)·exp(−t0/τ)/τ per side. With `s` unconnected it is an ordinary slope sampler whose stop edge is delayed by t0.
+- **`pswap`:** the polarity swap about `vref`; `vos_post` is an offset of the swap itself, after the comparator, which the offset loop cannot see.
+- **`fold_lms`:** sign-error LMS in the folded domain, with the comparator `vdac.e` taken before the swap. Terms on |u| orthogonalized over its running distribution (b1 = |u| − E|u|, b2 = |u|² without its projection on 1 and |u|, b3 = |u|³ without its projection on 1, |u|, |u|²), one offset term (`gos`), and the duty estimate `gdc` applied to u before the fold, learned from S·(h − ½); it settles at duty − 0.5. All update signs are + (derived in the docstring from the signal path, and checked by `tests/test_fold.py`: each coefficient returns from a perturbed start, and moves away with the comparator inverted).
+- **Closed loop: `fhp`.** The PLL tracks the in-band part of the folded residue, so the comparator sees S·E(z){S·r} (E = 1/(1 + L)) instead of r. Near an integer channel S follows the MASH's slow first-accumulator sawtooth (at frac = 0.002, f_ref = 200 MHz, half-period divider: 20 % of the power of S and 90 % of that of S·(h − ½) lie inside a 1.5 MHz loop bandwidth). The plain update then loses its gradient and, from a cold start, runs away (measured: g1 1.00 → 1.06, about 2 ps rms); it converges from a warm start or with a ten times narrower loop. With `fhp` > 0 every regressor is passed through two first-order high-pass sections at `fhp` before the correlation (filtered-x LMS), which makes every mode of the mean update positive; `fhp` ≈ fc/3 works for a type-II loop with 60° phase margin. `fhp` = 0 (default) is the plain update.
+- **Linear model:** `from_diagram` knows the folded loop: the PD slope is the sides' slope summed and averaged over the |u| distribution of the DSM (2.8 % below sides·K at |u| = 0 for the design in the study folder), with the ramp's `ramp reset`, `ramp resistor`, `ramp current source` and `t0 jitter` sources averaged over the same on-times, and the `vdac` source.
+- **Not modelled:** the ramp start near on = 0 (switch turn-on, charge injection), comparator noise and offset, a mode-dependent DAC or ramp mismatch other than `skew` and `kmis`.
+
+`lms` has the unfolded counterpart of the duty term: with **`dcpre` = 1** the duty correction is applied to the error before the polynomial, q′ = q + gdc·(h − ½), and the code is g1·q′ + g2·(q′² − E[q′²]) + g3·(…) (gdc in oscillator periods, settling at duty − 0.5). With a bent ramp the falling-edge shift multiplies the local slope, which leaves a cross term (duty − 0.5)·q·h that the code d = … + gdc·h cannot cancel; inside the polynomial's argument the q² term carries it. `dcpre` = 0 (default) is bit-identical to the block before it.
+
+```bash
+python3 tests/test_fold.py                 # fold_spd, pswap, fold_lms open and closed loop, vdac comp, lms dcpre, linear model (~6 min)
 ```
 
 ## DTC range reduction, duty cycle and the extended LMS
@@ -363,7 +386,7 @@ The falling edge brings a new error: an oscillator whose duty cycle is not exact
 | `vco`, `dco` | `duty`: the fraction of each period the output is high. The clock wire is now `(T, jitter, duty)` | `duty = 0.5` |
 | `divider` | half-period counting with the oscillator's duty (the falling edge is `duty·T` after the rising edge; jitter accumulates over partial periods), and a registered output `h` = 1 when the edge it hands the PD is a falling edge | integer `N` counts exactly as before |
 | `lf_vco` | `duty` for half-integer `N`, and an output `h` (same cycle, like `t`) | `duty = 0.5` |
-| `lms` | the code is `d = g1·q + g2·(q² − E[q²]) + g3·(q³ − E[q⁴]/E[q²]·q) + gdc·h`, each coefficient learned with its own step (`mu1`, `mu2`, `mu3`, `mudc`). `E[·]` are running means over the actual codes, so the terms stay decorrelated whatever the code range. `gdc` settles at (duty − 0.5)·g1 | `mu2 = mu3 = mudc = 0`: the thesis gain-only LMS, bit-identical |
+| `lms` | the code is `d = g1·q + g2·(q² − E[q²]) + g3·(q³ − E[q⁴]/E[q²]·q) + gdc·h`, each coefficient learned with its own step (`mu1`, `mu2`, `mu3`, `mudc`). `E[·]` are running means over the actual codes, so the terms stay decorrelated whatever the code range. `gdc` settles at (duty − 0.5)·g1. `dcpre = 1` applies the duty term before the polynomial (see **Sign-folded sampler**) | `mu2 = mu3 = mudc = 0`, `dcpre = 0`: the thesis gain-only LMS, bit-identical |
 
 **Wiring.** Registered divider (DPLL or `vco` + `divider`): `dsm.qacc → lms.qacc`, `divider.h → lms.h`.
 `lf_vco`: `dsm.qnext → lms.qacc`, `lf_vco.h → lms.h`. The DTC needs the halved code range plus headroom for the

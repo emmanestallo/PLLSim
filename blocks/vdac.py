@@ -20,6 +20,15 @@ What it does in the PLL
     = 0.5 keeps x inside 0..1 when the code spans +-0.5 / gain. pol = +1 for a rising ramp (a late divider edge
     reads a higher voltage), -1 for a falling one.
 
+    Complementary pair (comp = 1): two DACs, the P side at x and the N side at the complementary code 1 - x, read
+    differentially, so the curve becomes
+
+        y_c(x) = (y(x) - y(1 - x) + y(1)) / 2
+
+    which equals y at the end points and is odd about x = 1/2 plus a line: the even-symmetric part of the bow
+    (a2 x^2 about x = 1/2) cancels and only changes the gain (y_c = (1 + a2) x for a3 = 0); the odd part (a3)
+    stays. Use it with a unipolar code (fold_lms.d): gain = K_d T_vco / fsr, offset = center = the x of |u| = 0.
+
     Dither, quantization and saturation are those of `dtc` (same code path, same semantics): without dither the
     floor() truncation is a deterministic function of the code and comes out as spurs; dither = 1 (rectangular)
     or 2 (triangular) turns it into white noise. The dither comes from the block's own generator, seeded by the
@@ -49,6 +58,7 @@ Parameters
             2 triangular (2 LSB), as in `dtc`.
     vth     comparator threshold for e (V): set it to gm.vref.
     pol     +1 rising ramp, -1 falling ramp: the sign of the subtraction and of the comparator.
+    comp    0 (default): one DAC, curve y(x). 1: complementary pair, curve y_c(x) above.
 
 Inputs
     v       sampled PD voltage (V), from slope_spd.v.
@@ -76,7 +86,7 @@ import numpy as np
 inputs = {"v": "voltage", "code": "digital"}
 outputs = {"v": "voltage", "e": "digital"}
 params = {"fsr": 0.5, "bits": 10, "gain": 0.5, "offset": 0.5, "center": 0.5, "a2": 0.0, "a3": 0.0,
-          "sat": 0, "vn": 0.0, "dither": 0, "vth": 0.5, "pol": 1.0}
+          "sat": 0, "vn": 0.0, "dither": 0, "vth": 0.5, "pol": 1.0, "comp": 0}
 noise = {"vn": 0.0}             # value that turns this noise source off (Contributions); the dither is not listed:
                                 # it replaces the truncation error, and it is the same in every run
 
@@ -86,8 +96,12 @@ def reset(b):
         raise ValueError("vdac: need fsr > 0")
     if b.pol not in (1, -1, 1.0, -1.0):
         raise ValueError(f"vdac: pol = {b.pol}: use +1 (rising ramp) or -1 (falling ramp)")
+    if int(b.comp) not in (0, 1):
+        raise ValueError(f"vdac: comp = {b.comp}: use 0 (one DAC) or 1 (complementary pair)")
     c = b.center
     b.yc = c + b.a2 * c * c + b.a3 * c * c * c                         # DAC curve at center: the zero
+    if b.comp:
+        b.yc = _ycomp(b, c)
     # draw only when the noise is on, so a vdac without noise leaves the shared generator untouched
     b.nz = (b.sim.rng.standard_normal(b.sim.n) * b.vn).tolist() if b.vn > 0 else None
     mode = int(b.dither)
@@ -103,6 +117,15 @@ def reset(b):
         b.dz = d.tolist()
 
 
+def _y(b, x):
+    return x + b.a2 * x * x + b.a3 * x * x * x
+
+
+def _ycomp(b, x):
+    """Complementary pair: P side at x, N side at 1 - x, read differentially (comp = 1)."""
+    return 0.5 * (_y(b, x) - _y(b, 1.0 - x) + _y(b, 1.0))
+
+
 def step(b, v, code):
     levels = 2 ** b.bits
     if b.dz is None:
@@ -111,7 +134,10 @@ def step(b, v, code):
         x = math.floor((b.gain * code + b.offset) * levels + b.dz[b.sim.k]) / levels
     if b.sat:
         x = min(max(x, 0.0), 1.0 - 1.0 / levels)                       # the physical range
-    y = x + b.a2 * x * x + b.a3 * x * x * x                            # DAC curve, with the INL bend
+    if b.comp:
+        y = _ycomp(b, x)                                               # complementary pair: even bow cancels
+    else:
+        y = x + b.a2 * x * x + b.a3 * x * x * x                        # DAC curve, with the INL bend
     out = v - b.pol * b.fsr * (y - b.yc)
     if b.nz is not None:
         out += b.nz[b.sim.k]

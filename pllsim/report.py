@@ -40,18 +40,23 @@ from .engine import load_block_file, noise_sources, only_noise, run
 DETERMINISTIC = "no random noise (DSM, quantization, limit cycles)"
 COLORS = {"reference": "#ff7f0e", "oscillator": "#2ca02c", "sampler": "#9467bd", "phase detector": "#8c564b",
           "ramp resistor": "#d99a00", "ramp reset": "#a0522d", "ramp current source": "#bc5090",
-          "vdac": "#003f5c", "dtc": "#17a589", "deterministic": "#7f7f7f", "other": "#e377c2"}
+          "vdac": "#003f5c", "dtc": "#17a589", "t0 jitter": "#5a6577", "deterministic": "#7f7f7f",
+          "other": "#e377c2"}
 CATEGORY = {"reference": "reference", "ref_step": "reference", "ref_pm": "reference",
             "vco": "oscillator", "dco": "oscillator", "lf_vco": "oscillator",
-            "spd": "sampler", "sspd": "sampler", "slope_spd": "sampler", "ramp_spd": "sampler",
+            "spd": "sampler", "sspd": "sampler", "slope_spd": "sampler", "ramp_spd": "sampler", "fold_spd": "sampler",
             "bbpd": "phase detector", "dtc": "dtc"}
 LINEAR_CATEGORY = {"reference": "reference", "vco": "oscillator", "sampler": "sampler", "ramp resistor": "ramp resistor",
                    "ramp reset": "ramp reset", "ramp current source": "ramp current source", "vdac": "vdac", "dtc": "dtc",
+                   "t0 jitter": "t0 jitter",
                    "dtc quantization": "deterministic"}   # dithered DTC quantization: it sits in the no-noise run
 LINEAR_SOURCE = {"reference": "reference", "oscillator": "vco", "sampler": "sampler",
                  "dtc": "dtc"}                                                          # category -> linear source
 LINEAR_PARAM = {("slope_spd", "res"): "ramp resistor", ("slope_spd", "rst"): "ramp reset",
-                ("slope_spd", "isrc"): "ramp current source", ("vdac", "vn"): "vdac"}  # (block type, noise param) -> linear source
+                ("slope_spd", "isrc"): "ramp current source", ("vdac", "vn"): "vdac",
+                ("fold_spd", "res"): "ramp resistor", ("fold_spd", "rst"): "ramp reset",
+                ("fold_spd", "isrc"): "ramp current source", ("fold_spd", "jt0"): "t0 jitter"}
+                # (block type, noise param) -> linear source
 
 
 # ---------------------------------------------------------------------- shared with the GUI

@@ -265,13 +265,115 @@ def slope_lock(p, vref):
     return {"t_res": t, "K": K, "lam": lam, "noise": noise}
 
 
-def pd_model(ptype, p, fref, vref=0.0):
+def fold_lock(p, on):
+    """Gain and noise of a fold_spd block with parameters p over the on-times `on` (s, an array: one per cycle of
+    the |u| distribution, t0 + |u| T_vco; see fold_on_times).
+
+    Each side i ramps as (vdd - v0) (1 - exp(-on / tau_i)), tau_1 = r cs, tau_2 = r cs / (1 + kmis) (blocks/fold_spd.py).
+    The loop sees the slope summed over the sides and averaged over the on-times (the loop is slow against the
+    cycle-to-cycle change of |u|, so it integrates the time-varying gain): K = E[sum_i K_i(on)], K_i(on) =
+    (vdd - v0) exp(-on / tau_i) / tau_i. K0 is the same sum at on = t0 (|u| = 0). An on-time <= 0 (wrong order)
+    has slope 0 and only the reset noise. Noise per sample (V^2), averaged the same way, summed over the sides:
+      "ramp reset"           kT/cs E[exp(-2 on / tau_i)]
+      "ramp resistor"        kT/cs (1 - E[exp(-2 on / tau_i)])
+      "ramp current source"  4 kT gamma I_i E[on] / (veff cs^2), I_i = (vdd - v0) / r_i   (gamma > 0)
+      "t0 jitter"            E[K(on)^2] jt0^2: the delay jitter on the on-time, a time-domain source
+    Returns {K, K0, t_on (mean on-time), noise}.
+    """
+    on = np.atleast_1d(np.asarray(on, float))
+    kT = KB * p["temp"]
+    cs, A = p["cs"], p["vdd"] - p["v0"]
+    sides = int(p.get("sides", 1))
+    kmis = float(p.get("kmis", 0.0))
+    taus = [p["r"] * cs] + ([p["r"] * cs / (1 + kmis)] if sides == 2 else [])
+    sw = lambda k: p.get(k) != 0                       # internal noise switches (None = on)
+    pos = on > 0
+    onp = np.where(pos, on, 0.0)
+    Kk = np.zeros_like(on)
+    rst = res = isrc = 0.0
+    gamma = float(p.get("gamma", 0.0))
+    for tau in taus:
+        Kk += np.where(pos, A * np.exp(-onp / tau) / tau, 0.0)
+        d = float(np.mean(np.where(pos, np.exp(-2 * onp / tau), 1.0)))
+        rst += kT / cs * d
+        res += kT / cs * (1 - d)
+        if gamma > 0:
+            isrc += 4 * kT * gamma * (A * cs / tau) * float(np.mean(onp)) / (p["veff"] * cs * cs)
+    noise = {"ramp resistor": res if sw("res") else 0.0, "ramp reset": rst if sw("rst") else 0.0}
+    if gamma > 0:
+        noise["ramp current source"] = isrc if sw("isrc") else 0.0
+    jt0 = float(p.get("jt0", 0.0))
+    if jt0 > 0:
+        noise["t0 jitter"] = float(np.mean(Kk ** 2)) * jt0 ** 2
+    t0 = float(p.get("t0", 0.0))
+    K0 = sum(A * math.exp(-t0 / tau) / tau for tau in taus)
+    return {"K": float(np.mean(Kk)), "K0": K0, "t_on": float(np.mean(onp)), "noise": noise}
+
+
+_DSM_CACHE = {}
+
+
+def dsm_sequence(dsm_type, q, n=1 << 16):
+    """(q, h) of a dsm block with parameters q over n cycles, as the registered divider hands them to the PD:
+    qacc of cycle k and h = 1 when the edge made with the previous cycle's N stops on a falling edge (half mode).
+    Deterministic; cached per parameter set."""
+    from types import SimpleNamespace
+    key = tuple(sorted((k, float(v)) for k, v in q.items() if k in dsm_type.params)) + (n,)
+    if key not in _DSM_CACHE:
+        b = SimpleNamespace(**{k: q[k] for k in dsm_type.params})
+        dsm_type.reset(b)
+        qs, hs, hprev = np.empty(n), np.empty(n), 0.0
+        for k in range(n):
+            N, qa, _ = dsm_type.step(b)
+            qs[k], hs[k] = qa, hprev
+            hprev = 1.0 if (N - math.floor(N)) > 0.25 else 0.0
+        _DSM_CACHE[key] = (qs, hs)
+    return _DSM_CACHE[key]
+
+
+def fold_on_times(blocks, P, wired, lib, pd_id, T_vco, vref):
+    """On-times (s) of a fold_spd block over the |u| distribution: t0 + |u| T_vco, u = q - qc + gdc_0 (h - 1/2)
+    from the dsm that drives the fold_lms wired to its s input. With s unconnected the block is an ordinary slope
+    sampler: the single on-time where its sample equals vref (the gm stage's reference)."""
+    p = P[pd_id]
+    src = wired.get((pd_id, "s"))
+    if not src:
+        A, taus = p["vdd"] - p["v0"], [p["r"] * p["cs"]]
+        if int(p.get("sides", 1)) == 2:
+            taus.append(p["r"] * p["cs"] / (1 + float(p.get("kmis", 0.0))))
+        f = lambda t: p["v0"] + sum(A * (1 - math.exp(-t / tau)) for tau in taus) - vref
+        if not f(0.0) < 0 < f(1e3 * max(taus)):
+            raise ValueError(f"fold_spd: the ramp never reaches the lock level vref = {vref} V")
+        lo, hi = 0.0, 1e3 * max(taus)
+        for _ in range(200):
+            mid = 0.5 * (lo + hi)
+            lo, hi = (mid, hi) if f(mid) < 0 else (lo, mid)
+        return np.array([0.5 * (lo + hi)])
+    t0 = float(p.get("t0", 0.0))
+    if blocks[src[0]]["type"] != "fold_lms":
+        return np.array([t0])
+    lp = P[src[0]]
+    qsrc = wired.get((src[0], "qacc"))
+    if not qsrc or blocks[qsrc[0]]["type"] != "dsm":
+        return np.array([t0])
+    qs, hs = dsm_sequence(lib["dsm"], P[qsrc[0]])
+    if not wired.get((src[0], "h")):
+        hs = np.zeros_like(hs)
+    u = qs - float(lp.get("qc", 0.0)) + float(lp.get("gdc_0", 0.0)) * (hs - 0.5)
+    return t0 + np.abs(u) * T_vco
+
+
+def pd_model(ptype, p, fref, vref=0.0, on=None):
     """(amp, cs, temp, pd_noise, lam) of a phase-detector block for SamplingPLL.
 
     spd / sspd: the sine amplitude and kT/C of cs. slope_spd: the amplitude of the sine with the same small-signal
     gain, K / (2 pi fref), with K the ramp's slope where its sample equals vref (the gm stage's reference), its
-    noise at that point (slope_lock) and the charge-sharing factor.
+    noise at that point (slope_lock) and the charge-sharing factor. fold_spd: the same with the slope and noise
+    of fold_lock over the on-times `on`.
     """
+    if ptype == "fold_spd":
+        L = fold_lock(p, on)
+        return L["K"] / (2 * math.pi * fref), 0.0, p["temp"], L["noise"], 1.0
     if ptype != "slope_spd":
         return p["amp"], p["cs"], p["temp"], {}, 1.0
     L = slope_lock(p, vref)
@@ -310,6 +412,9 @@ def from_diagram(diagram, lib):
                lf_vco + spd or slope_spd (reference sampling; lf_vco.stop unconnected), with gm and reference.
     Old style: spd or slope_spd -> gm -> loop_filter -> vco -> divider (examples/spd_pll.json).
     A vdac between the sampler and gm (voltage-domain QE cancellation) adds its vn as a white source on the sample.
+    The sign-folded sampler (fold_spd + vdac + pswap + fold_lms) is a reference-sampling PD whose slope is summed
+    over its sides and averaged over the |u| distribution of the DSM (fold_lock, fold_on_times); the polarity swap
+    makes the loop see that slope with one sign in both modes, so it is a plain gain here.
     """
     from .engine import block_params
     blocks = {b["id"]: b for b in diagram["blocks"]}
@@ -324,7 +429,7 @@ def from_diagram(diagram, lib):
 
     core = one("lf_vco")
     pd_id = None
-    rs_pd = next((t for t in ("slope_spd", "spd") if t in by_type), "spd")      # reference-sampling PD
+    rs_pd = next((t for t in ("fold_spd", "slope_spd", "spd") if t in by_type), "spd")   # reference-sampling PD
     need = ["gm"] + ((["sspd"] if (core, "stop") in wired else [rs_pd]) if core else [rs_pd, "loop_filter", "vco"])
     missing = [t for t in need if t not in by_type]
     if missing:
@@ -361,7 +466,23 @@ def from_diagram(diagram, lib):
         N = P[src[0]]["n_int"] if src and blocks[src[0]]["type"] == "dsm" else 43
         lf = {k: lfp[k] for k in ("r", "c1", "c2")}
         tau, kvco, jit = lfp["duty"] * T, vco["kvco"], vco["jitter"]
-    amp, cs, temp, pd_noise, lam = pd_model(ptype, pd, fref, gm.get("vref", 0.0))
+    on = None
+    if ptype == "fold_spd":
+        nbar = N
+        dsrc = next((wired.get((c, "N")) for c in ([core] if core else by_type.get("divider", []))
+                     if wired.get((c, "N"))), None)
+        if dsrc and blocks[dsrc[0]]["type"] == "dsm":      # mean ratio as the DSM rounds it (half mode: 2 N_bar)
+            q = P[dsrc[0]]
+            M = 2 ** int(q["bits"])
+            if int(q["order"]) == 0:
+                nbar = float(q["n_int"])
+            elif q.get("half"):
+                two = 2 * q["frac"]
+                nbar = (2 * int(q["n_int"]) + math.floor(two) + round((two - math.floor(two)) * M) / M) / 2
+            else:
+                nbar = q["n_int"] + round(q["frac"] * M) / M
+        on = fold_on_times(blocks, P, wired, lib, pd_id, 1 / (nbar * fref), gm.get("vref", 0.0))
+    amp, cs, temp, pd_noise, lam = pd_model(ptype, pd, fref, gm.get("vref", 0.0), on)
     vn2 = sum(float(P[v].get("vn", 0.0)) ** 2 for v in by_type.get("vdac", []))
     if vn2 > 0:            # vdac: white voltage noise on the sample (referred to the PD input; exact with ch = 0,
         pd_noise = dict(pd_noise, vdac=vn2)       # in band otherwise, since the hold IIR has unity gain at DC)

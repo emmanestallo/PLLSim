@@ -1,0 +1,169 @@
+"""Sign-error LMS calibration in the folded domain, for the sign-folded sampler (`fold_spd` + `vdac` + `pswap`).
+
+What it does in the PLL
+    The delta-sigma's accumulated quantization error q (in VCO periods) tells in advance how late the divider
+    edge will be. This block centres it, corrects it for the half-period divider's duty error, and splits it into
+    a mode bit and a magnitude:
+
+        u = q - qc + gdc (h - 1/2)        predicted lateness, centred and duty-corrected (VCO periods)
+        s = sgn(u)  (+1 for u >= 0)       mode bit: which edge starts the ramp (fold_spd.s, pswap.s)
+        a = |u|                           folded magnitude
+
+    and drives a unipolar DAC (vdac, gain = K_d T_vco / fsr) with
+
+        d = g1 a + g2 b2 + g3 b3 + gos
+
+    g1 matches the DAC to the ramp, g2 and g3 follow the ramp's bend (even and odd orders, both functions of |u|),
+    gos holds the offset between the ramp level at u = 0 (v0 + K_d t0, an analog quantity) and the lock level,
+    and gdc is the duty-cycle error of the falling-edge stops in VCO periods (it settles at duty - 0.5).
+
+Update (sign-error LMS; the previous cycle's terms with the delayed comparator decision)
+    e is the comparator of the cancelled voltage before the polarity swap (vdac.e): the sign of the folded
+    residue V_r - V_ref. With a rising ramp a longer on-time gives a higher voltage and vdac subtracts the code,
+    so every coefficient whose term is short in the code leaves a residue of the same sign as its term:
+
+        g1  += mu1  e b1      b1  = a - E[a]
+        g2  += mu2  e b2      b2  = a^2 with its projection on 1 and a removed
+        g3  += mu3  e b3      b3  = a^3 with its projection on 1, a and a^2 removed
+        gos += muos e         (term 1)
+        gdc += mudc e bdc     bdc = s (h - 1/2)
+
+    The duty term: the true lateness is L = q - qc + delta (h - 1/2) (delta = duty - 0.5), the estimate u, so the
+    on-time is |u| T_vco + s (L - u) T_vco + t0 and the residue carries K_d T_vco (delta - gdc) s (h - 1/2): its
+    correlation with bdc is positive while gdc < delta, so + moves gdc toward delta.
+    The terms are orthogonal over the running distribution of a (Gram-Schmidt with running moments of a up to
+    a^5), so each coefficient has its own mode: tau_i = T_ref / (mu_i K_e G_D var(b_i)), with K_e = sqrt(2/pi) /
+    sigma_e the comparator's gain for a residue of rms sigma_e and G_D = vdac.fsr * vdac.gain (V per unit of d).
+    E[.] are running means from the first cycle, as in `lms`.
+
+Closed loop: filtered regressors (fhp > 0)
+    The PLL tracks the in-band part of what reaches the gm stage, y = S (V_r - V_ref), so its own error eps follows
+    the in-band part of the folded residue: the comparator sees w = S E(z){S r}, with E = 1 / (1 + L) the loop's
+    error transfer and r the residue the coefficients leave. The open-loop analysis above holds when the terms
+    S b_i sit above the loop bandwidth. Near an integer channel they do not: S = sgn(u) follows the slow sawtooth
+    of the MASH's first accumulator (at frac = 0.002, 200 MHz, half mode: 20 % of the power of S, 37 % of |u| and
+    90 % of S (h - 1/2) lie below a 1.5 MHz crossover), the comparator no longer sees those components, the mean
+    update matrix is no longer positive definite, and from a cold start (coefficients far from their values) the
+    plain update can run away (measured: g1 1.00 -> 1.05, 1.9 ps rms; the same cold start converges with a ten
+    times narrower loop, and the plain update converges from a warm start). With fhp > 0 each regressor is passed
+    through the same kind of high-pass the loop applies before it is correlated (filtered-x LMS):
+
+        p_i = S HP(S b_i),    HP = two first-order high-pass sections at fhp (Hz),
+                              x -> y: y[k] = c (y[k-1] + x[k] - x[k-1]),  c = 1 / (1 + 2 pi fhp T_ref)
+
+    so the mean update matrix becomes E[E(S b_j) HP(S b_i)], close to a Gram matrix (positive) when HP has about
+    the phase of E. fhp of about fc / 3 works for a type-II loop with 60 deg of phase margin (all modes positive and
+    the symmetric part positive definite at fhp = 0.5 MHz, fc = 1.5 MHz; not at fhp = fc). The code d is unchanged.
+
+Inputs
+    e       folded comparator decision of the previous cycle (delayed): vdac.e.
+    qacc    dsm.qacc (registered divider) or dsm.qnext (lf_vco), VCO periods.
+    h       divider.h: 1 when the edge is a falling edge (half-period divider); unconnected = 0.
+
+Outputs
+    d       unipolar DAC code (VCO periods), to vdac.code.
+    s       mode bit +1 / -1, to fold_spd.s and pswap.s (same cycle).
+    g1, g2, g3, gos, gdc   the coefficients.
+
+Parameters
+    mu1, mu2, mu3, muos, mudc        step sizes (0 freezes that coefficient).
+    g1_0, g2_0, g3_0, gos_0, gdc_0   starting values.
+    qc      the centre of q (VCO periods): 0 for a MASH (its accumulated error has zero mean).
+    start   adaptation starts after this many reference cycles.
+    fhp     corner (Hz) of the regressor high-pass for the closed loop (see above); 0 (default) = plain update.
+
+State kept between cycles
+    g1, g2, g3, gos, gdc       coefficients.
+    p1, p2, p3, pos, pdc       last cycle's regressors (b1, b2, b3, 1, bdc, or their filtered forms with fhp > 0).
+    hx, hy                     with fhp > 0: input and output of the two high-pass sections, per regressor.
+    n, m1 .. m5                number of samples and the running means of a^1 .. a^5.
+"""
+import math
+
+inputs = {"e": "digital", "qacc": "digital", "h": "digital"}
+outputs = {"d": "digital", "s": "digital", "g1": "digital", "g2": "digital", "g3": "digital", "gos": "digital",
+           "gdc": "digital"}
+params = {"mu1": 2 ** -12, "mu2": 0.0, "mu3": 0.0, "muos": 0.0, "mudc": 0.0,
+          "g1_0": 1.0, "g2_0": 0.0, "g3_0": 0.0, "gos_0": 0.0, "gdc_0": 0.0, "qc": 0.0, "start": 20000,
+          "fhp": 0.0}
+defaults = {"h": 0}
+delayed = ["e"]
+
+
+def reset(b):
+    b.g1, b.g2, b.g3, b.gos, b.gdc = b.g1_0, b.g2_0, b.g3_0, b.gos_0, b.gdc_0
+    b.p1 = b.p2 = b.p3 = b.pdc = 0.0
+    b.pos = 1.0
+    b.n = 0
+    b.m1 = b.m2 = b.m3 = b.m4 = b.m5 = 0.0
+    if b.fhp < 0:
+        raise ValueError("fold_lms: need fhp >= 0")
+    b.hc = 1.0 / (1.0 + 2 * math.pi * b.fhp / b.sim.fref) if b.fhp > 0 else 0.0
+    b.hx = [[0.0, 0.0] for _ in range(5)]          # last input of each section, per regressor
+    b.hy = [[0.0, 0.0] for _ in range(5)]          # last output of each section, per regressor
+
+
+def _hp(b, i, x):
+    """Two first-order high-pass sections for regressor i (filtered-x update, fhp > 0)."""
+    c, hx, hy = b.hc, b.hx[i], b.hy[i]
+    for j in (0, 1):
+        y = c * (hy[j] + x - hx[j])
+        hx[j], hy[j] = x, y
+        x = y
+    return x
+
+
+def terms(b, a):
+    """(b1, b2, b3) of the magnitude a with the current running moments: centred and mutually orthogonal."""
+    m1, m2, m3, m4, m5 = b.m1, b.m2, b.m3, b.m4, b.m5
+    c11 = m2 - m1 * m1                      # var(a)
+    if c11 <= 1e-18:
+        return a - m1, 0.0, 0.0
+    c12 = m3 - m1 * m2                      # cov(a, a^2)
+    c22 = m4 - m2 * m2                      # var(a^2)
+    c13 = m4 - m1 * m3                      # cov(a, a^3)
+    c23 = m5 - m2 * m3                      # cov(a^2, a^3)
+    x1, x2, y = a - m1, a * a - m2, a * a * a - m3
+    b2 = x2 - (c12 / c11) * x1
+    det = c11 * c22 - c12 * c12
+    if det <= 1e-30 * max(c11 * c22, 1e-300):
+        return x1, b2, 0.0
+    be1 = (c13 * c22 - c12 * c23) / det     # least squares of a^3 on (a, a^2), centred
+    be2 = (c11 * c23 - c12 * c13) / det
+    return x1, b2, y - be1 * x1 - be2 * x2
+
+
+def step(b, e, q, h):
+    # 1. learn: last cycle's folded decision against last cycle's terms
+    if b.sim.k > b.start:
+        b.g1 += b.mu1 * e * b.p1
+        b.g2 += b.mu2 * e * b.p2
+        b.g3 += b.mu3 * e * b.p3
+        b.gos += b.muos * e * b.pos
+        b.gdc += b.mudc * e * b.pdc
+
+    # 2. fold this cycle's predicted lateness
+    hc = h - 0.5
+    u = q - b.qc + b.gdc * hc
+    s = 1 if u >= 0 else -1
+    a = u if u >= 0 else -u
+
+    # 3. running moments of a, then this cycle's (orthogonal) terms
+    b.n += 1
+    w = 1.0 / b.n
+    a2 = a * a
+    b.m1 += (a - b.m1) * w
+    b.m2 += (a2 - b.m2) * w
+    b.m3 += (a2 * a - b.m3) * w
+    b.m4 += (a2 * a2 - b.m4) * w
+    b.m5 += (a2 * a2 * a - b.m5) * w
+    b1, b2, b3 = terms(b, a)
+    bdc = s * hc
+    if b.hc > 0:                                   # filtered-x: S HP(S b_i)
+        b.p1, b.p2, b.p3, b.pos, b.pdc = (s * _hp(b, i, s * x) for i, x in enumerate((b1, b2, b3, 1.0, bdc)))
+    else:
+        b.p1, b.p2, b.p3, b.pdc = b1, b2, b3, bdc
+
+    # 4. the unipolar code
+    d = b.g1 * a + b.g2 * b2 + b.g3 * b3 + b.gos
+    return d, s, b.g1, b.g2, b.g3, b.gos, b.gdc

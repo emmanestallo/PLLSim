@@ -72,7 +72,7 @@ def run_case(lib, frac, args, a2=-8.65e-3, bits=10, quiet=False):
     from types import SimpleNamespace
     from pllsim import load_block_file
     dsm = load_block_file(cases.ROOT / "blocks" / "dsm.py")
-    b = SimpleNamespace(n_int=cases.N, frac=frac, order=2, bits=16)
+    b = SimpleNamespace(**dict(dsm.params, n_int=cases.N, frac=frac, order=2, bits=16))   # phase, half: defaults
     dsm.reset(b)
     n = 4 * 65536
     qq = np.empty(n)
