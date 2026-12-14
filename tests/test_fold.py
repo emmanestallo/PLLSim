@@ -21,7 +21,9 @@ duty correction before the polynomial (lms.dcpre) and the linear model of the fo
    from the same start is printed (it runs away at this channel: see blocks/fold_lms.py).
 4. vdac comp = 1: y_c(x) = (y(x) - y(1 - x) + y(1)) / 2 equals (1 + a2) x for a3 = 0 (the even bow cancels into a
    gain), keeps the odd part of a3; comp = 0 is unchanged.
-5. lms dcpre: 0 gives the same codes as the block without it; 1, open loop with a bent ramp and a duty error,
+5. lms dcpre: 0 gives the same codes as the block without it; lms dcc = 1 (centred duty term gdc (h - 1/2) outside
+   the polynomial) gives the same coefficients and every code lower by gdc / 2, and does nothing with dcpre = 1;
+   dcpre = 1, open loop with a bent ramp and a duty error,
    removes the cross term (duty - 0.5) q h that the code d = ... + gdc h leaves (residue rms at least 5x lower:
    about 25 fs, the cross term's estimate 2 c (duty - 0.5) q (h - 1/2) T_vco with c = T_vco / (2 tau), against
    3 fs). mudc = 2^-18 here: with 2^-14 (the study's baseline) the cross term, which no term can cancel, keeps
@@ -298,6 +300,22 @@ def main():
         e, q, h = int(rng.choice((-1, 1))), rng.uniform(-0.5, 0.5), int(rng.integers(0, 2))
         same &= OLD.step(bo, e, q, h) == LM.step(bb, e, q, h)
     ck("dcpre = 0: same codes and coefficients as the block before dcpre (commit d080903)", same)
+    # dcc = 1 (centred duty term outside the polynomial): the same coefficients, every code lower by gdc / 2;
+    # with dcpre = 1 dcc changes nothing
+    b0, b1 = make("lms", **dict(pa, dcc=0)), make("lms", **dict(pa, dcc=1))
+    p0, p1 = make("lms", **dict(pa, dcpre=1)), make("lms", **dict(pa, dcpre=1, dcc=1))
+    worst, same_c, same_p = 0.0, True, True
+    for k in range(5000):
+        for x in (b0, b1, p0, p1):
+            x.sim.k = k
+        e, q, h = int(rng.choice((-1, 1))), rng.uniform(-0.5, 0.5), int(rng.integers(0, 2))
+        o0, o1 = LM.step(b0, e, q, h), LM.step(b1, e, q, h)
+        same_c &= o0[1:] == o1[1:]
+        worst = max(worst, abs(o1[0] - (o0[0] - 0.5 * o0[4])))
+        same_p &= LM.step(p0, e, q, h) == LM.step(p1, e, q, h)
+    ck("dcc = 1: same coefficients, code = code(dcc 0) - gdc / 2", same_c and worst < 1e-15 and b0.gdc != 0,
+       f"max deviation {worst:.1e}, gdc at the end {b0.gdc:+.4f}")
+    ck("dcc = 1 with dcpre = 1: no effect", same_p)
     # open loop: bent ramp (slope_spd, K 3.2 GV/s at 0.5 V) + vdac + lms, ideal edges with a duty error
     SL = LIB["slope_spd"]
     res = {}

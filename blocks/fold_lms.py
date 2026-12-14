@@ -32,8 +32,11 @@ Update (sign-error LMS; the previous cycle's terms with the delayed comparator d
     on-time is |u| T_vco + s (L - u) T_vco + t0 and the residue carries K_d T_vco (delta - gdc) s (h - 1/2): its
     correlation with bdc is positive while gdc < delta, so + moves gdc toward delta.
     The terms are orthogonal over the running distribution of a (Gram-Schmidt with running moments of a up to
-    a^5), so each coefficient has its own mode: tau_i = T_ref / (mu_i K_e G_D var(b_i)), with K_e = sqrt(2/pi) /
-    sigma_e the comparator's gain for a residue of rms sigma_e and G_D = vdac.fsr * vdac.gain (V per unit of d).
+    a^5), so in open loop (the residue reaches the comparator unfiltered) each coefficient has its own mode:
+    tau_i = T_ref / (mu_i K_e G_D var(b_i)), with K_e = sqrt(2/pi) / sigma_e the comparator's gain for a residue
+    of rms sigma_e and G_D = vdac.fsr * vdac.gain (V per unit of d). Inside the PLL loop this no longer holds:
+    the loop filters the residue the comparator sees (below), the terms are no longer orthogonal after that
+    filtering, and the modes of g1, g2, g3 and gos mix.
     E[.] are running means from the first cycle, as in `lms`.
 
 Closed loop: filtered regressors (fhp > 0)
@@ -44,7 +47,8 @@ Closed loop: filtered regressors (fhp > 0)
     of the MASH's first accumulator (at frac = 0.002, 200 MHz, half mode: 20 % of the power of S, 37 % of |u| and
     90 % of S (h - 1/2) lie below a 1.5 MHz crossover), the comparator no longer sees those components, the mean
     update matrix is no longer positive definite, and from a cold start (coefficients far from their values) the
-    plain update can run away (measured: g1 1.00 -> 1.05, 1.9 ps rms; the same cold start converges with a ten
+    plain update can run away (measured: g1 1.00 -> 1.057 in tests/test_fold.py 3b, noise off, 120 k cycles,
+    1.9 ps rms; the same cold start converges with a ten
     times narrower loop, and the plain update converges from a warm start). With fhp > 0 each regressor is passed
     through the same kind of high-pass the loop applies before it is correlated (filtered-x LMS):
 
@@ -52,8 +56,12 @@ Closed loop: filtered regressors (fhp > 0)
                               x -> y: y[k] = c (y[k-1] + x[k] - x[k-1]),  c = 1 / (1 + 2 pi fhp T_ref)
 
     so the mean update matrix becomes E[E(S b_j) HP(S b_i)], close to a Gram matrix (positive) when HP has about
-    the phase of E. fhp of about fc / 3 works for a type-II loop with 60 deg of phase margin (all modes positive and
-    the symmetric part positive definite at fhp = 0.5 MHz, fc = 1.5 MHz; not at fhp = fc). The code d is unchanged.
+    the phase of E. fhp of about fc / 3 works for a type-II loop with 60 deg of phase margin (mean update matrix
+    at fhp = 0.5 MHz, fc = 1.5 MHz: all modes positive and the symmetric part positive definite). At fhp = fc the
+    symmetric part is no longer positive definite (a sufficient condition only; the modes stay positive), and
+    that the update then fails is not verified: the noise-free cold start of the loop of tests/test_fold.py 3b,
+    run with fhp = 1.5 MHz, still converged (g1, gos, gdc within 120 k cycles, g2, g3 more slowly). The code d
+    is unchanged.
 
 Inputs
     e       folded comparator decision of the previous cycle (delayed): vdac.e.

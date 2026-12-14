@@ -195,6 +195,13 @@ def find_spurs(f, L, res, thresh=10.0, nmax=6):
 
     res = fs / nperseg. The Hann main lobe is +-2 res; the power is summed over it (and a bin) and the
     local floor (a running median) is taken off.
+
+    Lines are taken strongest first, and a line's summing window never overlaps that of a stronger one:
+    both the candidate bin and the peak it is moved to must lie more than two windows' half-widths from
+    every line already found. (Checking only the candidate let the peak search walk back onto the skirt
+    of a strong line, so one tone on a low floor came out as two entries: the second carried the share
+    of the first line's power in the bins the two windows had in common, e.g. -69 dBc next to a -66 dBc
+    line, 42 kHz away.)
     """
     from scipy.ndimage import median_filter
     if len(f) < 50:
@@ -211,6 +218,8 @@ def find_spurs(f, L, res, thresh=10.0, nmax=6):
         if any(abs(i - j) <= 2 * half for j, _, _ in found):
             continue
         j = i - half + int(np.argmax(L[i - half:i + half + 1]))
+        if any(abs(j - k) <= 2 * half for k, _, _ in found):
+            continue                                       # the peak is on a stronger line's skirt
         lobe = P[j - half:j + half + 1].sum() * df
         base = Pf[j] * df * (2 * half + 1)
         if lobe > base:

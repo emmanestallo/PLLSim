@@ -365,7 +365,8 @@ Also in the folder, not used here: Fast Phase-Error Correction (2017), FLL-Less 
 ```bash
 python3 tests/test_slope_spd.py            # ~1 min: closed forms, Euler-Maruyama noise of the RC circuit, current-source term, paper equations, linear model, 4 step responses
 python3 tests/test_vdac.py                 # seconds: vdac cancellation of an ideal ramp, LSB, noise, INL, comparator, dither, linear model
-python3 tests/test_fold.py                 # ~6 min: sign-folded sampler, polarity swap, folded LMS (open and closed loop), vdac comp, lms dcpre, linear model
+python3 tests/test_fold.py                 # ~6 min: sign-folded sampler, polarity swap, folded LMS (open and closed loop), vdac comp, lms dcpre and dcc, linear model
+python3 tests/test_spurs.py                # ~1 min: spur finder on synthetic tones (one tone one entry, two separate lines two)
 python3 tests/slope_crosscheck.py          # ~5 min: slope PD timestamp vs sampled-data model, 5 sources x 2 loops (1 pF + 0.17 pF hold, 200/200 fF)
 python3 validation/f13_slope_papers.py     # ~1 min: slope PD in Mercandelli 2022, Wu 2019 and Yang 2025 loops (§5.8)
 python3 validation/f14_wu2019_rc.py --plot # ~1 min: Wu 2019 rebuilt with the RC slope PD (§5.9); --diag for the post-hoc reads
@@ -400,7 +401,7 @@ The published-paper validation (V1–V12, F8–F13, journal round) is in [`valid
 | `lf_vco` | `i` (delayed), `stop`, `N` | `t`, `phi`, `v`, `h` | `tp`, `r`, `c1`, `c2`, `r3`, `c3`, `f0`, `kvco`, `v0`, `jitter`, `phi0`, `duty` |
 | `divider` | `clk`, `N` | `div` (registered), `h` (registered) | – |
 | `dsm` | – | `N`, `qacc`, `qnext` | `n_int`, `frac`, `order` 2, `bits` 16, `phase` 0, `half` 0 |
-| `lms` | `e` (delayed), `qacc`, `h` | `d`, `g1`, `g3`, `g2`, `gdc` | `mu1` 2⁻¹², `mu2`, `mu3`, `mudc` 0, `g1_0` 1, `g2_0`, `g3_0`, `gdc_0` 0, `start` 20 000, `dcpre` 0 |
+| `lms` | `e` (delayed), `qacc`, `h` | `d`, `g1`, `g3`, `g2`, `gdc` | `mu1` 2⁻¹², `mu2`, `mu3`, `mudc` 0, `g1_0` 1, `g2_0`, `g3_0`, `gdc_0` 0, `start` 20 000, `dcpre` 0, `dcc` 0 |
 | `dlf` | `e`, `terr` | `code` | `alpha`, `beta`, `bits`, gear-shift thresholds |
 
 Full per-block documentation (parameters, state, per-cycle variables) is the docstring at the top of each file in `blocks/` and the tooltip in the GUI.

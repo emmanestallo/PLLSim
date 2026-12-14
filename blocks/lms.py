@@ -47,6 +47,15 @@ Parameters
             the shift inside the polynomial's argument the q^2 term carries it (2 g2 gdc q h). The update is
             the same, gdc += mudc * e * (h - 1/2): a falling-edge stop that is late by more than gdc leaves a
             residue of the sign of h - 1/2.
+    dcc     0 (default): with dcpre = 0, the duty term in the code is gdc * h, as above.
+            1: with dcpre = 0, the duty term is centred, still outside the polynomial:
+                d  = g1 * q + g2 * b2 + g3 * b3 + gdc * (h - 1/2)
+            Why: gdc * h = gdc * (h - 1/2) + gdc / 2, so the uncentred term also shifts every code by gdc / 2,
+            which acts as a phase offset of the loop; the sign-LMS keeps gdc moving by steps of mudc, so the
+            noise of gdc is applied directly as a phase offset, which the PLL follows in band (output phase
+            noise). Centred, gdc only moves the falling-edge cycles against the rising-edge ones. The
+            update is unchanged (it already uses h - 1/2). With dcpre = 1 dcc has no effect (the duty term
+            there is already centred, gdc * (h - 1/2) inside q').
 
 The terms (basis functions)
     b1  = q                              the linear part: DTC gain.
@@ -56,7 +65,8 @@ The terms (basis functions)
     bdc = h - 1/2                        falling-edge cycles against rising-edge cycles.
     E[.] are averages over the codes the DSM actually produces, tracked as running means, so the terms stay
     decorrelated whatever the code range (it halves with range reduction) and distribution. In the
-    correction itself the duty term is gdc * h: only falling-edge cycles are shifted.
+    correction itself the duty term is gdc * h: only falling-edge cycles are shifted (gdc * (h - 1/2) with
+    dcc = 1).
 
 State kept between cycles
     g1, g2, g3, gdc   the coefficients.
@@ -71,7 +81,7 @@ starting values at 0 (the defaults) the code d is bit-identical to the thesis ga
 inputs = {"e": "digital", "qacc": "digital", "h": "digital"}
 outputs = {"d": "digital", "g1": "digital", "g3": "digital", "g2": "digital", "gdc": "digital"}
 params = {"mu1": 2 ** -12, "mu2": 0.0, "mu3": 0.0, "mudc": 0.0,
-          "g1_0": 1.0, "g2_0": 0.0, "g3_0": 0.0, "gdc_0": 0.0, "start": 20000, "dcpre": 0}
+          "g1_0": 1.0, "g2_0": 0.0, "g3_0": 0.0, "gdc_0": 0.0, "start": 20000, "dcpre": 0, "dcc": 0}
 defaults = {"h": 0}
 delayed = ["e"]      # the PD decision of the previous cycle
 
@@ -108,6 +118,8 @@ def step(b, e, q, h):
     # 4. the predistorted DTC code
     if b.dcpre:
         d = b.g1 * q + b.g2 * b2 + b.g3 * b3   # q is q' here: the duty term is inside
+    elif b.dcc:                                # centred duty term outside the polynomial (see dcc)
+        d = b.g1 * q + b.g2 * b2 + b.g3 * b3 + b.gdc * hdc
     else:
         d = b.g1 * q + b.g2 * b2 + b.g3 * b3 + b.gdc * h
     return d, b.g1, b.g3, b.g2, b.gdc
