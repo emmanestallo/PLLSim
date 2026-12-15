@@ -366,7 +366,7 @@ Also in the folder, not used here: Fast Phase-Error Correction (2017), FLL-Less 
 python3 tests/test_slope_spd.py            # ~1 min: closed forms, Euler-Maruyama noise of the RC circuit, current-source term, paper equations, linear model, 4 step responses
 python3 tests/test_vdac.py                 # seconds: vdac cancellation of an ideal ramp, LSB, noise, INL, comparator, dither, linear model
 python3 tests/test_fold.py                 # ~6 min: sign-folded sampler, polarity swap, folded LMS (open and closed loop), vdac comp, lms dcpre and dcc, linear model
-python3 tests/test_cmp.py                  # ~1 min: cmp (static, noise, threshold servo), fold_lms centred and epost with cmp after pswap (open and closed loop, offset cases), linear model with cmp
+python3 tests/test_cmp.py                  # ~1.5 min: cmp (static, noise, threshold servo), fold_lms centred and epost with cmp after pswap (open and closed loop, offset cases), linear model with cmp, fold_lms per-mode terms (defaults, static, update, open loop on an RC ramp with a gm offset)
 python3 tests/test_spurs.py                # ~1 min: spur finder on synthetic tones (one tone one entry, two separate lines two)
 python3 tests/slope_crosscheck.py          # ~5 min: slope PD timestamp vs sampled-data model, 5 sources x 2 loops (1 pF + 0.17 pF hold, 200/200 fF)
 python3 validation/f13_slope_papers.py     # ~1 min: slope PD in Mercandelli 2022, Wu 2019 and Yang 2025 loops (§5.8)
@@ -392,7 +392,7 @@ The published-paper validation (V1–V12, F8–F13, journal round) is in [`valid
 | `vdac` | `v` (voltage), `code` | `v`, `e` | `fsr` 0.5 V, `bits` 10, `gain` 0.5, `offset` 0.5, `center` 0.5, `a2` 0, `a3` 0, `sat` 0, `vn` 0, `dither` 0, `vth` 0.5, `pol` 1, `comp` 0 |
 | `fold_spd` | `ref`, `div` (time), `s` | `v` | `r` 1 kΩ, `cs` 1 pF, `v0` 0.1, `vdd` 5.0, `temp` 300, `gamma` 0, `veff` 0.2, `t0` 30 ps, `jt0` 0, `skew` 0, `sides` 1, `kmis` 0 |
 | `pswap` | `v` (voltage), `s` | `v` | `vref` 0.5, `vos_post` 0 |
-| `fold_lms` | `e` (delayed), `qacc`, `h` | `d`, `s`, `g1`, `g2`, `g3`, `gos`, `gdc` | `mu1` 2⁻¹², `mu2`, `mu3`, `muos`, `mudc` 0, `g1_0` 1, `g2_0`, `g3_0`, `gos_0`, `gdc_0` 0, `qc` 0, `start` 20 000, `fhp` 0, `centred` 0 (1: code g1·b1 + … + gos), `epost` 0 (1: `e` is a decision after the swap, folded with last cycle's S) |
+| `fold_lms` | `e` (delayed), `qacc`, `h` | `d`, `s`, `g1`, `g2`, `g3`, `gos`, `gdc`, `h1`, `h2` | `mu1` 2⁻¹², `mu2`, `mu3`, `muos`, `mudc` 0, `g1_0` 1, `g2_0`, `g3_0`, `gos_0`, `gdc_0` 0, `qc` 0, `start` 20 000, `fhp` 0, `centred` 0 (1: code g1·b1 + … + gos), `epost` 0 (1: `e` is a decision after the swap, folded with last cycle's S), `muh1`, `muh2`, `h1_0`, `h2_0` 0 (per-mode terms: code + S·(h1·b1 + h2·b2), update h_i += muh_i·e_f·S·b_i, or S·HP(b_i) with `fhp` > 0; they cancel the error a gm offset leaves on a curved ramp) |
 | `cmp` | `v` (voltage) | `e`, `th` | `vth` 0.5, `vos` 0, `muth` 0 (threshold servo step, V per cycle), `th_0` 0, `pol` 1, `vn` 0 |
 | `sspd` | `phi` | `v` | `amp` 0.3, `vcm` 0.5, `cs` 1 pF, `temp` 300 |
 | `bbpd` | `ref`, `div` | `e`, `terr` | `sigma` 0 |

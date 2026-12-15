@@ -137,7 +137,7 @@ def open_loop_cal(n, lms, sides=1, flip=False, duty=0.48):
         out = L(lm, -e if flip else e, q[k], h[k])
         v = F(fs, 0.0, (q[k] + (duty - 0.5) * (h[k] - 0.5)) * TV, out[1])
         R[k], e = V(vd, v, out[0])
-        G[k] = out[2:]
+        G[k] = out[2:7]
     return G, R - P["vdac"]["vth"]
 
 

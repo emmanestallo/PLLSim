@@ -85,9 +85,10 @@ def lfvco_half_diagram():
 
 
 def fold_diagrams():
-    """The sign-folded loop of tests/test_fold.py as it is (one side, noise on, fhp 0.5 MHz), and the pair with the
+    """The sign-folded loop of tests/test_fold.py as it is (one side, noise on, fhp 0.5 MHz), the pair with the
     optional features on: fold_lms centred = 1 and epost = 1, a cmp after pswap (offset, noise, threshold servo),
-    pswap.vos_post, the LMS adapting from cycle 5000."""
+    pswap.vos_post, the LMS adapting from cycle 5000; and the pair again with a gm offset and the per-mode terms
+    adapting from non-zero starts (fold_permode)."""
     from test_fold import folded_diagram
     base = folded_diagram(1, cycles=CYCLES)
     opt = folded_diagram(2, cycles=CYCLES, lms={"centred": 1, "epost": 1, "start": 5000, "gos_0": 1 / 6},
@@ -97,7 +98,13 @@ def fold_diagrams():
                           "params": {"vth": vl, "vos": 2e-3, "muth": 0.5e-6, "vn": 2e-4}})
     opt["wires"] = [w for w in opt["wires"] if w["dst"] != ["lms", "e"]]
     opt["wires"] += [{"src": ["pswap", "v"], "dst": ["cmp", "v"]}, {"src": ["cmp", "e"], "dst": ["lms", "e"]}]
-    return {"fold_se": base, "fold_options": opt}
+    pmode = copy.deepcopy(opt)
+    for blk in pmode["blocks"]:
+        if blk["id"] == "lms":
+            blk["params"].update(muh1=2 ** -12, muh2=2 ** -10, h1_0=-1e-3, h2_0=5e-4)
+        if blk["id"] == "gm":
+            blk["params"]["vref"] = vl + 2e-3
+    return {"fold_se": base, "fold_options": opt, "fold_permode": pmode}
 
 
 def diagrams():

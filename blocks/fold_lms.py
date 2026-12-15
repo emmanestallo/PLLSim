@@ -13,6 +13,8 @@ What it does in the PLL
 
         d = g1 a + g2 b2 + g3 b3 + gos          (centred = 1: g1 b1 in place of g1 a, below)
 
+    plus, with the per-mode terms on, S (h1 b1 + h2 b2) (below).
+
     g1 matches the DAC to the ramp, g2 and g3 follow the ramp's bend (even and odd orders, both functions of |u|),
     gos holds the offset between the ramp level at u = 0 (v0 + K_d t0, an analog quantity) and the lock level,
     and gdc is the duty-cycle error of the falling-edge stops in VCO periods (it settles at duty - 0.5).
@@ -87,15 +89,57 @@ Comparator after the swap (epost = 1)
 
         e_f = S e_p,       S of the cycle the decision belongs to (the previous cycle's s, kept as state)
 
-    and uses e_f in all five updates. With the servo holding the comparator's threshold at the median of the
+    and uses e_f in every update. With the servo holding the comparator's threshold at the median of the
     gm input, E[e_f] is proportional to the S-patterned offset at the gm input (the residue's offset plus
     pswap.vos_post), which the offset loop then drives to zero; the comparator's own offset and the gm offset
     are taken up by the threshold servo. With no offsets, no noise and the servo off (cmp.muth = 0,
     cmp.vth = pswap.vref) e_f equals vdac.e.
-    Not removed: a gm offset makes the loop lock with a static phase error (offset / K_d). On a curved ramp the
-    sampler's slope varies with |u|, so that phase error leaves a residue that is a function of |u| alone, with
-    no S in front, and a code without S cannot cancel it (measured on an RC ramp with 9 % slope variation over
+    A gm offset leaves one more error, which the per-mode terms below remove: the loop locks with a static phase
+    error (offset / K_d), and on a curved ramp that phase error leaves a residue that is a function of |u| alone,
+    with no S in front, which the code above cannot cancel (measured on an RC ramp with 9 % slope variation over
     the |u| distribution: 2 mV single-ended adds a spur near -59 dBc at a near-integer channel).
+
+Per-mode terms (muh1, muh2, h1_0, h2_0)
+    What they cancel: with the gm zero V_g above the swap centre the type-II loop holds the mean of the gm input
+    at V_g, so the phase error has the mean eps_0 = V_g / K_d. The sample moves by K(a) eps_0, with K(a) the ramp's
+    slope at the sampling instant (K_0 exp(-kappa a) on an RC ramp, kappa = T_vco / tau), and after the swap the
+    gm stage sees V_g (1 + x(a)), x(a) = K(a) / E[K(a)] - 1: an error eps_0 x(a) in time, a function of a alone
+    with no S in front. The code reaches the gm input as S G_D d, so no code that depends on a alone cancels it.
+    (In the unfolded sampler the same term is a function of the signed q, which the signed polynomial absorbs;
+    with a straight ramp x = 0.) Near an integer channel the part of x(a) that is periodic in the first
+    accumulator's sawtooth comes out as a spur at that sawtooth's frequency.
+    The code gets a part that changes sign with the mode, so after the swap it is a function of a alone:
+
+        d = (code above) + S (h1 b1 + h2 b2)       b1, b2 the terms above (centred, orthogonal, unfiltered)
+
+    in both forms of the code (one polynomial per mode, g_i +- h_i). After the swap the new part is
+    -G_D (h1 b1 + h2 b2); it cancels V_g x(a) up to the part of x(a) outside the span of b1 and b2. A coefficient
+    that is short leaves a residue with the sign of its term S b_i before the swap, so the update uses the folded
+    decision e_f (vdac.e, or S e_p with epost = 1) against last cycle's S b_i:
+
+        h1 += muh1 e_f ph1,   h2 += muh2 e_f ph2,     ph_i = S b_i            (fhp = 0)
+                                                      ph_i = S HP(b_i)        (fhp > 0)
+
+    The filtered form: the per-mode part reaches the gm input as b_i without S, the loop removes the in-band part
+    of that, so the regressor is HP(b_i) (the same two high-pass sections at fhp, with their own state) folded
+    with S; the existing terms use S HP(S b_i). For a symmetric q, S is independent of a and E[S b_i b_j] = 0,
+    so in open loop the per-mode terms are orthogonal to g1 .. g3 and gos and their time constants are those of
+    g1 and g2 (var(S b_i) = var(b_i)).
+    Nominal values: h_i = s_i V_g / G_D, with s_i the regression slopes of x(a) on b_i. For an RC ramp with
+    kappa = 0.818 and a MASH 1-1 in half-period mode (|u| triangular on 0 .. 1/2): s_1 = -0.795 per period,
+    s_2 = +0.321 per period^2; with G_D = K_d T_vco (DAC scaled with the averaged slope) h_i = s_i eps_0 / T_vco,
+    h1 = -2.27e-3 and h2 = +0.92e-3 for 2 mV single-ended (K_d = 5.61 GV/s, T_vco = 125 ps); with the DAC scaled
+    with the slope at |u| = 0 (G_D = K_0 T_vco, vdac.gain = K_0 T_vco / fsr) they are E[exp(-kappa a)] = 0.877
+    times that, -1.99e-3 and +0.80e-3. The first-order term alone leaves 0.46 % of eps_0 rms, both 0.016 %.
+    h1 is negative for a gm zero above the swap centre.
+    Start: the per-mode update begins at `start` with the others. While the running moments of |u| still move
+    (the first tens of thousands of cycles near an integer channel) it runs off first: in the open-loop bench of
+    tests/test_cmp.py, with adaptation from cycle 5000, h1 went to -7.8e-3 against -5.7e-3 and took about 100 k
+    cycles to come back; in the study's closed loop (start 20 000) h2 sat near -3.8e-3 over the first 100 k cycles
+    and was back after about 400 k. With the moments of an earlier run the bench settles directly.
+    Not included: a constant S h0. After the swap it is a constant that could null eps_0 itself, but its only
+    observable is the correlation of e_p with b1, which is second order (cov(x, a) = -0.011): at a given time
+    constant its noise is about 11 times that of a matched loop.
 
 Inputs
     e       folded comparator decision of the previous cycle (delayed): vdac.e; with epost = 1 the decision after
@@ -107,10 +151,13 @@ Outputs
     d       unipolar DAC code (VCO periods), to vdac.code.
     s       mode bit +1 / -1, to fold_spd.s and pswap.s (same cycle).
     g1, g2, g3, gos, gdc   the coefficients.
+    h1, h2  the per-mode coefficients.
 
 Parameters
     mu1, mu2, mu3, muos, mudc        step sizes (0 freezes that coefficient).
     g1_0, g2_0, g3_0, gos_0, gdc_0   starting values.
+    muh1, muh2, h1_0, h2_0           step sizes and starting values of the per-mode terms (default 0: off, and
+                                     the block is bit-identical to the block without them).
     qc      the centre of q (VCO periods): 0 for a MASH (its accumulated error has zero mean).
     start   adaptation starts after this many reference cycles.
     fhp     corner (Hz) of the regressor high-pass for the closed loop (see above); 0 (default) = plain update.
@@ -120,8 +167,12 @@ Parameters
 
 State kept between cycles
     g1, g2, g3, gos, gdc       coefficients.
+    h1, h2                     per-mode coefficients.
     p1, p2, p3, pos, pdc       last cycle's regressors (b1, b2, b3, 1, bdc, or their filtered forms with fhp > 0).
-    hx, hy                     with fhp > 0: input and output of the two high-pass sections, per regressor.
+    ph1, ph2                   last cycle's per-mode regressors (S b1, S b2, or S HP(b1), S HP(b2) with fhp > 0).
+    hx, hy                     with fhp > 0: input and output of the two high-pass sections, per regressor (the
+                               per-mode regressors b1, b2 have their own, entries 5 and 6).
+    pm                         the per-mode terms are on (a step size or a start value not 0).
     n, m1 .. m5                number of samples and the running means of a^1 .. a^5.
     sp                         last cycle's mode bit S (used with epost = 1).
 
@@ -132,10 +183,10 @@ import math
 
 inputs = {"e": "digital", "qacc": "digital", "h": "digital"}
 outputs = {"d": "digital", "s": "digital", "g1": "digital", "g2": "digital", "g3": "digital", "gos": "digital",
-           "gdc": "digital"}
+           "gdc": "digital", "h1": "digital", "h2": "digital"}
 params = {"mu1": 2 ** -12, "mu2": 0.0, "mu3": 0.0, "muos": 0.0, "mudc": 0.0,
           "g1_0": 1.0, "g2_0": 0.0, "g3_0": 0.0, "gos_0": 0.0, "gdc_0": 0.0, "qc": 0.0, "start": 20000,
-          "fhp": 0.0, "centred": 0, "epost": 0}
+          "fhp": 0.0, "centred": 0, "epost": 0, "muh1": 0.0, "muh2": 0.0, "h1_0": 0.0, "h2_0": 0.0}
 defaults = {"h": 0}
 delayed = ["e"]
 
@@ -144,6 +195,9 @@ def reset(b):
     b.g1, b.g2, b.g3, b.gos, b.gdc = b.g1_0, b.g2_0, b.g3_0, b.gos_0, b.gdc_0
     b.p1 = b.p2 = b.p3 = b.pdc = 0.0
     b.pos = 1.0
+    b.h1, b.h2 = b.h1_0, b.h2_0
+    b.ph1 = b.ph2 = 0.0
+    b.pm = any(getattr(b, k) != 0 for k in ("muh1", "muh2", "h1_0", "h2_0"))
     b.n = 0
     b.m1 = b.m2 = b.m3 = b.m4 = b.m5 = 0.0
     b.sp = 1
@@ -153,8 +207,8 @@ def reset(b):
         if getattr(b, k) not in (0, 1):
             raise ValueError(f"fold_lms: {k} = {getattr(b, k)}: use 0 or 1")
     b.hc = 1.0 / (1.0 + 2 * math.pi * b.fhp / b.sim.fref) if b.fhp > 0 else 0.0
-    b.hx = [[0.0, 0.0] for _ in range(5)]          # last input of each section, per regressor
-    b.hy = [[0.0, 0.0] for _ in range(5)]          # last output of each section, per regressor
+    b.hx = [[0.0, 0.0] for _ in range(7)]          # last input of each section, per regressor (5, 6: per-mode)
+    b.hy = [[0.0, 0.0] for _ in range(7)]          # last output of each section, per regressor
 
 
 def _hp(b, i, x):
@@ -197,6 +251,9 @@ def step(b, e, q, h):
         b.g3 += b.mu3 * e * b.p3
         b.gos += b.muos * e * b.pos
         b.gdc += b.mudc * e * b.pdc
+        if b.pm:                                   # per-mode terms: the same folded decision against S b_i
+            b.h1 += b.muh1 * e * b.ph1
+            b.h2 += b.muh2 * e * b.ph2
 
     # 2. fold this cycle's predicted lateness
     hc = h - 0.5
@@ -219,6 +276,11 @@ def step(b, e, q, h):
         b.p1, b.p2, b.p3, b.pos, b.pdc = (s * _hp(b, i, s * x) for i, x in enumerate((b1, b2, b3, 1.0, bdc)))
     else:
         b.p1, b.p2, b.p3, b.pdc = b1, b2, b3, bdc
+    if b.pm:                                       # per-mode regressors: S b_i, or S HP(b_i) (no S before the HP)
+        if b.hc > 0:
+            b.ph1, b.ph2 = s * _hp(b, 5, b1), s * _hp(b, 6, b2)
+        else:
+            b.ph1, b.ph2 = s * b1, s * b2
 
     b.sp = s                                       # the S that this cycle's decision will be folded with
 
@@ -227,4 +289,6 @@ def step(b, e, q, h):
         d = b.g1 * b1 + b.g2 * b2 + b.g3 * b3 + b.gos
     else:
         d = b.g1 * a + b.g2 * b2 + b.g3 * b3 + b.gos
-    return d, s, b.g1, b.g2, b.g3, b.gos, b.gdc
+    if b.pm:                                       # per-mode part: after the swap a function of |u| alone
+        d += s * (b.h1 * b1 + b.h2 * b2)
+    return d, s, b.g1, b.g2, b.g3, b.gos, b.gdc, b.h1, b.h2

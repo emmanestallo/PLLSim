@@ -963,6 +963,322 @@
     }
    ]
   },
+  "fold_permode": {
+   "blocks": [
+    {
+     "id": "ref",
+     "params": {
+      "pn_dbc": -158
+     },
+     "type": "reference",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "spd",
+     "params": {
+      "cs": 1e-12,
+      "gamma": 1.0,
+      "r": 733.6999446852609,
+      "sides": 2,
+      "t0": 3.125e-11,
+      "temp": 300.0,
+      "v0": 0.1,
+      "vdd": 5.0,
+      "veff": 0.2
+     },
+     "type": "fold_spd",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "vdac",
+     "params": {
+      "a2": -0.002,
+      "bits": 10,
+      "center": 0.1,
+      "comp": 1,
+      "fsr": 1.0,
+      "gain": 1.5999200479407196,
+      "offset": 0.1,
+      "vn": 0.0001414213562373095,
+      "vth": 0.5086407080286606
+     },
+     "type": "vdac",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "pswap",
+     "params": {
+      "vos_post": 0.001,
+      "vref": 0.5086407080286606
+     },
+     "type": "pswap",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "gm",
+     "params": {
+      "gm": 3.2143e-05,
+      "imax": 0.001,
+      "vref": 0.5106407080286606
+     },
+     "type": "gm",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "dsm",
+     "params": {
+      "bits": 16,
+      "frac": 0.002,
+      "half": 1,
+      "n_int": 40,
+      "order": 2
+     },
+     "type": "dsm",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "div",
+     "params": {},
+     "type": "divider",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "vco",
+     "params": {
+      "duty": 0.48,
+      "f0": 8000399780.2734375,
+      "jitter": 2.485e-15,
+      "kvco": 100000000.0,
+      "v0": 0.5
+     },
+     "type": "vco",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "lf",
+     "params": {
+      "c1": 2e-10,
+      "c2": 1.4e-11,
+      "r": 2000.0,
+      "steps": 8,
+      "v0": 0.5
+     },
+     "type": "loop_filter",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "lms",
+     "params": {
+      "centred": 1,
+      "epost": 1,
+      "fhp": 500000.0,
+      "gos_0": 0.16666666666666666,
+      "h1_0": -0.001,
+      "h2_0": 0.0005,
+      "mu1": 0.000244140625,
+      "mu2": 0.000244140625,
+      "mu3": 0.00390625,
+      "mudc": 1.52587890625e-05,
+      "muh1": 0.000244140625,
+      "muh2": 0.0009765625,
+      "muos": 3.814697265625e-06,
+      "start": 5000
+     },
+     "type": "fold_lms",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "cmp",
+     "params": {
+      "muth": 5e-07,
+      "vn": 0.0002,
+      "vos": 0.002,
+      "vth": 0.5086407080286606
+     },
+     "type": "cmp",
+     "x": 0,
+     "y": 0
+    }
+   ],
+   "sim": {
+    "cycles": 30000,
+    "fref": 200000000.0,
+    "pn_cycles": 7500,
+    "seed": 1
+   },
+   "wires": [
+    {
+     "dst": [
+      "spd",
+      "ref"
+     ],
+     "src": [
+      "ref",
+      "t"
+     ]
+    },
+    {
+     "dst": [
+      "spd",
+      "div"
+     ],
+     "src": [
+      "div",
+      "div"
+     ]
+    },
+    {
+     "dst": [
+      "spd",
+      "s"
+     ],
+     "src": [
+      "lms",
+      "s"
+     ]
+    },
+    {
+     "dst": [
+      "vdac",
+      "v"
+     ],
+     "src": [
+      "spd",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "vdac",
+      "code"
+     ],
+     "src": [
+      "lms",
+      "d"
+     ]
+    },
+    {
+     "dst": [
+      "pswap",
+      "v"
+     ],
+     "src": [
+      "vdac",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "pswap",
+      "s"
+     ],
+     "src": [
+      "lms",
+      "s"
+     ]
+    },
+    {
+     "dst": [
+      "gm",
+      "v"
+     ],
+     "src": [
+      "pswap",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "lf",
+      "i"
+     ],
+     "src": [
+      "gm",
+      "i"
+     ]
+    },
+    {
+     "dst": [
+      "vco",
+      "v"
+     ],
+     "src": [
+      "lf",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "div",
+      "clk"
+     ],
+     "src": [
+      "vco",
+      "clk"
+     ]
+    },
+    {
+     "dst": [
+      "div",
+      "N"
+     ],
+     "src": [
+      "dsm",
+      "N"
+     ]
+    },
+    {
+     "dst": [
+      "lms",
+      "qacc"
+     ],
+     "src": [
+      "dsm",
+      "qacc"
+     ]
+    },
+    {
+     "dst": [
+      "lms",
+      "h"
+     ],
+     "src": [
+      "div",
+      "h"
+     ]
+    },
+    {
+     "dst": [
+      "cmp",
+      "v"
+     ],
+     "src": [
+      "pswap",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "lms",
+      "e"
+     ],
+     "src": [
+      "cmp",
+      "e"
+     ]
+    }
+   ]
+  },
   "fold_se": {
    "blocks": [
     {
@@ -2398,12 +2714,39 @@
    "signals:lms.g3": "4638605dd5efee83",
    "signals:lms.gdc": "1488242e1919d00b",
    "signals:lms.gos": "5d8c29ce3b1059e6",
+   "signals:lms.h1": "dd046ccaee01de36",
+   "signals:lms.h2": "dd046ccaee01de36",
    "signals:lms.s": "87cac8020aa9b38b",
    "signals:pswap.v": "5ec3987cd749feab",
    "signals:spd.v": "925c06453441f7d2",
    "signals:vdac.e": "18aa88dd11b3bfc2",
    "signals:vdac.v": "1b91ee1a566fd4d3",
    "times:div.div": "bf947e434dfd226e",
+   "times:ref.t": "8408e5889db07aa3"
+  },
+  "fold_permode": {
+   "edges:div": "ac18cca975f4466a",
+   "signals:cmp.e": "a32aa052fe27b12d",
+   "signals:cmp.th": "6b81985d410c0699",
+   "signals:div.h": "8b3a9b1e04ff3cc2",
+   "signals:dsm.N": "5ed4055f9edbf135",
+   "signals:dsm.qacc": "f113ba9e412214a8",
+   "signals:dsm.qnext": "b009bdfbd039848b",
+   "signals:lf.v": "6a90559d9b76a6e9",
+   "signals:lms.d": "0d9b9dfca99e7c18",
+   "signals:lms.g1": "4567873956a552db",
+   "signals:lms.g2": "337ae27aaed47266",
+   "signals:lms.g3": "66b0f86608a349f0",
+   "signals:lms.gdc": "e35c82d7eda0eb05",
+   "signals:lms.gos": "7ec412543658cd3f",
+   "signals:lms.h1": "75a555f4114ef99f",
+   "signals:lms.h2": "11ee2457143a2794",
+   "signals:lms.s": "8e40c89fa2c5eb03",
+   "signals:pswap.v": "51147687259cee14",
+   "signals:spd.v": "4519176ddb6188e4",
+   "signals:vdac.e": "ce08ccdea5fda318",
+   "signals:vdac.v": "cf52fb5fb2706d95",
+   "times:div.div": "800495de72f964d6",
    "times:ref.t": "8408e5889db07aa3"
   },
   "fold_se": {
@@ -2419,6 +2762,8 @@
    "signals:lms.g3": "de6e90d463c2a8dc",
    "signals:lms.gdc": "bf01f851edbbcf58",
    "signals:lms.gos": "9c8dd561b43a1712",
+   "signals:lms.h1": "dd046ccaee01de36",
+   "signals:lms.h2": "dd046ccaee01de36",
    "signals:lms.s": "1645a809e3228b11",
    "signals:pswap.v": "88cb9c52a90291ef",
    "signals:spd.v": "45857395911162b9",

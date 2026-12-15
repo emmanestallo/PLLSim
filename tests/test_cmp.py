@@ -1,5 +1,6 @@
 """Checks of the comparator with threshold servo (blocks/cmp.py), the centred code of fold_lms (centred = 1), the
-decision after the polarity swap (fold_lms epost = 1) and the linear model with a comparator in the diagram.
+decision after the polarity swap (fold_lms epost = 1), the linear model with a comparator in the diagram and the
+per-mode terms of fold_lms (muh1, muh2, h1_0, h2_0).
 
 1. cmp static: e = pol sgn(v - vth - vos - th_0) (+1 at equality) over a grid of inputs and settings; muth = 0 keeps
    th at th_0; with muth > 0 th follows th + muth c cycle by cycle and the output th is the value used that cycle;
@@ -32,6 +33,22 @@ decision after the polarity swap (fold_lms epost = 1) and the linear model with 
    wired from pswap.v, vdac.v or fold_spd.v (folded loop), from vdac.v or slope_spd.v (unfolded vdac loop), and from
    slope_spd.v in examples/rspll_frac_slope.json; there a cmp with vth = slope_spd.vth and no servo, wired to
    lms.e, gives coefficients bit-identical to slope_spd.e.
+6. fold_lms per-mode terms:
+   a. defaults (muh1 = muh2 = 0, h1_0 = h2_0 = 0): d, s and the five coefficients bit-identical to the block before
+      the per-mode terms (commit 3ace050), for centred 0 / 1, epost 0 / 1, fhp 0 / 0.5 MHz, step sizes on, the
+      same inputs (q, h of the study's MASH 1-1 in half-period mode, random decisions); h1 = h2 = 0 throughout;
+   b. static: every step size 0, h1_0 and h2_0 set: d - d(without) = S (h1_0 b1 + h2_0 b2) at every cycle to 1e-12,
+      with b1, b2 from the block's own running moments (centred 0 and 1);
+   c. update: each cycle h_i moves by muh_i e_f ph_i, with ph_i last cycle's S b_i (fhp = 0) or S HP(b_i) (fhp > 0,
+      two first-order sections recomputed here), e_f = e (epost 0) or S e (epost 1), to 1e-18 (h_i about 1e-3);
+   d. open loop on the study's RC ramp (vdd 1.2 V, K_0 6.4 GV/s at t0 31.25 ps, kappa = 0.818; ideal edges, ramp
+      and DAC noise off, duty 0.48, DAC scaled with the averaged slope K_d, so G_D = K_d T_vco), a static time error
+      eps_0 = 5 mV / K_d on the divider edge plus a white 50 fs rms, cmp after pswap with its servo, epost = 1,
+      centred = 1, the five coefficients and the running moments of |u| warm (from a 150 k-cycle run without
+      eps_0): h1 and h2 (muh1 2^-15, muh2 2^-12, from 0, 300 k cycles, last 200 k) settle at s_i eps_0 / T_vco
+      (s_1 = -0.795, s_2 = +0.321 from the triangular |u| density; within 3 % and 10 %); with the settled
+      coefficients frozen and the noise off, the residue after the swap is at the DAC quantization (terms off:
+      printed); h1 or h2 alone from a perturbed start returns, and with the comparator inverted moves away.
 
     python3 tests/test_cmp.py             (about 2 minutes; one simulation at a time)
 """
@@ -50,10 +67,11 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pllsim import load_library, run  # noqa: E402
 from pllsim.linear import from_diagram, dsm_sequence  # noqa: E402
 from pllsim.report import analyze  # noqa: E402
-from test_fold import Checks, make, folded_diagram, open_loop_cal, TV  # noqa: E402
+from test_fold import Checks, make, folded_diagram, open_loop_cal, solve_tau, TV  # noqa: E402
 
 LIB, _ = load_library(ROOT / "blocks")
 CMP, FL = LIB["cmp"], LIB["fold_lms"]
+FL_TERMS = FL.step.__globals__["terms"]     # fold_lms.terms(b, a): the block's orthogonal terms
 NAMES = ["g1", "g2", "g3", "gos", "gdc"]
 MUS = dict(mu1=2 ** -12, mu2=2 ** -12, mu3=2 ** -8, muos=2 ** -18, mudc=2 ** -16)
 
@@ -107,8 +125,64 @@ def open_loop_noisy(n, lms, jit=156e-15, duty=0.48):
         out = L(lm, e, q[k], h[k])
         v = F(fs, 0.0, (q[k] + (duty - 0.5) * (h[k] - 0.5)) * TV + tj[k], out[1])
         _, e = V(vd, v, out[0])
-        G[k] = out[2:]
+        G[k] = out[2:7]
     return G
+
+
+# the study's RC ramp (derivation of the range-reduction study, folded single-ended): vdd 1.2 V from 0 V, slope
+# K_0 = 6.4 GV/s at t0 = 31.25 ps, so kappa = T_vco / tau = 0.818 and the slope varies by 9 % rms over |u|
+RC_T0 = 31.25e-12
+RC_TAU = solve_tau(6.4e9, RC_T0, 1.2)
+RC_KAP = TV / RC_TAU
+RC_E = 8 * (1 / (2 * RC_KAP) - (1 - math.exp(-RC_KAP / 2)) / RC_KAP ** 2)     # E[exp(-kappa a)], a triangular
+RC_KD = 6.4e9 * RC_E                                                           # averaged slope K_d (V/s)
+RC_VL = 1.2 * (1 - math.exp(-RC_T0 / RC_TAU))                                  # lock level
+
+
+def rc_slopes():
+    """Regression slopes s_1, s_2 of x(a) = exp(-kappa a) / E - 1 on the orthogonal terms b1, b2, with the
+    triangular density 8 (1/2 - a) of |u| (MASH 1-1, half-period mode)."""
+    a = (np.arange(400_000) + 0.5) / 400_000 * 0.5
+    w = 8 * (0.5 - a)
+    w /= w.sum()
+    x = np.exp(-RC_KAP * a) / RC_E - 1
+    b1 = a - w @ a
+    a2 = a * a - w @ (a * a)
+    b2 = a2 - (w @ (a2 * b1)) / (w @ (b1 * b1)) * b1
+    return (w @ (x * b1)) / (w @ (b1 * b1)), (w @ (x * b2)) / (w @ (b2 * b2))
+
+
+def open_loop_rc(n, lms, eps0, jit=0.0, flip=False, duty=0.48, mom=None):
+    """fold_lms (epost = 1, centred = 1, plain update) + fold_spd on the study's RC ramp + vdac (scaled with K_d) +
+    pswap + cmp after the swap with its servo; ideal edges with a static time error eps0 on the divider edge, plus a
+    white time error of rms jit (own generator) standing for the loop's phase error; ramp and DAC noise off. flip
+    inverts the decision given to fold_lms (not the servo's). mom = (n, m1 .. m5) starts the block's running moments
+    of |u| from those of an earlier run (a block that has been running). Returns the seven coefficients per cycle,
+    the voltage after the swap and the block's moments at the end."""
+    P = {b["id"]: b["params"] for b in folded_diagram(1)["blocks"]}
+    fs = make("fold_spd", n=n, bid="spd", r=RC_TAU / 1e-12, cs=1e-12, v0=0.0, vdd=1.2, temp=0.0, gamma=0.0, t0=RC_T0)
+    vd = make("vdac", n=n, bid="vdac", fsr=0.5, bits=10, gain=RC_KD * TV / 0.5, offset=0.1, center=0.1, a2=-2e-3,
+              vn=0.0, vth=RC_VL)
+    ps = make("pswap", n=n, bid="pswap", vref=RC_VL)
+    cm = make("cmp", n=n, bid="cmp", vth=RC_VL, muth=0.5e-6, th_0=RC_KD * eps0)
+    lp = dict(MUS, start=0, fhp=0.0, centred=1, epost=1)
+    lp.update(lms)
+    lm = make("fold_lms", n=n, bid="lms", **lp)
+    if mom is not None:
+        lm.n, lm.m1, lm.m2, lm.m3, lm.m4, lm.m5 = mom
+    q, h = dsm_sequence(LIB["dsm"], dict(LIB["dsm"].params, **P["dsm"]), n)
+    tj = np.random.default_rng(13).standard_normal(n) * jit
+    F, V, W, L = LIB["fold_spd"].step, LIB["vdac"].step, LIB["pswap"].step, FL.step
+    e, G, Y = 0, np.empty((n, 7)), np.empty(n)
+    for k in range(n):
+        for b in (fs, vd, ps, cm, lm):
+            b.sim.k = k
+        out = L(lm, -e if flip else e, q[k], h[k])
+        v = F(fs, 0.0, (q[k] + (duty - 0.5) * (h[k] - 0.5)) * TV + eps0 + tj[k], out[1])
+        Y[k] = W(ps, V(vd, v, out[0])[0], out[1])
+        e = CMP.step(cm, Y[k])[0]
+        G[k] = out[2:]
+    return G, Y, (lm.n, lm.m1, lm.m2, lm.m3, lm.m4, lm.m5)
 
 
 def main():
@@ -343,6 +417,122 @@ def main():
     ck("there: cmp (vth = slope_spd.vth, no servo) to lms.e = slope_spd.e, bit for bit",
        all(np.array_equal(ra.signals[f"lms1.{nm}"], rb.signals[f"lms1.{nm}"]) for nm in ("g1", "g2", "g3", "gdc"))
        and np.array_equal(ra.edges["divider1"], rb.edges["divider1"]))
+
+    # ---------------------------------------------------------------- 6. fold_lms per-mode terms
+    print("6. fold_lms per-mode terms")
+    import subprocess
+    import tempfile
+    from pllsim import load_block_file
+    try:
+        src = subprocess.check_output(["git", "-C", str(ROOT), "show", "3ace050:blocks/fold_lms.py"], text=True)
+    except (subprocess.CalledProcessError, OSError):
+        src = (ROOT / "blocks" / "fold_lms.py").read_text()
+        print("INFO  git not available: comparing the block with itself")
+    with tempfile.TemporaryDirectory() as tmp:
+        (Path(tmp) / "fold_lms.py").write_text(src)
+        OLD = load_block_file(Path(tmp) / "fold_lms.py")
+    n = 20_000
+    q, h = dsm_sequence(LIB["dsm"], dict(LIB["dsm"].params, **P["dsm"]), n)
+    es = np.random.default_rng(4).choice((-1, 1), n)
+    same, combos = True, 0
+    for centred in (0, 1):
+        for epost in (0, 1):
+            for fhp in (0.0, 0.5e6):
+                p = dict(g0, **MUS, centred=centred, epost=epost, fhp=fhp)
+                bo = SimpleNamespace(**dict(OLD.params, **p), id="x", sim=SimpleNamespace(n=n, k=0, seed=1, fref=200e6))
+                OLD.reset(bo)
+                bn = make("fold_lms", n=n, **p)
+                for k in range(n):
+                    bo.sim.k = bn.sim.k = k
+                    o_old = OLD.step(bo, int(es[k]), q[k], h[k])
+                    o_new = FL.step(bn, int(es[k]), q[k], h[k])
+                    same &= o_new[:7] == o_old and o_new[7:] == (0.0, 0.0)
+                combos += 1
+    ck("a. defaults: d, s, five coefficients bit-identical to the block at 3ace050; h1 = h2 = 0", same,
+       f"{combos} option sets x {n} cycles")
+    h10, h20 = -3e-3, 1.5e-3
+    worst = 0.0
+    for centred in (0, 1):
+        p = dict(g0, mu1=0.0, mu2=0.0, mu3=0.0, muos=0.0, mudc=0.0, centred=centred)
+        b0, b1 = make("fold_lms", n=n, **p), make("fold_lms", n=n, **dict(p, h1_0=h10, h2_0=h20))
+        for k in range(n):
+            b0.sim.k = b1.sim.k = k
+            o0, o1 = FL.step(b0, int(es[k]), q[k], h[k]), FL.step(b1, int(es[k]), q[k], h[k])
+            t1, t2, _ = FL_TERMS(b1, abs(q[k] + g0["gdc_0"] * (h[k] - 0.5)))
+            worst = max(worst, abs(o1[0] - o0[0] - o1[1] * (h10 * t1 + h20 * t2)))
+            if o1[7:] != (h10, h20):
+                worst = math.inf
+    ck("b. step sizes 0: d - d(without) = S (h1_0 b1 + h2_0 b2) to 1e-12 (centred 0 and 1)", worst < 1e-12,
+       f"max deviation {worst:.1e}")
+    worst, nchk = 0.0, 0
+    for epost in (0, 1):
+        for fhp in (0.0, 0.5e6):
+            b = make("fold_lms", n=n, **dict(g0, **MUS, muh1=2 ** -10, muh2=2 ** -8, h1_0=h10, h2_0=h20,
+                                             epost=epost, fhp=fhp, start=100))
+            c = 1.0 / (1.0 + 2 * math.pi * fhp / 200e6)
+            hx, hy = np.zeros((2, 2)), np.zeros((2, 2))          # my own high-pass state, per regressor
+            ph, sp, hp = np.zeros(2), 1, np.array([h10, h20])
+            for k in range(n):
+                b.sim.k = k
+                o = FL.step(b, int(es[k]), q[k], h[k])
+                if k > 100:
+                    ef = es[k] * (sp if epost else 1)
+                    hp = hp + np.array([2 ** -10, 2 ** -8]) * ef * ph
+                worst = max(worst, abs(o[7] - hp[0]), abs(o[8] - hp[1]))
+                hp = np.array(o[7:])                             # no drift: compare one step at a time
+                s = o[1]
+                tb = FL_TERMS(b, abs(q[k] + b.gdc * (h[k] - 0.5)))[:2]
+                for i in (0, 1):
+                    x = tb[i]
+                    if fhp > 0:
+                        for j in (0, 1):
+                            y = c * (hy[i, j] + x - hx[i, j])
+                            hx[i, j], hy[i, j] = x, y
+                            x = y
+                    ph[i] = s * x
+                sp = s
+                nchk += 1
+    ck("c. h_i += muh_i e_f ph_i, ph_i = S b_i or S HP(b_i) (epost 0 / 1, fhp 0 / 0.5 MHz)", worst < 1e-18,
+       f"max deviation {worst:.1e} over {nchk} cycles")
+
+    s1, s2 = rc_slopes()
+    eps0 = 5e-3 / RC_KD
+    hn = np.array([s1, s2]) * eps0 / TV
+    lsb = 0.5 / 1024
+    print(f"INFO  RC ramp: tau {RC_TAU * 1e12:.2f} ps, kappa {RC_KAP:.4f}, K_d {RC_KD / 1e9:.4f} GV/s; s_1 {s1:+.4f}, "
+          f"s_2 {s2:+.4f}; eps_0 = 5 mV / K_d = {eps0 * 1e15:.1f} fs; nominal h1 {hn[0]:+.4e}, h2 {hn[1]:+.4e}")
+    G, _, mom = open_loop_rc(150_000, dict(g1_0=1.0, g2_0=-0.4, g3_0=0.1, gos_0=1 / 6), 0.0)
+    warm = {f"{nm}_0": float(x) for nm, x in zip(NAMES, G[-30_000:, :5].mean(axis=0))}
+    # every later run continues the warm-up's running moments of |u| (mom): in a fresh block the per-mode update
+    # first runs off while the moments settle (h1 to about -7.8e-3 with adaptation from 5 k cycles, back after some
+    # 100 k cycles). A white time error of 50 fs rms (the loop's phase error, about 0.3 mV at the comparator) keeps
+    # the sign-error update off the DAC's deterministic truncation pattern.
+    JIT, W = 50e-15, 200_000
+    G1, _, _ = open_loop_rc(300_000, dict(warm, muh1=2 ** -15, muh2=2 ** -12), eps0, jit=JIT, mom=mom)
+    hs = G1[-W:, 5:].mean(axis=0)
+    ck("d. open loop, eps_0 = 5 mV / K_d, 50 fs white: h1, h2 settle at s_i eps_0 / T_vco (3 %, 10 %)",
+       abs(hs[0] / hn[0] - 1) < 0.03 and abs(hs[1] / hn[1] - 1) < 0.10,
+       f"h1 {hs[0]:+.4e} ({hs[0] / hn[0] - 1:+.1%}), h2 {hs[1]:+.4e} ({hs[1] / hn[1] - 1:+.1%}); window std "
+       f"{G1[-W:, 5].std():.1e}, {G1[-W:, 6].std():.1e}")
+    # residue: the settled coefficients frozen, noise off, per-mode terms off and on
+    gset = {f"{nm}_0": float(x) for nm, x in zip(NAMES, G1[-W:, :5].mean(axis=0))}
+    frozen = {k: 0.0 for k in MUS}
+    _, Y0, _ = open_loop_rc(30_000, dict(gset, **frozen), eps0, mom=mom)
+    _, Y1, _ = open_loop_rc(30_000, dict(gset, **frozen, h1_0=float(hs[0]), h2_0=float(hs[1])), eps0, mom=mom)
+    r0, r1 = Y0.std(), Y1.std()
+    ck("d. residue after the swap (noise off, frozen): down to the DAC quantization with the terms on",
+       r1 < 1.2 * lsb / math.sqrt(12) and r0 > 2 * r1,
+       f"terms off {r0 * 1e3:.4f} mV, on {r1 * 1e3:.4f} mV, LSB/sqrt(12) {lsb / math.sqrt(12) * 1e3:.4f} mV")
+    hset = dict(gset, h1_0=float(hs[0]), h2_0=float(hs[1]))
+    for i, (nm, mu, pert, tol, nn) in enumerate((("h1", "muh1", 2e-3, 2e-4, 30_000),
+                                                 ("h2", "muh2", 1e-3, 3e-4, 80_000))):
+        st = dict(hset, **frozen, **{mu: (2 ** -15 if nm == "h1" else 2 ** -12)})
+        st[f"{nm}_0"] = float(hs[i]) + pert
+        Ga, _, _ = open_loop_rc(nn, st, eps0, jit=JIT, mom=mom)
+        Gb, _, _ = open_loop_rc(15_000, st, eps0, jit=JIT, flip=True, mom=mom)
+        end, endf = Ga[-10_000:, 5 + i].mean(), Gb[-1, 5 + i]
+        ck(f"d. {nm} alone from {pert:+.0e} off: back within {tol:.0e}; inverted comparator moves it away",
+           abs(end - hs[i]) < tol and abs(endf - hs[i]) > pert, f"end {end:+.4e} vs {hs[i]:+.4e}; inverted {endf:+.4e}")
 
     print(f"{ck.n} checks: " + ("all passed" if ck.ok else "FAILURES"))
     return 0 if ck.ok else 1
