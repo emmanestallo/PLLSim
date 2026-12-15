@@ -59,8 +59,19 @@ per-mode terms of fold_lms (muh1, muh2, h1_0, h2_0).
       so h2 wanders slowly: 100 k-cycle batch means scatter by about 5 %). With the settled coefficients frozen and
       the noise off, the residue after the swap returns to the level without mismatch (within 5 %); with the
       per-mode terms off it is larger, sqrt(r_off^2 - r_0^2) equal to the rms of that error (within 10 %).
+7. fold_lms per-mode terms in closed loop: the folded loop of tests/test_fold.py on the RC ramp of 6d (DAC scaled with
+   K_d, gm scaled to keep the loop gain, ramp noise on, current source off), cmp after pswap with its servo, epost = 1,
+   centred = 0, fhp 0.5 MHz, the five coefficients warm (open-loop bench of 6d), adaptation from cycle 50 k,
+   500 k cycles, the last 125 k analysed, seed 1; three runs: no offset; gm zero 2 mV above the swap centre with the
+   per-mode terms off; the same with them on (muh1 2^-14, muh2 2^-13, from 0).
+   a. terms off: a line at 2 alpha f_ref = 799.6 kHz (alpha = 0.002, the first accumulator's sawtooth in half mode)
+      over -65 dBc (measured -59.7 dBc) and jitter at least 3 fs above the run without offset (72.0 against 65.9 fs);
+   b. terms on: no line there, jitter within 1.5 fs of the run without offset (65.9 fs, +0.04 fs);
+   c. terms on: h1, averaged over the last 200 k cycles, within 10 % of s_1 V_g / G_D (G_D = K_d T_vco; measured
+      -0.8 %; its 50 k-cycle batch means scatter by about 5 %); h2 is printed (its step size is kept small for the
+      jitter, so it wanders by tens of percent over this run).
 
-    python3 tests/test_cmp.py             (about 2 minutes; one simulation at a time)
+    python3 tests/test_cmp.py             (about 2.5 minutes; one simulation at a time)
 """
 import copy
 import json
@@ -77,7 +88,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pllsim import load_library, run  # noqa: E402
 from pllsim.linear import from_diagram, dsm_sequence  # noqa: E402
 from pllsim.report import analyze  # noqa: E402
-from test_fold import Checks, make, folded_diagram, open_loop_cal, solve_tau, TV  # noqa: E402
+from test_fold import Checks, make, folded_diagram, open_loop_cal, solve_tau, TV, FREF  # noqa: E402
 
 LIB, _ = load_library(ROOT / "blocks")
 CMP, FL = LIB["cmp"], LIB["fold_lms"]
@@ -435,10 +446,14 @@ def main():
     import tempfile
     from pllsim import load_block_file
     try:
-        src = subprocess.check_output(["git", "-C", str(ROOT), "show", "3ace050:blocks/fold_lms.py"], text=True)
+        src = subprocess.check_output(["git", "-C", str(ROOT), "show", "3ace050:blocks/fold_lms.py"], text=True,
+                                      stderr=subprocess.DEVNULL)
+        nold = 7                                   # the block at 3ace050: d, s and five coefficients
     except (subprocess.CalledProcessError, OSError):
         src = (ROOT / "blocks" / "fold_lms.py").read_text()
-        print("INFO  git not available: comparing the block with itself")
+        nold = 9                                   # the present block: also h1, h2
+        print("INFO  git or commit 3ace050 not available: comparing the block with itself (its first seven outputs; "
+              "h1 = h2 = 0)")
     with tempfile.TemporaryDirectory() as tmp:
         (Path(tmp) / "fold_lms.py").write_text(src)
         OLD = load_block_file(Path(tmp) / "fold_lms.py")
@@ -457,7 +472,7 @@ def main():
                     bo.sim.k = bn.sim.k = k
                     o_old = OLD.step(bo, int(es[k]), q[k], h[k])
                     o_new = FL.step(bn, int(es[k]), q[k], h[k])
-                    same &= o_new[:7] == o_old and o_new[7:] == (0.0, 0.0)
+                    same &= len(o_old) == nold and o_new[:7] == o_old[:7] and o_new[7:] == (0.0, 0.0)
                 combos += 1
     ck("a. defaults: d, s, five coefficients bit-identical to the block at 3ace050; h1 = h2 = 0", same,
        f"{combos} option sets x {n} cycles")
@@ -576,6 +591,48 @@ def main():
        r1 < 1.05 * rb and abs(xs / pred - 1) < 0.10,
        f"no mismatch {rb * 1e3:.4f} mV, kmode on {r1 * 1e3:.4f} mV, off {r0 * 1e3:.4f} mV: excess "
        f"{xs * 1e3:.4f} vs {pred * 1e3:.4f} mV")
+
+    # ---------------------------------------------------------------- 7. per-mode terms in closed loop
+    print("7. fold_lms per-mode terms in closed loop (RC ramp, cmp after the swap, gm zero 2 mV above the swap centre)")
+    VG, CYC = 2e-3, 500_000
+    G, _, _ = open_loop_rc(150_000, dict(g1_0=1.0, g2_0=-0.4, g3_0=0.1, gos_0=0.0, centred=0), 0.0)
+    warm0 = {f"{nm}_0": float(x) for nm, x in zip(NAMES, G[-30_000:, :5].mean(axis=0))}
+    h1n = s1 * VG / (RC_KD * TV)                          # nominal h1 = s_1 V_g / G_D, G_D = K_d T_vco
+    fsp = round(2 * 0.002 * 65536) / 65536 * FREF       # 2 alpha f_ref (half mode: the word of 2 frac), 799.6 kHz
+
+    def rc_loop(voff, permode):
+        lms = dict(warm0, epost=1, start=50_000, fhp=0.5e6)
+        if permode:
+            lms.update(muh1=2 ** -14, muh2=2 ** -13)
+        dd = folded_diagram(1, cycles=CYC, lms=lms)
+        blk(dd, "spd")["params"] = dict(r=RC_TAU / 1e-12, cs=1e-12, v0=0.0, vdd=1.2, temp=300.0, gamma=0.0,
+                                        veff=0.2, t0=RC_T0)
+        blk(dd, "vdac")["params"].update(gain=RC_KD * TV / 0.5, vth=RC_VL)
+        blk(dd, "pswap")["params"]["vref"] = RC_VL
+        blk(dd, "gm")["params"].update(vref=RC_VL + voff, gm=64.286e-6 * 6.4e9 / RC_KD)   # same loop gain
+        return with_cmp(dd, "pswap.v", vth=RC_VL, muth=0.5e-6)
+
+    cl = {}
+    for tag, voff, pm in (("none", 0.0, False), ("off", VG, False), ("on", VG, True)):
+        dd = rc_loop(voff, pm)
+        r = run(dd, LIB)
+        rep = analyze(r, dd, LIB, contrib=False, linear=False)
+        line = [s for s in rep["spurs"] if abs(s[0] - fsp) < 10e3]
+        cl[tag] = dict(jit=rep["jit"], line=line[0] if line else None, h1=float(r.signals["lms.h1"][-200_000:].mean()),
+                       h2=float(r.signals["lms.h2"][-200_000:].mean()))
+        del r
+        print(f"INFO  {tag}: jitter {cl[tag]['jit'] * 1e15:.2f} fs, line at 2 alpha f_ref "
+              f"{spur_txt(cl[tag]['line'])}, h1 {cl[tag]['h1']:+.4e}, h2 {cl[tag]['h2']:+.4e} (last 200 k)")
+    j0 = cl["none"]["jit"]
+    ck("off: a line at 2 alpha f_ref over -65 dBc, jitter at least 3 fs above the run without offset",
+       cl["off"]["line"] is not None and cl["off"]["line"][1] > -65 and cl["off"]["jit"] > j0 + 3e-15,
+       f"{spur_txt(cl['off']['line'])}, {cl['off']['jit'] * 1e15:.2f} vs {j0 * 1e15:.2f} fs")
+    ck("on: no line at 2 alpha f_ref, jitter within 1.5 fs of the run without offset",
+       cl["on"]["line"] is None and abs(cl["on"]["jit"] - j0) < 1.5e-15,
+       f"{spur_txt(cl['on']['line'])}, {cl['on']['jit'] * 1e15:.2f} vs {j0 * 1e15:.2f} fs")
+    ck("on: h1 (mean of the last 200 k cycles) within 10 % of s_1 V_g / G_D", abs(cl["on"]["h1"] / h1n - 1) < 0.10,
+       f"{cl['on']['h1']:+.4e} vs {h1n:+.4e} ({cl['on']['h1'] / h1n - 1:+.1%}); h2 {cl['on']['h2']:+.4e} "
+       f"(nominal {s2 * VG / (RC_KD * TV):+.4e}, not checked)")
 
     print(f"{ck.n} checks: " + ("all passed" if ck.ok else "FAILURES"))
     return 0 if ck.ok else 1

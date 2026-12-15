@@ -331,6 +331,19 @@ def dsm_sequence(dsm_type, q, n=1 << 16):
     return _DSM_CACHE[key]
 
 
+def dsm_mean_ratio(q):
+    """Mean division ratio N_bar of a dsm block with parameters q, with the fraction as the DSM rounds it to its
+    bits-bit word (blocks/dsm.py): n_int + round(frac 2^bits) / 2^bits; in half mode the word is taken from 2 frac,
+    so N_bar = (2 n_int + floor(2 frac) + round(frac(2 frac) 2^bits) / 2^bits) / 2; order 0: n_int."""
+    M = 2 ** int(q["bits"])
+    if int(q["order"]) == 0:
+        return float(q["n_int"])
+    if q.get("half"):
+        two = 2 * q["frac"]
+        return (2 * int(q["n_int"]) + math.floor(two) + round((two - math.floor(two)) * M) / M) / 2
+    return q["n_int"] + round(q["frac"] * M) / M
+
+
 def fold_on_times(blocks, P, wired, lib, pd_id, T_vco, vref):
     """On-times (s) of a fold_spd block over the |u| distribution: t0 + |u| T_vco, u = q - qc + gdc_0 (h - 1/2)
     from the dsm that drives the fold_lms wired to its s input. With s unconnected the block is an ordinary slope
@@ -415,6 +428,9 @@ def from_diagram(diagram, lib):
     The sign-folded sampler (fold_spd + vdac + pswap + fold_lms) is a reference-sampling PD whose slope is summed
     over its sides and averaged over the |u| distribution of the DSM (fold_lock, fold_on_times); the polarity swap
     makes the loop see that slope with one sign in both modes, so it is a plain gain here.
+    Reference sampling runs at f_vco = N_bar fref, with N_bar the mean ratio of the dsm on lf_vco.N or divider.N
+    (dsm_mean_ratio; for lf_vco the plain form, also in half mode); without a dsm, the N input's default.
+    Sub-sampling: N = round(f0 / fref).
     """
     from .engine import block_params
     blocks = {b["id"]: b for b in diagram["blocks"]}
@@ -463,7 +479,10 @@ def from_diagram(diagram, lib):
         pins = [(pd_id, "ref"), (pd_id, "div")]
         div = one("divider")
         src = wired.get((div, "N"))
-        N = P[src[0]]["n_int"] if src and blocks[src[0]]["type"] == "dsm" else 43
+        if src and blocks[src[0]]["type"] == "dsm":             # mean ratio, fraction as the DSM rounds it
+            N = dsm_mean_ratio(P[src[0]])
+        else:
+            N = next(p.default for p in lib["divider"].inputs if p.name == "N")
         lf = {k: lfp[k] for k in ("r", "c1", "c2")}
         tau, kvco, jit = lfp["duty"] * T, vco["kvco"], vco["jitter"]
     on = None
@@ -472,15 +491,7 @@ def from_diagram(diagram, lib):
         dsrc = next((wired.get((c, "N")) for c in ([core] if core else by_type.get("divider", []))
                      if wired.get((c, "N"))), None)
         if dsrc and blocks[dsrc[0]]["type"] == "dsm":      # mean ratio as the DSM rounds it (half mode: 2 N_bar)
-            q = P[dsrc[0]]
-            M = 2 ** int(q["bits"])
-            if int(q["order"]) == 0:
-                nbar = float(q["n_int"])
-            elif q.get("half"):
-                two = 2 * q["frac"]
-                nbar = (2 * int(q["n_int"]) + math.floor(two) + round((two - math.floor(two)) * M) / M) / 2
-            else:
-                nbar = q["n_int"] + round(q["frac"] * M) / M
+            nbar = dsm_mean_ratio(P[dsrc[0]])
         on = fold_on_times(blocks, P, wired, lib, pd_id, 1 / (nbar * fref), gm.get("vref", 0.0))
     amp, cs, temp, pd_noise, lam = pd_model(ptype, pd, fref, gm.get("vref", 0.0), on)
     vn2 = sum(float(P[v].get("vn", 0.0)) ** 2 for v in by_type.get("vdac", []))

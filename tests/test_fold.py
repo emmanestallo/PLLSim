@@ -394,7 +394,7 @@ def main():
         q, h = dsm_sequence(LIB["dsm"], dict(LIB["dsm"].params, **P["dsm"]))
         Lk = fold_lock(dict(LIB["fold_spd"].params, **P["spd"], res=None, rst=None, isrc=None),
                        31.25e-12 + np.abs(q) * TV)
-        kpd = Lk["K"] / (2 * math.pi * FREF) / 40
+        kpd = Lk["K"] / (2 * math.pi * FREF) / NBAR       # per rad of VCO phase at f_vco = N_bar fref
         ck(f"from_diagram: PD slope = sides x E[K(t0 + |u| T)] (sides {sides})", abs(m.kpd / kpd - 1) < 1e-9,
            f"{Lk['K'] / 1e9:.4f} GV/s (K0 {Lk['K0'] / 1e9:.4f})")
         src = set(m.contributions(np.array([1e5])))

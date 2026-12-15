@@ -142,7 +142,7 @@ With every random source off, the time error between the DTC output and the divi
 
 ![Loop gain, phase and noise transfer from pllsim/linear.py for rspll_frac](guide/linear_model.png)
 
-`pllsim/linear.py` builds the sampled-data model from the diagram: G(f) = kpd·gm·Z(f)·KVCO/(jf) with kpd = amp/N V per rad of VCO phase, L(f) = Σₙ G(f + n·fref), H = G/(1+L). Reference and sampler noise reach the output through |H|², the VCO through |1−H|² plus folded images. At the spur offset |H| = +0.36 dB, so an in-band spur passes the loop at full strength; out of band the loop attenuates it (README, *Fractional spurs*, with a 1.4 MHz loop: 28.5 dB at 15 MHz). The step response of the timestamp model agrees with 1/(1+L(z)) to 2e-6 of the step (`tests/test_step.py`).
+`pllsim/linear.py` builds the sampled-data model from the diagram: G(f) = kpd·gm·Z(f)·KVCO/(jf) with kpd = amp/N V per rad of VCO phase (N the mean ratio N̄ of the `dsm`, fraction included, so f_vco = N̄·fref), L(f) = Σₙ G(f + n·fref), H = G/(1+L). Reference and sampler noise reach the output through |H|², the VCO through |1−H|² plus folded images. At the spur offset |H| = +0.36 dB, so an in-band spur passes the loop at full strength; out of band the loop attenuates it (README, *Fractional spurs*, with a 1.4 MHz loop: 28.5 dB at 15 MHz). The step response of the timestamp model agrees with 1/(1+L(z)) to 2e-6 of the step (`tests/test_step.py`).
 
 ## 5. The slope sampling PD
 
@@ -366,7 +366,7 @@ Also in the folder, not used here: Fast Phase-Error Correction (2017), FLL-Less 
 python3 tests/test_slope_spd.py            # ~1 min: closed forms, Euler-Maruyama noise of the RC circuit, current-source term, paper equations, linear model, 4 step responses
 python3 tests/test_vdac.py                 # seconds: vdac cancellation of an ideal ramp, LSB, noise, INL, comparator, dither, linear model
 python3 tests/test_fold.py                 # ~6 min: sign-folded sampler, polarity swap, folded LMS (open and closed loop), vdac comp, lms dcpre and dcc, linear model
-python3 tests/test_cmp.py                  # ~1.5 min: cmp (static, noise, threshold servo), fold_lms centred and epost with cmp after pswap (open and closed loop, offset cases), linear model with cmp, fold_lms per-mode terms (defaults, static, update, open loop on an RC ramp with a gm offset)
+python3 tests/test_cmp.py                  # ~2.5 min: cmp (static, noise, threshold servo), fold_lms centred and epost with cmp after pswap (open and closed loop, offset cases), linear model with cmp, fold_lms per-mode terms (defaults, static, update, open loop on an RC ramp with a gm offset or fold_spd kmode, closed loop with a gm offset)
 python3 tests/test_spurs.py                # ~1 min: spur finder on synthetic tones (one tone one entry, two separate lines two)
 python3 tests/slope_crosscheck.py          # ~5 min: slope PD timestamp vs sampled-data model, 5 sources x 2 loops (1 pF + 0.17 pF hold, 200/200 fF)
 python3 validation/f13_slope_papers.py     # ~1 min: slope PD in Mercandelli 2022, Wu 2019 and Yang 2025 loops (§5.8)

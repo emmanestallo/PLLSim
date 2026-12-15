@@ -192,6 +192,7 @@ The conventions are those of PLLDesigner: phases are in rad of VCO phase, L(f) =
 
 - **Pulse shape:** the gm pulse enters with its own shape, D·e^(−jπfτ)·sinc(fτ), where D = τ/T, starting at the sampling instant. A full-period hold scaled by D is a different loop: it places the charge T/2 after the sample on average instead of τ/2. At fc/fref = 0.1 with τ = T/10 it reads 45.9° of phase margin where a pulse that starts at the sample (and the timestamp model) gives 55.9°. If the real pulser fires later in the hold phase, model that delay instead.
 - **Building it:** `from_diagram(diagram, lib)` builds the model from a PLLSim diagram (`lf_vco` + `sspd`/`spd` + `gm`, or the older `spd` + `loop_filter` + `vco`), with the `dtc` blocks on the sampled edges.
+- **Oscillator frequency:** in reference sampling the model runs at f_vco = N̄·fref, with N̄ the mean ratio of the `dsm` that drives `lf_vco.N` or `divider.N`, its fraction rounded as the DSM rounds it (n_int + round(frac·2^bits)/2^bits; with the older blocks in half mode the word of 2·frac). f_vco sets the oscillator's level f_vco³·σ², the PD gain per rad (kpd = amp/N̄, for a slope PD K/(2π·f_vco)) and the conversion to seconds. Before 2026-12-15 the older blocks took n_int alone: at N̄ = 40.3 the oscillator term read 0.7 % low and the crossover 0.7 % high. Sub-sampling uses round(f0/fref).
 - **Methods:**
   - `contributions(f, "sd" | "ct")`: L(f) per source, sampled-data or continuous-time.
   - `sampled_contributions(f)`: the VCO phase sampled at kT.
@@ -377,7 +378,7 @@ A slope sampler that cancels the ΔΣ error after the sampler (`vdac`) must cove
 
 ```bash
 python3 tests/test_fold.py                 # fold_spd, pswap, fold_lms open and closed loop, vdac comp, lms dcpre and dcc, linear model (~6 min)
-python3 tests/test_cmp.py                  # cmp, fold_lms centred, epost and per-mode terms (gm offset, fold_spd kmode), linear model with cmp (~1.5 min)
+python3 tests/test_cmp.py                  # cmp, fold_lms centred, epost and per-mode terms (gm offset, fold_spd kmode; open and closed loop), linear model with cmp (~2.5 min)
 ```
 
 ## DTC range reduction, duty cycle and the extended LMS
