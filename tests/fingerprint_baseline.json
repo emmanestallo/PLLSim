@@ -651,6 +651,604 @@
     }
    ]
   },
+  "fold_options": {
+   "blocks": [
+    {
+     "id": "ref",
+     "params": {
+      "pn_dbc": -158
+     },
+     "type": "reference",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "spd",
+     "params": {
+      "cs": 1e-12,
+      "gamma": 1.0,
+      "r": 733.6999446852609,
+      "sides": 2,
+      "t0": 3.125e-11,
+      "temp": 300.0,
+      "v0": 0.1,
+      "vdd": 5.0,
+      "veff": 0.2
+     },
+     "type": "fold_spd",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "vdac",
+     "params": {
+      "a2": -0.002,
+      "bits": 10,
+      "center": 0.1,
+      "comp": 1,
+      "fsr": 1.0,
+      "gain": 1.5999200479407196,
+      "offset": 0.1,
+      "vn": 0.0001414213562373095,
+      "vth": 0.5086407080286606
+     },
+     "type": "vdac",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "pswap",
+     "params": {
+      "vos_post": 0.001,
+      "vref": 0.5086407080286606
+     },
+     "type": "pswap",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "gm",
+     "params": {
+      "gm": 3.2143e-05,
+      "imax": 0.001,
+      "vref": 0.5086407080286606
+     },
+     "type": "gm",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "dsm",
+     "params": {
+      "bits": 16,
+      "frac": 0.002,
+      "half": 1,
+      "n_int": 40,
+      "order": 2
+     },
+     "type": "dsm",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "div",
+     "params": {},
+     "type": "divider",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "vco",
+     "params": {
+      "duty": 0.48,
+      "f0": 8000399780.2734375,
+      "jitter": 2.485e-15,
+      "kvco": 100000000.0,
+      "v0": 0.5
+     },
+     "type": "vco",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "lf",
+     "params": {
+      "c1": 2e-10,
+      "c2": 1.4e-11,
+      "r": 2000.0,
+      "steps": 8,
+      "v0": 0.5
+     },
+     "type": "loop_filter",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "lms",
+     "params": {
+      "centred": 1,
+      "epost": 1,
+      "fhp": 500000.0,
+      "gos_0": 0.16666666666666666,
+      "mu1": 0.000244140625,
+      "mu2": 0.000244140625,
+      "mu3": 0.00390625,
+      "mudc": 1.52587890625e-05,
+      "muos": 3.814697265625e-06,
+      "start": 5000
+     },
+     "type": "fold_lms",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "cmp",
+     "params": {
+      "muth": 5e-07,
+      "vn": 0.0002,
+      "vos": 0.002,
+      "vth": 0.5086407080286606
+     },
+     "type": "cmp",
+     "x": 0,
+     "y": 0
+    }
+   ],
+   "sim": {
+    "cycles": 30000,
+    "fref": 200000000.0,
+    "pn_cycles": 7500,
+    "seed": 1
+   },
+   "wires": [
+    {
+     "dst": [
+      "spd",
+      "ref"
+     ],
+     "src": [
+      "ref",
+      "t"
+     ]
+    },
+    {
+     "dst": [
+      "spd",
+      "div"
+     ],
+     "src": [
+      "div",
+      "div"
+     ]
+    },
+    {
+     "dst": [
+      "spd",
+      "s"
+     ],
+     "src": [
+      "lms",
+      "s"
+     ]
+    },
+    {
+     "dst": [
+      "vdac",
+      "v"
+     ],
+     "src": [
+      "spd",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "vdac",
+      "code"
+     ],
+     "src": [
+      "lms",
+      "d"
+     ]
+    },
+    {
+     "dst": [
+      "pswap",
+      "v"
+     ],
+     "src": [
+      "vdac",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "pswap",
+      "s"
+     ],
+     "src": [
+      "lms",
+      "s"
+     ]
+    },
+    {
+     "dst": [
+      "gm",
+      "v"
+     ],
+     "src": [
+      "pswap",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "lf",
+      "i"
+     ],
+     "src": [
+      "gm",
+      "i"
+     ]
+    },
+    {
+     "dst": [
+      "vco",
+      "v"
+     ],
+     "src": [
+      "lf",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "div",
+      "clk"
+     ],
+     "src": [
+      "vco",
+      "clk"
+     ]
+    },
+    {
+     "dst": [
+      "div",
+      "N"
+     ],
+     "src": [
+      "dsm",
+      "N"
+     ]
+    },
+    {
+     "dst": [
+      "lms",
+      "qacc"
+     ],
+     "src": [
+      "dsm",
+      "qacc"
+     ]
+    },
+    {
+     "dst": [
+      "lms",
+      "h"
+     ],
+     "src": [
+      "div",
+      "h"
+     ]
+    },
+    {
+     "dst": [
+      "cmp",
+      "v"
+     ],
+     "src": [
+      "pswap",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "lms",
+      "e"
+     ],
+     "src": [
+      "cmp",
+      "e"
+     ]
+    }
+   ]
+  },
+  "fold_se": {
+   "blocks": [
+    {
+     "id": "ref",
+     "params": {
+      "pn_dbc": -158
+     },
+     "type": "reference",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "spd",
+     "params": {
+      "cs": 1e-12,
+      "gamma": 1.0,
+      "r": 733.6999446852609,
+      "sides": 1,
+      "t0": 3.125e-11,
+      "temp": 300.0,
+      "v0": 0.1,
+      "vdd": 5.0,
+      "veff": 0.2
+     },
+     "type": "fold_spd",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "vdac",
+     "params": {
+      "a2": -0.002,
+      "bits": 10,
+      "center": 0.1,
+      "comp": 0,
+      "fsr": 0.5,
+      "gain": 1.5999200479407196,
+      "offset": 0.1,
+      "vn": 0.0001,
+      "vth": 0.30432035401433033
+     },
+     "type": "vdac",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "pswap",
+     "params": {
+      "vref": 0.30432035401433033
+     },
+     "type": "pswap",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "gm",
+     "params": {
+      "gm": 6.4286e-05,
+      "imax": 0.001,
+      "vref": 0.30432035401433033
+     },
+     "type": "gm",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "dsm",
+     "params": {
+      "bits": 16,
+      "frac": 0.002,
+      "half": 1,
+      "n_int": 40,
+      "order": 2
+     },
+     "type": "dsm",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "div",
+     "params": {},
+     "type": "divider",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "vco",
+     "params": {
+      "duty": 0.48,
+      "f0": 8000399780.2734375,
+      "jitter": 2.485e-15,
+      "kvco": 100000000.0,
+      "v0": 0.5
+     },
+     "type": "vco",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "lf",
+     "params": {
+      "c1": 2e-10,
+      "c2": 1.4e-11,
+      "r": 2000.0,
+      "steps": 8,
+      "v0": 0.5
+     },
+     "type": "loop_filter",
+     "x": 0,
+     "y": 0
+    },
+    {
+     "id": "lms",
+     "params": {
+      "fhp": 500000.0,
+      "mu1": 0.000244140625,
+      "mu2": 0.000244140625,
+      "mu3": 0.00390625,
+      "mudc": 1.52587890625e-05,
+      "muos": 3.814697265625e-06,
+      "start": 20000
+     },
+     "type": "fold_lms",
+     "x": 0,
+     "y": 0
+    }
+   ],
+   "sim": {
+    "cycles": 30000,
+    "fref": 200000000.0,
+    "pn_cycles": 7500,
+    "seed": 1
+   },
+   "wires": [
+    {
+     "dst": [
+      "spd",
+      "ref"
+     ],
+     "src": [
+      "ref",
+      "t"
+     ]
+    },
+    {
+     "dst": [
+      "spd",
+      "div"
+     ],
+     "src": [
+      "div",
+      "div"
+     ]
+    },
+    {
+     "dst": [
+      "spd",
+      "s"
+     ],
+     "src": [
+      "lms",
+      "s"
+     ]
+    },
+    {
+     "dst": [
+      "vdac",
+      "v"
+     ],
+     "src": [
+      "spd",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "vdac",
+      "code"
+     ],
+     "src": [
+      "lms",
+      "d"
+     ]
+    },
+    {
+     "dst": [
+      "pswap",
+      "v"
+     ],
+     "src": [
+      "vdac",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "pswap",
+      "s"
+     ],
+     "src": [
+      "lms",
+      "s"
+     ]
+    },
+    {
+     "dst": [
+      "gm",
+      "v"
+     ],
+     "src": [
+      "pswap",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "lf",
+      "i"
+     ],
+     "src": [
+      "gm",
+      "i"
+     ]
+    },
+    {
+     "dst": [
+      "vco",
+      "v"
+     ],
+     "src": [
+      "lf",
+      "v"
+     ]
+    },
+    {
+     "dst": [
+      "div",
+      "clk"
+     ],
+     "src": [
+      "vco",
+      "clk"
+     ]
+    },
+    {
+     "dst": [
+      "div",
+      "N"
+     ],
+     "src": [
+      "dsm",
+      "N"
+     ]
+    },
+    {
+     "dst": [
+      "lms",
+      "e"
+     ],
+     "src": [
+      "vdac",
+      "e"
+     ]
+    },
+    {
+     "dst": [
+      "lms",
+      "qacc"
+     ],
+     "src": [
+      "dsm",
+      "qacc"
+     ]
+    },
+    {
+     "dst": [
+      "lms",
+      "h"
+     ],
+     "src": [
+      "div",
+      "h"
+     ]
+    }
+   ]
+  },
   "lfvco_half_r3c3": {
    "blocks": [
     {
@@ -1784,6 +2382,50 @@
    "times:dtc_div.t_d": "7f0e838217d8252c",
    "times:dtc_ref.t_d": "e2bfa03ab05c5729",
    "times:ref.t": "6c256aa2bd026acc"
+  },
+  "fold_options": {
+   "edges:div": "adc874f806615002",
+   "signals:cmp.e": "0bcb5630f916a6de",
+   "signals:cmp.th": "0d248a4f65863a1f",
+   "signals:div.h": "8b3a9b1e04ff3cc2",
+   "signals:dsm.N": "5ed4055f9edbf135",
+   "signals:dsm.qacc": "f113ba9e412214a8",
+   "signals:dsm.qnext": "b009bdfbd039848b",
+   "signals:lf.v": "da0b94a5ac53e499",
+   "signals:lms.d": "8618d8de236d5538",
+   "signals:lms.g1": "edd9771d17deec46",
+   "signals:lms.g2": "a81fcd25a3f60310",
+   "signals:lms.g3": "4638605dd5efee83",
+   "signals:lms.gdc": "1488242e1919d00b",
+   "signals:lms.gos": "5d8c29ce3b1059e6",
+   "signals:lms.s": "87cac8020aa9b38b",
+   "signals:pswap.v": "5ec3987cd749feab",
+   "signals:spd.v": "925c06453441f7d2",
+   "signals:vdac.e": "18aa88dd11b3bfc2",
+   "signals:vdac.v": "1b91ee1a566fd4d3",
+   "times:div.div": "bf947e434dfd226e",
+   "times:ref.t": "8408e5889db07aa3"
+  },
+  "fold_se": {
+   "edges:div": "9c64f713e7304dec",
+   "signals:div.h": "8b3a9b1e04ff3cc2",
+   "signals:dsm.N": "5ed4055f9edbf135",
+   "signals:dsm.qacc": "f113ba9e412214a8",
+   "signals:dsm.qnext": "b009bdfbd039848b",
+   "signals:lf.v": "9fbf742759649093",
+   "signals:lms.d": "7de58257fa0fe5cc",
+   "signals:lms.g1": "e9f7d07794838fdb",
+   "signals:lms.g2": "e81c89bd2530fc26",
+   "signals:lms.g3": "de6e90d463c2a8dc",
+   "signals:lms.gdc": "bf01f851edbbcf58",
+   "signals:lms.gos": "9c8dd561b43a1712",
+   "signals:lms.s": "1645a809e3228b11",
+   "signals:pswap.v": "88cb9c52a90291ef",
+   "signals:spd.v": "45857395911162b9",
+   "signals:vdac.e": "0fe2590b197367d1",
+   "signals:vdac.v": "f262ca85fb24e9b2",
+   "times:div.div": "6412b7ce2e7600fd",
+   "times:ref.t": "8408e5889db07aa3"
   },
   "lfvco_half_r3c3": {
    "edges:lfvco": "2150bf710011591a",

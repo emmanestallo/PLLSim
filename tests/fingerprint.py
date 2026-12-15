@@ -1,5 +1,5 @@
-"""Regression fingerprint: run every example diagram (and one diagram that turns on the optional block
-features) with a fixed seed and short records, and hash every output the engine keeps (per-cycle signals,
+"""Regression fingerprint: run every example diagram (plus variants that turn on the optional block features,
+and the sign-folded loop of tests/test_fold.py with and without its options) with a fixed seed and short records, and hash every output the engine keeps (per-cycle signals,
 time wires and oscillator edges). Two code versions that give the same hashes give bit-identical results.
 
     python3 tests/fingerprint.py --save      # record tests/fingerprint_baseline.json
@@ -21,6 +21,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pllsim import load_block_file, load_library, run  # noqa: E402
 
 BASE = Path(__file__).resolve().parent / "fingerprint_baseline.json"
@@ -83,6 +84,22 @@ def lfvco_half_diagram():
             "wires": [{"src": a.split("."), "dst": c.split(".")} for a, c in wires]}
 
 
+def fold_diagrams():
+    """The sign-folded loop of tests/test_fold.py as it is (one side, noise on, fhp 0.5 MHz), and the pair with the
+    optional features on: fold_lms centred = 1 and epost = 1, a cmp after pswap (offset, noise, threshold servo),
+    pswap.vos_post, the LMS adapting from cycle 5000."""
+    from test_fold import folded_diagram
+    base = folded_diagram(1, cycles=CYCLES)
+    opt = folded_diagram(2, cycles=CYCLES, lms={"centred": 1, "epost": 1, "start": 5000, "gos_0": 1 / 6},
+                         pswap__vos_post=1e-3)
+    vl = next(b for b in opt["blocks"] if b["id"] == "pswap")["params"]["vref"]
+    opt["blocks"].append({"id": "cmp", "type": "cmp", "x": 0, "y": 0,
+                          "params": {"vth": vl, "vos": 2e-3, "muth": 0.5e-6, "vn": 2e-4}})
+    opt["wires"] = [w for w in opt["wires"] if w["dst"] != ["lms", "e"]]
+    opt["wires"] += [{"src": ["pswap", "v"], "dst": ["cmp", "v"]}, {"src": ["cmp", "e"], "dst": ["lms", "e"]}]
+    return {"fold_se": base, "fold_options": opt}
+
+
 def diagrams():
     out = {}
     for p in sorted((ROOT / "examples").glob("*.json")):
@@ -93,6 +110,7 @@ def diagrams():
                                        else p.update(a3=0.004) if t == "dtc" else None)
     out["loop_filter_pulsed"] = variant("spd_pll", lambda t, p: p.update(duty=0.5) if t == "loop_filter" else None)
     out["lfvco_half_r3c3"] = lfvco_half_diagram()
+    out.update(fold_diagrams())
     return out
 
 

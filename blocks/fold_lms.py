@@ -11,7 +11,7 @@ What it does in the PLL
 
     and drives a unipolar DAC (vdac, gain = K_d T_vco / fsr) with
 
-        d = g1 a + g2 b2 + g3 b3 + gos
+        d = g1 a + g2 b2 + g3 b3 + gos          (centred = 1: g1 b1 in place of g1 a, below)
 
     g1 matches the DAC to the ramp, g2 and g3 follow the ramp's bend (even and odd orders, both functions of |u|),
     gos holds the offset between the ramp level at u = 0 (v0 + K_d t0, an analog quantity) and the lock level,
@@ -19,8 +19,9 @@ What it does in the PLL
 
 Update (sign-error LMS; the previous cycle's terms with the delayed comparator decision)
     e is the comparator of the cancelled voltage before the polarity swap (vdac.e): the sign of the folded
-    residue V_r - V_ref. With a rising ramp a longer on-time gives a higher voltage and vdac subtracts the code,
-    so every coefficient whose term is short in the code leaves a residue of the same sign as its term:
+    residue V_r - V_ref (with epost = 1, S times a decision after the swap, below). With a rising ramp a longer
+    on-time gives a higher voltage and vdac subtracts the code, so every coefficient whose term is short in the
+    code leaves a residue of the same sign as its term:
 
         g1  += mu1  e b1      b1  = a - E[a]
         g2  += mu2  e b2      b2  = a^2 with its projection on 1 and a removed
@@ -63,8 +64,42 @@ Closed loop: filtered regressors (fhp > 0)
     run with fhp = 1.5 MHz, still converged (g1, gos, gdc within 120 k cycles, g2, g3 more slowly). The code d
     is unchanged.
 
+Centred code (centred = 1)
+    The update correlates against the centred b1 = a - E[a], but the default code is built with the uncentred
+    magnitude, d = g1 a + ... = g1 b1 + g2 b2 + g3 b3 + (gos + g1 E[a]): its mean is gos + g1 E[a], so every
+    fluctuation of g1 moves the mean code by E[a] dg1. That reaches the loop as an offset with the sign of S
+    (the code is subtracted before the swap) until the offset loop has moved gos by -E[a] dg1: g1 and gos are
+    coupled (negative correlation, and var(gos) > var(gos + E[a] g1)). With centred = 1 the code is built from
+    the terms that are updated (b1 unfiltered, as b2 and b3 are in the code):
+
+        d = g1 b1 + g2 b2 + g3 b3 + gos,      b1 = a - E[a]
+
+    The two forms span the same codes: for fixed coefficients they agree when gos(centred) = gos + g1 E[a], so a
+    start that matches g1_0 = 1, gos_0 = 0 of the default form is gos_0 = E[a] (1/6 for a MASH 1-1 with
+    half-period division). E[a] is the running mean m1, so the two forms differ by g1 (E[a] - m1) while m1
+    settles. A gain fluctuation now leaves the mean code where it is. The update is unchanged.
+
+Comparator after the swap (epost = 1)
+    By default e is the comparator before the polarity swap (vdac.e), so its threshold offset reaches the gm
+    stage with the sign of S and no loop removes it; it does not see a gm offset or vos_post either. With
+    epost = 1 e is a decision taken after the swap, at the gm input (blocks/cmp.py, wired from pswap.v, with its
+    threshold servo), and the block forms the folded-domain decision itself:
+
+        e_f = S e_p,       S of the cycle the decision belongs to (the previous cycle's s, kept as state)
+
+    and uses e_f in all five updates. With the servo holding the comparator's threshold at the median of the
+    gm input, E[e_f] is proportional to the S-patterned offset at the gm input (the residue's offset plus
+    pswap.vos_post), which the offset loop then drives to zero; the comparator's own offset and the gm offset
+    are taken up by the threshold servo. With no offsets, no noise and the servo off (cmp.muth = 0,
+    cmp.vth = pswap.vref) e_f equals vdac.e.
+    Not removed: a gm offset makes the loop lock with a static phase error (offset / K_d). On a curved ramp the
+    sampler's slope varies with |u|, so that phase error leaves a residue that is a function of |u| alone, with
+    no S in front, and a code without S cannot cancel it (measured on an RC ramp with 9 % slope variation over
+    the |u| distribution: 2 mV single-ended adds a spur near -59 dBc at a near-integer channel).
+
 Inputs
-    e       folded comparator decision of the previous cycle (delayed): vdac.e.
+    e       folded comparator decision of the previous cycle (delayed): vdac.e; with epost = 1 the decision after
+            the swap, cmp.e (cmp wired from pswap.v).
     qacc    dsm.qacc (registered divider) or dsm.qnext (lf_vco), VCO periods.
     h       divider.h: 1 when the edge is a falling edge (half-period divider); unconnected = 0.
 
@@ -79,12 +114,19 @@ Parameters
     qc      the centre of q (VCO periods): 0 for a MASH (its accumulated error has zero mean).
     start   adaptation starts after this many reference cycles.
     fhp     corner (Hz) of the regressor high-pass for the closed loop (see above); 0 (default) = plain update.
+    centred 0 (default): d = g1 a + g2 b2 + g3 b3 + gos. 1: d = g1 b1 + g2 b2 + g3 b3 + gos (see above).
+    epost   0 (default): e is the folded decision (vdac.e). 1: e is a decision after the swap (cmp.e) and the
+            block multiplies it by last cycle's S (see above).
 
 State kept between cycles
     g1, g2, g3, gos, gdc       coefficients.
     p1, p2, p3, pos, pdc       last cycle's regressors (b1, b2, b3, 1, bdc, or their filtered forms with fhp > 0).
     hx, hy                     with fhp > 0: input and output of the two high-pass sections, per regressor.
     n, m1 .. m5                number of samples and the running means of a^1 .. a^5.
+    sp                         last cycle's mode bit S (used with epost = 1).
+
+Not modelled
+    Finite word length of the coefficients and of the code; the comparator's metastability (see cmp).
 """
 import math
 
@@ -93,7 +135,7 @@ outputs = {"d": "digital", "s": "digital", "g1": "digital", "g2": "digital", "g3
            "gdc": "digital"}
 params = {"mu1": 2 ** -12, "mu2": 0.0, "mu3": 0.0, "muos": 0.0, "mudc": 0.0,
           "g1_0": 1.0, "g2_0": 0.0, "g3_0": 0.0, "gos_0": 0.0, "gdc_0": 0.0, "qc": 0.0, "start": 20000,
-          "fhp": 0.0}
+          "fhp": 0.0, "centred": 0, "epost": 0}
 defaults = {"h": 0}
 delayed = ["e"]
 
@@ -104,8 +146,12 @@ def reset(b):
     b.pos = 1.0
     b.n = 0
     b.m1 = b.m2 = b.m3 = b.m4 = b.m5 = 0.0
+    b.sp = 1
     if b.fhp < 0:
         raise ValueError("fold_lms: need fhp >= 0")
+    for k in ("centred", "epost"):
+        if getattr(b, k) not in (0, 1):
+            raise ValueError(f"fold_lms: {k} = {getattr(b, k)}: use 0 or 1")
     b.hc = 1.0 / (1.0 + 2 * math.pi * b.fhp / b.sim.fref) if b.fhp > 0 else 0.0
     b.hx = [[0.0, 0.0] for _ in range(5)]          # last input of each section, per regressor
     b.hy = [[0.0, 0.0] for _ in range(5)]          # last output of each section, per regressor
@@ -143,6 +189,8 @@ def terms(b, a):
 
 def step(b, e, q, h):
     # 1. learn: last cycle's folded decision against last cycle's terms
+    if b.epost:                                    # decision after the swap: fold it with that cycle's S
+        e = e * b.sp
     if b.sim.k > b.start:
         b.g1 += b.mu1 * e * b.p1
         b.g2 += b.mu2 * e * b.p2
@@ -172,6 +220,11 @@ def step(b, e, q, h):
     else:
         b.p1, b.p2, b.p3, b.pdc = b1, b2, b3, bdc
 
+    b.sp = s                                       # the S that this cycle's decision will be folded with
+
     # 4. the unipolar code
-    d = b.g1 * a + b.g2 * b2 + b.g3 * b3 + b.gos
+    if b.centred:                                  # built from the updated terms: g1 moves no mean code
+        d = b.g1 * b1 + b.g2 * b2 + b.g3 * b3 + b.gos
+    else:
+        d = b.g1 * a + b.g2 * b2 + b.g3 * b3 + b.gos
     return d, s, b.g1, b.g2, b.g3, b.gos, b.gdc

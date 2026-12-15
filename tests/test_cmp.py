@@ -1,0 +1,356 @@
+"""Checks of the comparator with threshold servo (blocks/cmp.py), the centred code of fold_lms (centred = 1), the
+decision after the polarity swap (fold_lms epost = 1) and the linear model with a comparator in the diagram.
+
+1. cmp static: e = pol sgn(v - vth - vos - th_0) (+1 at equality) over a grid of inputs and settings; muth = 0 keeps
+   th at th_0; with muth > 0 th follows th + muth c cycle by cycle and the output th is the value used that cycle;
+   vn gives that rms at the input (decision rate against Phi); vn = 0 makes no draws on the shared generator, and a
+   noiseless comparator hanging off pswap.v leaves every other block of a closed-loop run bit-identical.
+2. cmp servo, open loop: a Gaussian input of rms sigma = 1 mV, its mean 3 mV above vth, vos = 2 mV: th settles at
+   mean - vth - vos = 1 mV within three standard errors (batch means); the ensemble-averaged response to a small
+   step has the time constant 1 / (muth sqrt(2/pi) / sigma) within 15 %.
+3. fold_lms centred:
+   a. every step size 0, the same inputs (q, h of the study's MASH 1-1 in half-period mode, random decisions):
+      d(centred 1, gos_0 + D) - d(centred 0, gos_0) = D - g1_0 m1[k] at every cycle to 1e-12, with m1[k] the
+      block's running mean of |u| after cycle k and D = g1_0 mean|u| (the two forms span the same codes; they
+      differ only while the running mean settles); with the step sizes on, the coefficients are identical (the
+      update does not depend on the form of the code);
+   b. the open-loop bench of tests/test_fold.py section 3 with noise on (ramp, current-source and DAC noise, plus a
+      white time error of 156 fs rms on the divider edge for the loop's phase error), warm start: corr(g1, gos)
+      and std(gos) in steady state, centred 0 against 1: clearly negative for 0, |corr| < 0.2 and a lower
+      std(gos) for 1.
+4. fold_lms epost with cmp after pswap, closed loop (the folded loop of tests/test_fold.py, noise on, fhp 0.5 MHz,
+   warm start, 400 k cycles, the last 100 k analysed; jitter 10 kHz to 100 MHz and spurs from pllsim.report.analyze):
+   0. epost = 1 with cmp (vth = pswap.vref, vos = 0, muth = 0) gives coefficients bit-identical to epost = 0 with
+      vdac.e (S e_p = e_f exactly when there is no offset and no servo);
+   a. zero offsets, servo on (muth 0.5 uV per cycle): settled coefficients equal those of epost = 0 within their
+      window spread, jitter within 1 fs;
+   b. cmp.vos 5 mV, pswap.vos_post 1 mV, gm.vref + 2 mV, servo on: jitter within 1 fs of (a), no spur 10 dB over
+      the floor; settled gos and th against the prediction (gos + vos_post / G_D, th + (dgm - vos));
+   c. contrast, epost = 0 with vdac.vth + 0.5 mV (the comparator before the swap, as wired by default): printed;
+   d. epost = 1, muth = 0, cmp.vos = 2 mV (no servo): printed.
+5. Linear model: from_diagram gives the same loop (fc, phase margin, PD gain, per-source L(f), exactly) with a cmp
+   wired from pswap.v, vdac.v or fold_spd.v (folded loop), from vdac.v or slope_spd.v (unfolded vdac loop), and from
+   slope_spd.v in examples/rspll_frac_slope.json; there a cmp with vth = slope_spd.vth and no servo, wired to
+   lms.e, gives coefficients bit-identical to slope_spd.e.
+
+    python3 tests/test_cmp.py             (about 2 minutes; one simulation at a time)
+"""
+import copy
+import json
+import math
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from pllsim import load_library, run  # noqa: E402
+from pllsim.linear import from_diagram, dsm_sequence  # noqa: E402
+from pllsim.report import analyze  # noqa: E402
+from test_fold import Checks, make, folded_diagram, open_loop_cal, TV  # noqa: E402
+
+LIB, _ = load_library(ROOT / "blocks")
+CMP, FL = LIB["cmp"], LIB["fold_lms"]
+NAMES = ["g1", "g2", "g3", "gos", "gdc"]
+MUS = dict(mu1=2 ** -12, mu2=2 ** -12, mu3=2 ** -8, muos=2 ** -18, mudc=2 ** -16)
+
+
+def blk(d, bid):
+    return next(b for b in d["blocks"] if b["id"] == bid)
+
+
+def with_cmp(d, src, lms="lms", wire_e=True, **p):
+    """d with a cmp block reading src ("block.port"); wire_e: its e replaces the decision wired to <lms>.e."""
+    d = copy.deepcopy(d)
+    d["blocks"].append({"id": "cmp", "type": "cmp", "x": 0, "y": 0, "params": p})
+    if wire_e:
+        d["wires"] = [w for w in d["wires"] if w["dst"] != [lms, "e"]]
+        d["wires"].append({"src": ["cmp", "e"], "dst": [lms, "e"]})
+    d["wires"].append({"src": src.split("."), "dst": ["cmp", "v"]})
+    return d
+
+
+def settled(r, k0):
+    return {nm: (float(r.signals[f"lms.{nm}"][k0:].mean()), float(r.signals[f"lms.{nm}"][k0:].std())) for nm in NAMES}
+
+
+def report(r, d):
+    rep = analyze(r, d, LIB, contrib=False, linear=False)
+    worst = max(rep["spurs"], key=lambda s: s[1]) if rep["spurs"] else None
+    return rep["jit"], worst
+
+
+def spur_txt(w):
+    return f"{w[1]:.1f} dBc @ {w[0] / 1e3:.0f} kHz" if w else "none 10 dB over the floor"
+
+
+def open_loop_noisy(n, lms, jit=156e-15, duty=0.48):
+    """fold_lms + fold_spd + vdac with ideal edges as test_fold.open_loop_cal, noise on: the ramp's and the DAC's
+    noise (own seeds per block) and a white time error of rms jit on the divider edge (the loop's phase error)."""
+    d = folded_diagram(1)
+    P = {b["id"]: b["params"] for b in d["blocks"]}
+    lp = dict(P["lms"], start=0, fhp=0.0)
+    lp.update(lms)
+    fs = make("fold_spd", n=n, seed=11, bid="spd", **P["spd"])
+    vd = make("vdac", n=n, seed=12, bid="vdac", **P["vdac"])
+    lm = make("fold_lms", n=n, bid="lms", **lp)
+    q, h = dsm_sequence(LIB["dsm"], dict(LIB["dsm"].params, **P["dsm"]), n)
+    tj = np.random.default_rng(13).standard_normal(n) * jit
+    F, V, L = LIB["fold_spd"].step, LIB["vdac"].step, FL.step
+    e, G = 0, np.empty((n, 5))
+    for k in range(n):
+        for b in (fs, vd, lm):
+            b.sim.k = k
+        out = L(lm, e, q[k], h[k])
+        v = F(fs, 0.0, (q[k] + (duty - 0.5) * (h[k] - 0.5)) * TV + tj[k], out[1])
+        _, e = V(vd, v, out[0])
+        G[k] = out[2:]
+    return G
+
+
+def main():
+    ck = Checks()
+
+    # ---------------------------------------------------------------- 1. cmp static
+    print("1. cmp static")
+    worst_e, th_ok = 0, True
+    for vth, vos, th0, pol in ((0.5, 0.0, 0.0, 1), (0.3, 2e-3, -1e-3, 1), (0.3, -1e-3, 4e-3, -1), (0.0, 0.0, 0.0, -1)):
+        b = make("cmp", vth=vth, vos=vos, th_0=th0, pol=pol)
+        for v in vth + vos + th0 + np.array([-1e-2, -1e-6, 0.0, 1e-6, 1e-2]):
+            e, th = CMP.step(b, float(v))
+            x = float(v) - vth - vos - th0
+            want = pol * (1 if x >= 0 else -1)
+            worst_e = max(worst_e, abs(e - want))
+            th_ok &= th == th0 and b.th == th0
+    ck("e = pol sgn(v - vth - vos - th_0), +1 at equality (4 settings x 5 inputs)", worst_e == 0)
+    ck("muth = 0: th stays at th_0", th_ok)
+    b = make("cmp", vth=0.0, muth=1e-4, th_0=2e-4)
+    vs = [1e-3, -1e-3, 0.0, 5e-4, 5e-4, 5e-4, 5e-4, 5e-4, 5e-4]
+    th, ok = 2e-4, True
+    for v in vs:
+        e, tho = CMP.step(b, v)
+        c = 1 if v - th >= 0 else -1
+        ok &= tho == th and e == c
+        th += 1e-4 * c
+        ok &= abs(b.th - th) < 1e-18
+    ck("muth > 0: th follows th + muth c; the output th is the value used this cycle", ok, f"th at the end {b.th * 1e3:.3f} mV")
+    n = 200_000
+    b = make("cmp", n=n, vth=0.0, vn=1e-3)
+    p = np.mean([CMP.step(b, 1e-3)[0] > 0 for b.sim.k in range(n)])
+    want = 0.5 * (1 + math.erf(1 / math.sqrt(2)))
+    ck("vn = 1 mV: P(e = +1) at v - vth = 1 mV is Phi(1)", abs(p - want) < 0.005, f"{p:.4f} vs {want:.4f}")
+    sim = SimpleNamespace(n=10, k=0, seed=1, rng=np.random.default_rng(5), fref=200e6)
+    bq = SimpleNamespace(**CMP.params, id="x", sim=sim)
+    st = sim.rng.bit_generator.state
+    CMP.reset(bq)
+    ck("vn = 0: no draws on the shared generator", sim.rng.bit_generator.state == st and bq.nz is None)
+    d0 = folded_diagram(1, cycles=20_000)
+    r0 = run(d0, LIB)
+    r1 = run(with_cmp(d0, "pswap.v", wire_e=False, vth=0.3, muth=1e-6), LIB)
+    same = np.array_equal(r0.edges["div"], r1.edges["div"]) and all(
+        np.array_equal(r0.signals[k], r1.signals[k]) for k in r0.signals)
+    ck("noiseless cmp hanging off pswap.v: every other block's signals and edges bit-identical", same)
+
+    # ---------------------------------------------------------------- 2. cmp servo, open loop
+    print("2. cmp servo, open loop")
+    sig, mean, vth, vos = 1e-3, 0.5 + 3e-3, 0.5, 2e-3
+    tau = 1000.0
+    mu = sig / (tau * math.sqrt(2 / math.pi))                 # tau_th = 1 / (muth K_e), K_e = sqrt(2/pi) / sigma
+    target = mean - vth - vos
+    n = 400_000
+    b = make("cmp", n=n, vth=vth, vos=vos, muth=mu, th_0=0.0)
+    v = mean + sig * np.random.default_rng(21).standard_normal(n)
+    th = np.array([CMP.step(b, float(v[b.sim.k]))[1] for b.sim.k in range(n)])
+    w = th[int(20 * tau):]
+    nb = 40                                                   # batch means: batches of about 9.5 k cycles
+    bm = w[:len(w) // nb * nb].reshape(nb, -1).mean(axis=1)
+    se = bm.std(ddof=1) / math.sqrt(nb)
+    ck("servo settles at mean - vth - vos = 1 mV within 3 standard errors", abs(w.mean() - target) < 3 * se,
+       f"{w.mean() * 1e3:.4f} mV, SE {se * 1e6:.2f} uV, std {w.std() * 1e6:.1f} uV "
+       f"(sqrt(muth / (2 K_e)) = {math.sqrt(mu * sig / (2 * math.sqrt(2 / math.pi))) * 1e6:.1f} uV)")
+    M, K = 400, int(5 * tau)
+    step0 = 0.3 * sig                                         # small step: the linear range of the comparator
+    g = np.random.default_rng(22)
+    acc = np.zeros(K)
+    for m in range(M):
+        b = make("cmp", n=K, vth=vth, vos=vos, muth=mu, th_0=target - step0)
+        x = mean + sig * g.standard_normal(K)
+        acc += np.array([CMP.step(b, float(x[b.sim.k]))[1] for b.sim.k in range(K)])
+    err = target - acc / M                                    # ensemble-mean error, starts at step0
+    kk = np.arange(K)
+    sel = (kk >= 0.1 * tau) & (kk <= 2 * tau)
+    slope = np.polyfit(kk[sel], np.log(err[sel]), 1)[0]
+    tfit = -1 / slope
+    ck("time constant of the ensemble step response = sigma / (muth sqrt(2/pi)) within 15 %",
+       abs(tfit / tau - 1) < 0.15, f"{tfit:.0f} vs {tau:.0f} cycles ({M} runs, step 0.3 sigma)")
+
+    # ---------------------------------------------------------------- 3. fold_lms centred
+    print("3. fold_lms centred")
+    d = folded_diagram(1)
+    P = {bb["id"]: bb["params"] for bb in d["blocks"]}
+    n = 50_000
+    q, h = dsm_sequence(LIB["dsm"], dict(LIB["dsm"].params, **P["dsm"]), n)
+    rng = np.random.default_rng(3)
+    es = rng.choice((-1, 1), n)
+    g0 = dict(g1_0=0.97, g2_0=-0.08, g3_0=0.01, gos_0=0.002, gdc_0=-0.02, start=0, fhp=0.0)
+    u = q + g0["gdc_0"] * (h - 0.5)
+    D = g0["g1_0"] * float(np.abs(u).mean())
+    for mus, tag in ((dict(mu1=0.0, mu2=0.0, mu3=0.0, muos=0.0, mudc=0.0), "frozen"), (MUS, "adapting")):
+        b0 = make("fold_lms", n=n, **dict(g0, **mus))
+        b1 = make("fold_lms", n=n, **dict(g0, **mus, centred=1, gos_0=g0["gos_0"] + (D if tag == "frozen" else 0.0)))
+        worst, same, dlast = 0.0, True, 0.0
+        for k in range(n):
+            b0.sim.k = b1.sim.k = k
+            o0, o1 = FL.step(b0, int(es[k]), q[k], h[k]), FL.step(b1, int(es[k]), q[k], h[k])
+            if tag == "frozen":
+                worst = max(worst, abs((o1[0] - o0[0]) - (D - g0["g1_0"] * b1.m1)))
+                if k >= n // 2:
+                    dlast = max(dlast, abs(o1[0] - o0[0]))
+            else:
+                same &= o0[1:] == o1[1:]
+        if tag == "frozen":
+            ck("step sizes 0: d(centred, gos_0 + g1_0 E|u|) - d(default) = g1_0 (E|u| - m1[k]) to 1e-12",
+               worst < 1e-12, f"max deviation {worst:.1e}; E|u| = {D / g0['g1_0']:.5f}; "
+               f"max |code difference| over the second half {dlast:.1e}")
+        else:
+            ck("step sizes on, same decisions: coefficients identical (the update does not depend on the code)", same)
+    # b. open loop with noise: coupling of g1 and gos
+    G, _ = open_loop_cal(150_000, MUS)
+    ref = G[-30_000:].mean(axis=0)
+    warm = {f"{nm}_0": ref[i] for i, nm in enumerate(NAMES)}
+    abar = float(np.abs(u).mean())          # E|u| over the sequence (gdc near its settled value)
+    stats = {}
+    for c in (0, 1):
+        st = dict(warm, **MUS, centred=c)
+        if c:
+            st["gos_0"] = warm["gos_0"] + warm["g1_0"] * abar
+        G = open_loop_noisy(300_000, st)[100_000:]
+        cc = float(np.corrcoef(G[:, 0], G[:, 3])[0, 1])
+        stats[c] = (cc, float(G[:, 3].std()), float(G[:, 0].std()), float((G[:, 3] + abar * G[:, 0]).std()), G.mean(axis=0))
+        print(f"INFO  centred {c}: corr(g1, gos) {cc:+.3f}, std(gos) {stats[c][1]:.3e}, std(g1) {stats[c][2]:.3e}, "
+              f"std(gos + E|u| g1) {stats[c][3]:.3e}; means " + ", ".join(f"{nm} {x:+.5f}" for nm, x in zip(NAMES, stats[c][4])))
+    ck("open loop with noise, centred 0: g1 and gos clearly anti-correlated", stats[0][0] < -0.4, f"corr {stats[0][0]:+.3f}")
+    ck("centred 1: |corr(g1, gos)| < 0.2 and std(gos) lower than with centred 0",
+       abs(stats[1][0]) < 0.2 and stats[1][1] < stats[0][1],
+       f"corr {stats[1][0]:+.3f}, std(gos) {stats[1][1]:.3e} vs {stats[0][1]:.3e}")
+    ck("centred 1: g1, g2, g3, gdc settle where centred 0 does; gos higher by E|u| g1",
+       all(abs(stats[1][4][i] - stats[0][4][i]) < 3 * max(stats[0][2], 1e-4) for i in (0, 1, 4))
+       and abs(stats[1][4][3] - stats[0][4][3] - abar * stats[0][4][0]) < 3 * stats[0][1],
+       f"gos {stats[1][4][3]:+.5f} vs {stats[0][4][3] + abar * stats[0][4][0]:+.5f}")
+
+    # ---------------------------------------------------------------- 4. epost, closed loop
+    print("4. fold_lms epost with cmp after pswap, closed loop (400 k cycles, last 100 k analysed)")
+    vl = P["pswap"]["vref"]
+    GD = P["vdac"]["fsr"] * P["vdac"]["gain"]              # V per VCO period of code
+    lw = dict(warm)
+
+    def loop(epost, cmp=None, cycles=400_000, **over):
+        dd = folded_diagram(1, cycles=cycles, lms=dict(lw, epost=epost), **over)
+        if cmp is not None:
+            dd = with_cmp(dd, "pswap.v", **dict(dict(vth=vl), **cmp))
+        return dd
+
+    d_ref, d_eq = loop(0, cycles=60_000), loop(1, {"muth": 0.0}, cycles=60_000)
+    ra, rb = run(d_ref, LIB), run(d_eq, LIB)
+    ck("0. epost = 1, cmp (vth = pswap.vref, no offset, no servo) = epost 0 with vdac.e, bit for bit",
+       all(np.array_equal(ra.signals[f"lms.{nm}"], rb.signals[f"lms.{nm}"]) for nm in NAMES)
+       and np.array_equal(ra.edges["div"], rb.edges["div"]))
+    del ra, rb
+    res = {}
+    cases = [("ref", loop(0)),
+             ("a", loop(1, {"muth": 0.5e-6})),
+             ("b", loop(1, {"muth": 0.5e-6, "vos": 5e-3}, pswap__vos_post=1e-3, gm__vref=vl + 2e-3)),
+             ("c", loop(0, vdac__vth=vl + 0.5e-3)),
+             ("d", loop(1, {"muth": 0.0, "vos": 2e-3}))]
+    for tag, dd in cases:
+        r = run(dd, LIB)
+        k0 = r.sim.n - r.sim.pn_cycles
+        jit, worst = report(r, dd)
+        th = r.signals["cmp.th"][k0:] if "cmp.th" in r.signals else None
+        res[tag] = dict(jit=jit, worst=worst, coef=settled(r, k0),
+                        th=(float(th.mean()), float(th.std())) if th is not None else None,
+                        se=float((r.signals["pswap.v"][k0:] - vl).std()))
+        del r
+        x = res[tag]
+        print(f"INFO  {tag}: jitter {jit * 1e15:.2f} fs, worst spur {spur_txt(worst)}, "
+              + ", ".join(f"{nm} {m:+.5f} ({s:.1e})" for nm, (m, s) in x["coef"].items())
+              + (f", th {x['th'][0] * 1e3:+.3f} mV ({x['th'][1] * 1e6:.0f} uV)" if x["th"] else "")
+              + f", rms at the gm input {x['se'] * 1e3:.3f} mV")
+    a, rf = res["a"], res["ref"]
+    ok = all(abs(a["coef"][nm][0] - rf["coef"][nm][0]) < 2 * max(a["coef"][nm][1], rf["coef"][nm][1]) for nm in NAMES)
+    ck("a. zero offsets, servo on: coefficients = epost 0 within 2 window std",
+       ok, ", ".join(f"{nm} {a['coef'][nm][0] - rf['coef'][nm][0]:+.1e}" for nm in NAMES))
+    ck("a. jitter within 1 fs of epost 0 with vdac.e", abs(a["jit"] - rf["jit"]) < 1e-15,
+       f"{a['jit'] * 1e15:.2f} vs {rf['jit'] * 1e15:.2f} fs")
+    bb = res["b"]
+    ck("b. cmp.vos 5 mV, vos_post 1 mV, gm offset 2 mV, servo on: jitter within 1 fs of (a)",
+       abs(bb["jit"] - a["jit"]) < 1e-15, f"{bb['jit'] * 1e15:.2f} vs {a['jit'] * 1e15:.2f} fs")
+    ck("b. no spur 10 dB over the floor", bb["worst"] is None, spur_txt(bb["worst"]))
+    gos_p, th_p = a["coef"]["gos"][0] + 1e-3 / GD, a["th"][0] + (2e-3 - 5e-3)
+    print(f"INFO  b. settled gos {bb['coef']['gos'][0]:+.5f} vs predicted {gos_p:+.5f} (a + vos_post / G_D, "
+          f"G_D = {GD:.4f} V per period); th {bb['th'][0] * 1e3:+.3f} mV vs predicted {th_p * 1e3:+.3f} mV "
+          f"(a + gm offset - cmp.vos)")
+    ck("b. gos and th settle at the predicted values (within 3 window std, 0.1 mV)",
+       abs(bb["coef"]["gos"][0] - gos_p) < 3 * bb["coef"]["gos"][1] and abs(bb["th"][0] - th_p) < 1e-4)
+    for tag, what in (("c", "epost 0, vdac.vth + 0.5 mV (comparator before the swap)"),
+                      ("d", "epost 1, no servo, cmp.vos 2 mV")):
+        print(f"INFO  {tag}. {what}: jitter {res[tag]['jit'] * 1e15:.2f} fs (a: {a['jit'] * 1e15:.2f}), "
+              f"worst spur {spur_txt(res[tag]['worst'])}")
+
+    # ---------------------------------------------------------------- 5. linear model
+    print("5. linear model with a comparator in the diagram")
+    f = np.geomspace(1e4, 1e8, 50)
+
+    def same_model(d1, d2):
+        m1, m2 = from_diagram(d1, LIB), from_diagram(d2, LIB)
+        c1, c2 = m1.contributions(f), m2.contributions(f)
+        return (m1.metrics() == m2.metrics() and m1.kpd == m2.kpd and set(c1) == set(c2)
+                and all(np.array_equal(c1[k], c2[k]) for k in c1)), m1.metrics()
+
+    dfold = folded_diagram(1)
+    for src in ("pswap.v", "vdac.v", "spd.v"):
+        ok, (fc, pm) = same_model(dfold, with_cmp(dfold, src, muth=0.5e-6, vn=1e-4, vth=vl))
+        ck(f"folded loop, cmp from {src} to fold_lms.e: same loop", ok, f"fc {fc / 1e6:.4f} MHz, PM {pm:.2f} deg")
+    K = 2e9
+    dv = {"sim": {"fref": 250e6},
+          "blocks": [{"id": "ref", "type": "reference", "params": {"pn_dbc": -150}},
+                     {"id": "spd", "type": "slope_spd", "params": {"r": 4.5 / (K * 1e-12), "cs": 1e-12, "v0": 0.1,
+                                                                   "vdd": 5.0, "vth": 0.5}},
+                     {"id": "vdac", "type": "vdac", "params": {"vn": 1e-4}},
+                     {"id": "gm", "type": "gm", "params": {"gm": 2.5e-4, "vref": 0.5}},
+                     {"id": "lf", "type": "loop_filter", "params": {"r": 2000.0, "c1": 2e-10, "c2": 1.4e-11}},
+                     {"id": "vco", "type": "vco", "params": {"f0": 1e10, "jitter": 1e-15}},
+                     {"id": "dsm", "type": "dsm", "params": {"n_int": 40, "frac": 0.01, "order": 2}},
+                     {"id": "div", "type": "divider", "params": {}},
+                     {"id": "lms", "type": "lms", "params": {}}],
+          "wires": [{"src": s.split("."), "dst": t.split(".")} for s, t in
+                    (("ref.t", "spd.ref"), ("div.div", "spd.div"), ("spd.v", "vdac.v"), ("vdac.v", "gm.v"),
+                     ("gm.i", "lf.i"), ("lf.v", "vco.v"), ("vco.clk", "div.clk"), ("dsm.N", "div.N"),
+                     ("dsm.qacc", "lms.qacc"), ("lms.d", "vdac.code"), ("vdac.e", "lms.e"))]}
+    for src in ("vdac.v", "spd.v"):
+        ok, (fc, pm) = same_model(dv, with_cmp(dv, src, muth=0.5e-6, vn=1e-4))
+        ck(f"unfolded vdac loop, cmp from {src} to lms.e: same loop", ok, f"fc {fc / 1e6:.4f} MHz, PM {pm:.2f} deg")
+    ds = json.loads((ROOT / "examples" / "rspll_frac_slope.json").read_text())
+    ok, (fc, pm) = same_model(ds, with_cmp(ds, "spd.v", lms="lms1", muth=0.5e-6, vn=1e-4))
+    ck("examples/rspll_frac_slope.json, cmp from slope_spd.v to lms.e: same loop", ok,
+       f"fc {fc / 1e6:.4f} MHz, PM {pm:.2f} deg")
+    ds["sim"].update(cycles=40_000, pn_cycles=10_000)
+    ra = run(ds, LIB)
+    rb = run(with_cmp(ds, "spd.v", lms="lms1", vth=blk(ds, "spd")["params"]["vth"]), LIB)
+    ck("there: cmp (vth = slope_spd.vth, no servo) to lms.e = slope_spd.e, bit for bit",
+       all(np.array_equal(ra.signals[f"lms1.{nm}"], rb.signals[f"lms1.{nm}"]) for nm in ("g1", "g2", "g3", "gdc"))
+       and np.array_equal(ra.edges["divider1"], rb.edges["divider1"]))
+
+    print(f"{ck.n} checks: " + ("all passed" if ck.ok else "FAILURES"))
+    return 0 if ck.ok else 1
+
+
+def test_cmp():
+    assert main() == 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

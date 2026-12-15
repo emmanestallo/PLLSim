@@ -9,7 +9,8 @@ What it does in the PLL
 
     vos_post is an offset added by the swap itself (switch charge injection after the comparator): it is not
     seen by the comparator in `vdac`, so the offset loop of `fold_lms` cannot remove it, and it reaches the loop
-    as a pattern tied to S. Default 0.
+    as a pattern tied to S. Default 0. A comparator after the swap (`cmp` wired from this block's v, with
+    fold_lms epost = 1) sees it, and the offset loop then removes it (blocks/cmp.py, blocks/fold_lms.py).
 
 Parameters
     vref       the level the swap inverts about (V): the lock level, equal to gm.vref and vdac.vth.

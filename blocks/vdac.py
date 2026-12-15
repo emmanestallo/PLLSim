@@ -38,7 +38,8 @@ What it does in the PLL
 Comparator
     e is the sign of the cancelled voltage against vth: +1 when (v_out - vth) * pol >= 0 (the divider edge is
     late after the cancellation), else -1. This is the phase-error sign the LMS needs: slope_spd.e is taken before
-    the cancellation and still carries the quantization error.
+    the cancellation and still carries the quantization error. It is ideal (no offset, no noise); for a comparator
+    with offset, noise and a threshold servo, or one after the polarity swap, use `cmp` (blocks/cmp.py).
 
 Noise
     vn is a white voltage noise per sample (rms) added at the output: the DAC's thermal noise (its kT/C) plus the
@@ -76,7 +77,7 @@ State kept between cycles
 Not modelled
     DAC settling and glitches (the voltage is taken as settled at the sample), code-dependent loading of the
     reference or of the sampling capacitor (a capacitor DAC changes the sampler's total capacitance and so its
-    kT/C and the charge-sharing ratio with the code), DAC flicker noise, comparator noise and offset.
+    kT/C and the charge-sharing ratio with the code), DAC flicker noise, comparator noise and offset (see `cmp`).
 """
 import math
 import zlib
