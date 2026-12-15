@@ -66,12 +66,9 @@ Closed loop: filtered regressors (fhp > 0)
     run with fhp = 1.5 MHz, still converged (g1, gos, gdc within 120 k cycles, g2, g3 more slowly). The code d
     is unchanged.
 
-Centred code (centred = 1)
-    The update correlates against the centred b1 = a - E[a], but the default code is built with the uncentred
-    magnitude, d = g1 a + ... = g1 b1 + g2 b2 + g3 b3 + (gos + g1 E[a]): its mean is gos + g1 E[a], so every
-    fluctuation of g1 moves the mean code by E[a] dg1. That reaches the loop as an offset with the sign of S
-    (the code is subtracted before the swap) until the offset loop has moved gos by -E[a] dg1: g1 and gos are
-    coupled (negative correlation, and var(gos) > var(gos + E[a] g1)). With centred = 1 the code is built from
+Centred code (centred = 1; kept for experiments, the default is the better choice in closed loop)
+    The update correlates against the centred b1 = a - E[a]; the default code is built with the uncentred
+    magnitude, d = g1 a + ... = g1 b1 + g2 b2 + g3 b3 + (gos + g1 E[a]). With centred = 1 the code is built from
     the terms that are updated (b1 unfiltered, as b2 and b3 are in the code):
 
         d = g1 b1 + g2 b2 + g3 b3 + gos,      b1 = a - E[a]
@@ -79,7 +76,22 @@ Centred code (centred = 1)
     The two forms span the same codes: for fixed coefficients they agree when gos(centred) = gos + g1 E[a], so a
     start that matches g1_0 = 1, gos_0 = 0 of the default form is gos_0 = E[a] (1/6 for a MASH 1-1 with
     half-period division). E[a] is the running mean m1, so the two forms differ by g1 (E[a] - m1) while m1
-    settles. A gain fluctuation now leaves the mean code where it is. The update is unchanged.
+    settles. The update is unchanged. In the default form the offset loop follows the gain noise (it drives gos
+    toward -E[a] dg1), so g1 and gos are anti-correlated; with centred = 1 they are not, and the standard deviation
+    of gos falls (about 1.2e-4 -> 0.7e-4 in the study's folded diagram).
+    A quieter gos does not mean a quieter loop. The code is subtracted before the swap, so a gain fluctuation dg1
+    reaches the gm input as -G_D dg1 S x, with x the term it multiplies:
+      default   x = a:            S a = u, the delta-sigma error itself, which is noise-shaped: almost none of it
+                                  lies in band;
+      centred   x = a - E[a]:     S (a - E[a]) = u - E[a] S: the second part follows the mode pattern S, most of
+                                  which lies inside the loop bandwidth near an integer channel (S follows the
+                                  first accumulator's slow sawtooth).
+    With the default code that in-band pattern appears only as far as the offset loop follows the gain noise.
+    Measured on the study's folded single-ended RC diagram (N = 40.002; rms edge-by-edge difference of the output
+    to the run with every coefficient frozen): with a 24-bit DAC and only the gain loop adapting, 0.44 fs with the
+    default code against 7.94 fs with centred = 1; with every loop adapting and a 10-bit DAC, 66.37 fs (default)
+    against 66.74 fs (centred), all frozen 65.86 fs.
+    Recommendation: keep centred = 0 and make the offset loop (muos) much slower than the gain loop.
 
 Comparator after the swap (epost = 1)
     By default e is the comparator before the polarity swap (vdac.e), so its threshold offset reaches the gm
@@ -108,6 +120,11 @@ Per-mode terms (muh1, muh2, h1_0, h2_0)
     (In the unfolded sampler the same term is a function of the signed q, which the signed polynomial absorbs;
     with a straight ramp x = 0.) Near an integer channel the part of x(a) that is periodic in the first
     accumulator's sawtooth comes out as a spur at that sawtooth's frequency.
+    A ramp-rate difference between the modes (fold_spd kmode) leaves an error of the same kind: after the loop
+    has taken its mean, (kmode / 2) T_vco w(a) in time, w = exp(-kappa a) (a - a~) / E[exp(-kappa a)],
+    a~ = E[a exp(-kappa a)] / E[exp(-kappa a)] (see blocks/fold_spd.py); nominal h_i = (kmode / 2) E[exp(-kappa a)]
+    c_i with c_i the regression slopes of w on b_i and G_D = K_0 T_vco (study's ramp, kmode = 1 %: h1 = +4.13e-3,
+    h2 = -3.37e-3; the error falls from 69.8 fs rms to 7.0 fs with h1 and 0.35 fs with both).
     The code gets a part that changes sign with the mode, so after the swap it is a function of a alone:
 
         d = (code above) + S (h1 b1 + h2 b2)       b1, b2 the terms above (centred, orthogonal, unfiltered)
@@ -161,7 +178,8 @@ Parameters
     qc      the centre of q (VCO periods): 0 for a MASH (its accumulated error has zero mean).
     start   adaptation starts after this many reference cycles.
     fhp     corner (Hz) of the regressor high-pass for the closed loop (see above); 0 (default) = plain update.
-    centred 0 (default): d = g1 a + g2 b2 + g3 b3 + gos. 1: d = g1 b1 + g2 b2 + g3 b3 + gos (see above).
+    centred 0 (default, recommended): d = g1 a + g2 b2 + g3 b3 + gos. 1: d = g1 b1 + g2 b2 + g3 b3 + gos, for
+            experiments: its gain noise reaches the loop in band (see above).
     epost   0 (default): e is the folded decision (vdac.e). 1: e is a decision after the swap (cmp.e) and the
             block multiplies it by last cycle's S (see above).
 

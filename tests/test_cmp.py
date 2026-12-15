@@ -49,6 +49,16 @@ per-mode terms of fold_lms (muh1, muh2, h1_0, h2_0).
       (s_1 = -0.795, s_2 = +0.321 from the triangular |u| density; within 3 % and 10 %); with the settled
       coefficients frozen and the noise off, the residue after the swap is at the DAC quantization (terms off:
       printed); h1 or h2 alone from a perturbed start returns, and with the comparator inverted moves away.
+   e. the same bench with no eps_0 and a mode-dependent ramp rate (fold_spd kmode = 1 %), per-mode terms on (muh1
+      2^-15, muh2 2^-12, from 0, 500 k cycles, the last 400 k analysed): after the swap the ramp-rate difference
+      leaves (kmode / 2) A_L exp(-kappa a)(t0 / tau + kappa a) without S (A_L = vdd exp(-t0 / tau), a = |u|), and
+      with the servo taking its mean, h_i settle at its regression coefficients on b_i divided by G_D = K_d T_vco
+      (computed here over the bench's own |u| sequence: h1 = +3.10e-3, h2 = -3.19e-3). Tolerances from the
+      coefficient noise: h1 5 % (its 100 k-cycle batch means scatter by about 0.6 % around a 1.5 % low offset that
+      does not change with a 16-bit DAC or three times the white time error), h2 15 % (b2 is small, rms 0.0145,
+      so h2 wanders slowly: 100 k-cycle batch means scatter by about 5 %). With the settled coefficients frozen and
+      the noise off, the residue after the swap returns to the level without mismatch (within 5 %); with the
+      per-mode terms off it is larger, sqrt(r_off^2 - r_0^2) equal to the rms of that error (within 10 %).
 
     python3 tests/test_cmp.py             (about 2 minutes; one simulation at a time)
 """
@@ -152,15 +162,16 @@ def rc_slopes():
     return (w @ (x * b1)) / (w @ (b1 * b1)), (w @ (x * b2)) / (w @ (b2 * b2))
 
 
-def open_loop_rc(n, lms, eps0, jit=0.0, flip=False, duty=0.48, mom=None):
+def open_loop_rc(n, lms, eps0, jit=0.0, flip=False, duty=0.48, mom=None, kmode=0.0):
     """fold_lms (epost = 1, centred = 1, plain update) + fold_spd on the study's RC ramp + vdac (scaled with K_d) +
     pswap + cmp after the swap with its servo; ideal edges with a static time error eps0 on the divider edge, plus a
     white time error of rms jit (own generator) standing for the loop's phase error; ramp and DAC noise off. flip
     inverts the decision given to fold_lms (not the servo's). mom = (n, m1 .. m5) starts the block's running moments
-    of |u| from those of an earlier run (a block that has been running). Returns the seven coefficients per cycle,
-    the voltage after the swap and the block's moments at the end."""
+    of |u| from those of an earlier run (a block that has been running). kmode: fold_spd's mode-dependent ramp
+    rate. Returns the seven coefficients per cycle, the voltage after the swap and the block's moments at the end."""
     P = {b["id"]: b["params"] for b in folded_diagram(1)["blocks"]}
-    fs = make("fold_spd", n=n, bid="spd", r=RC_TAU / 1e-12, cs=1e-12, v0=0.0, vdd=1.2, temp=0.0, gamma=0.0, t0=RC_T0)
+    fs = make("fold_spd", n=n, bid="spd", r=RC_TAU / 1e-12, cs=1e-12, v0=0.0, vdd=1.2, temp=0.0, gamma=0.0, t0=RC_T0,
+              kmode=kmode)
     vd = make("vdac", n=n, bid="vdac", fsr=0.5, bits=10, gain=RC_KD * TV / 0.5, offset=0.1, center=0.1, a2=-2e-3,
               vn=0.0, vth=RC_VL)
     ps = make("pswap", n=n, bid="pswap", vref=RC_VL)
@@ -533,6 +544,38 @@ def main():
         end, endf = Ga[-10_000:, 5 + i].mean(), Gb[-1, 5 + i]
         ck(f"d. {nm} alone from {pert:+.0e} off: back within {tol:.0e}; inverted comparator moves it away",
            abs(end - hs[i]) < tol and abs(endf - hs[i]) > pert, f"end {end:+.4e} vs {hs[i]:+.4e}; inverted {endf:+.4e}")
+
+    # e. mode-dependent ramp rate (fold_spd kmode), no eps_0: the per-mode terms take the |u|-only error
+    KM, n, W = 0.01, 500_000, 400_000
+    q, h = dsm_sequence(LIB["dsm"], dict(LIB["dsm"].params, **P["dsm"]), n)
+    a = np.abs(q - 0.02 * (h - 0.5))                     # |u| as the block folds it (gdc at duty - 0.5)
+    AL = 1.2 * math.exp(-RC_T0 / RC_TAU)
+    Ev = KM / 2 * AL * np.exp(-RC_KAP * a) * (RC_T0 / RC_TAU + RC_KAP * a)       # after the swap, no S
+    Ev -= Ev.mean()                                      # the servo takes the mean
+    t1 = a - a.mean()
+    x2 = a * a - np.mean(a * a)
+    t2 = x2 - np.mean(x2 * t1) / np.mean(t1 * t1) * t1
+    GDk = RC_KD * TV
+    hk = np.array([np.mean(Ev * t1) / np.mean(t1 * t1), np.mean(Ev * t2) / np.mean(t2 * t2)]) / GDk
+    Gk, _, _ = open_loop_rc(n, dict(warm, muh1=2 ** -15, muh2=2 ** -12), 0.0, jit=JIT, mom=mom, kmode=KM)
+    hs = Gk[-W:, 5:].mean(axis=0)
+    bm = Gk[-W:, 5:].reshape(4, -1, 2).mean(axis=1)
+    ck("e. open loop, kmode 1 %: h1, h2 settle at the regression of the |u|-only error / G_D (5 %, 15 %)",
+       abs(hs[0] / hk[0] - 1) < 0.05 and abs(hs[1] / hk[1] - 1) < 0.15,
+       f"h1 {hs[0]:+.4e} vs {hk[0]:+.4e} ({hs[0] / hk[0] - 1:+.1%}), h2 {hs[1]:+.4e} vs {hk[1]:+.4e} "
+       f"({hs[1] / hk[1] - 1:+.1%}); 100 k batch means h1 " + " ".join(f"{x / hk[0] - 1:+.1%}" for x in bm[:, 0])
+       + ", h2 " + " ".join(f"{x / hk[1] - 1:+.1%}" for x in bm[:, 1]))
+    gk = {f"{nm}_0": float(x) for nm, x in zip(NAMES, Gk[-W:, :5].mean(axis=0))}
+    _, Yb, _ = open_loop_rc(30_000, dict(warm, **frozen), 0.0, mom=mom)
+    _, Y0, _ = open_loop_rc(30_000, dict(gk, **frozen), 0.0, mom=mom, kmode=KM)
+    _, Y1, _ = open_loop_rc(30_000, dict(gk, **frozen, h1_0=float(hs[0]), h2_0=float(hs[1])), 0.0, mom=mom, kmode=KM)
+    rb, r0, r1 = Yb.std(), Y0.std(), Y1.std()
+    pred = Ev[:30_000].std()
+    xs = math.sqrt(max(r0 ** 2 - rb ** 2, 0.0))
+    ck("e. residue (frozen, noise off): terms on = level without mismatch (5 %); off: excess = rms error (10 %)",
+       r1 < 1.05 * rb and abs(xs / pred - 1) < 0.10,
+       f"no mismatch {rb * 1e3:.4f} mV, kmode on {r1 * 1e3:.4f} mV, off {r0 * 1e3:.4f} mV: excess "
+       f"{xs * 1e3:.4f} vs {pred * 1e3:.4f} mV")
 
     print(f"{ck.n} checks: " + ("all passed" if ck.ok else "FAILURES"))
     return 0 if ck.ok else 1

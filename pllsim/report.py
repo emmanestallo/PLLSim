@@ -202,6 +202,32 @@ def find_spurs(f, L, res, thresh=10.0, nmax=6):
     of a strong line, so one tone on a low floor came out as two entries: the second carried the share
     of the first line's power in the bins the two windows had in common, e.g. -69 dBc next to a -66 dBc
     line, 42 kHz away.)
+
+    Limits that follow from these rules. df is the bin spacing (fs / nfft; with the report's zero padding
+    res / 2 < df <= res) and half = ceil(2 res / df) + 1 bins (3 when nfft = nperseg, up to 5 with padding),
+    so 2 half df is 5 to 8 res. res = fs / nperseg is about 4.5 / (record length) (welch_segment).
+      Lowest frequency: candidate bins start 2 half bins above the first bin of the band, at f[0] + 2 half df
+          (about fmin + 5 to 8 res). A line whose peak lies lower is found only through a bin of its main
+          lobe (+-2 res) at or above that point that is itself thresh over the floor, so a strong line
+          reaches down to about 2 res below that point, never below f[0] + half df. The top of the band
+          loses half bins.
+      Spacing: a weaker line whose candidate bin or peak lies within 2 half bins (5 to 8 res) of a stronger
+          line already found is dropped, and its power inside the stronger line's window (+-half bins) is
+          added to the stronger line's level. Beyond that the weaker line's peak search (+-half bins around
+          its candidate) can still end on the stronger line's skirt, where the window's leakage is higher
+          than the weaker line's own peak: the line is then reported up to half bins too close to the
+          stronger one, with a level that includes the skirt (too high). With the Hann window this needs
+          a large level difference (seen at 60 dB, 6 to 8.5 res apart: shifted by up to 2.5 res, +14 dB;
+          not seen at 38 dB). Without zero padding a tone centred on a bin has no leakage past +-1 bin.
+      Floor and threshold: a bin is a candidate when it is thresh dB over the running median of
+          w = max(15 half, 41) bins (about 7.5 half bins, 18 to 30 res, to either side). A tone of
+          integrated power P has a Hann peak density of P / (1.5 res), so the smallest line reported is about
+          floor + thresh + 10 log10(1.5 res) (dBc, floor in dBc/Hz), up to 1.4 dB more for a tone between
+          two bins when nfft = nperseg: it falls with the floor and with a longer record (a record four times
+          longer lowers it by 6 dB). The median rises near a line strong enough for its skirt to fill a
+          large part of the window, so a weak line close to a very strong one can drop out (seen: -80 dBc
+          at 6 to 15 res from a -10 dBc line, floor -130 dBc/Hz).
+      Only the nmax strongest lines are returned.
     """
     from scipy.ndimage import median_filter
     if len(f) < 50:

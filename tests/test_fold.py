@@ -11,6 +11,12 @@ duty correction before the polynomial (lms.dcpre) and the linear model of the fo
    d. noise variance per source at a fixed on-time (200 k samples): reset kT/cs exp(-2 on / tau), resistor
       kT/cs (1 - exp(-2 on / tau)), current source 4 kT gamma I on / (veff cs^2), t0 jitter (K_d jt0)^2; the
       pair has twice the variance of one side; temp = 0 is noiseless and makes no draws on the shared generator.
+   e. kmode (mode-dependent ramp rate): v = v0 + sum over sides of (vdd - v0)(1 - exp(-on (1 + S kmode / 2) / tau_i))
+      for S = +1 and -1, sides 1 and 2, with and without kmis; for kmode = 1 % the first-order form
+      v(kmode) - v(0) = S (kmode / 2)(on / tau_i)(vdd - v0) exp(-on / tau_i) per side holds up to the second-order
+      remainder -(kmode / 2)^2 (on / tau_i)^2 (vdd - v0) exp(-on / tau_i) / 2 (within 5 %); with kmode = 1 the
+      reset noise decays with the mode's tau and the current-source noise scales with the mode's current (S = -1,
+      200 k samples, 2 %).
 2. pswap: v_out = vref + S (v_in - vref) + S vos_post; s = 0 means +1.
 3. fold_lms, open loop with ideal edges (the divider edge exactly (q + (duty - 0.5) h) T_vco after the reference,
    a bent ramp, a DAC with a bow), each coefficient from a perturbed start with the others at their settled
@@ -175,9 +181,46 @@ def main():
     ck("far from lock, after the swap: late > lock level, early < lock level, both modes",
        ys[0] > vl and ys[1] > vl and ys[2] < vl and ys[3] < vl, " ".join(f"{y - vl:+.3f}" for y in ys))
 
+    # kmode: each mode's own time constants tau_i / (1 + S kmode / 2)
+    for sides, kmis in ((1, 0.0), (2, 0.0), (2, 0.05)):
+        taus = [TAU] + ([TAU / (1 + kmis)] if sides == 2 else [])
+        worst = 0.0
+        for km in (0.01, -0.03, 0.5):
+            b = make("fold_spd", **dict(SPD, temp=0.0, sides=sides, kmis=kmis, kmode=km, skew=2e-12))
+            for S in (1, -1):
+                for dt in (-40e-12, -5e-12, 0.0, 7e-12, 50e-12):
+                    on = S * dt + 31.25e-12 + S * 1e-12
+                    want = 0.1 + sum(A * (1 - math.exp(-on * (1 + S * km / 2) / t)) for t in taus) if on > 0 else 0.1
+                    worst = max(worst, abs(FS.step(b, 1e-9, 1e-9 + dt, S) - want))
+        ck(f"kmode: v = v0 + sum (vdd - v0)(1 - exp(-on (1 + S kmode/2) / tau_i)) (sides {sides}, kmis {kmis})",
+           worst < 1e-12, f"max error {worst:.1e} V (kmode 1 %, -3 %, 50 %)")
+    km, worst = 0.01, 0.0
+    for sides, kmis in ((1, 0.0), (2, 0.05)):
+        taus = [TAU] + ([TAU / (1 + kmis)] if sides == 2 else [])
+        b0 = make("fold_spd", **dict(SPD, temp=0.0, sides=sides, kmis=kmis))
+        bk = make("fold_spd", **dict(SPD, temp=0.0, sides=sides, kmis=kmis, kmode=km))
+        for S in (1, -1):
+            for dt in (-20e-12, 0.0, 30e-12, 60e-12):
+                on = S * dt + 31.25e-12
+                if on <= 0:                                     # wrong order: no ramp in either block
+                    continue
+                lin = sum(S * km / 2 * on / t * A * math.exp(-on / t) for t in taus)
+                rem = sum(-(km / 2) ** 2 * (on / t) ** 2 * A * math.exp(-on / t) / 2 for t in taus)
+                dv = FS.step(bk, 0.0, dt, S) - FS.step(b0, 0.0, dt, S)
+                worst = max(worst, abs((dv - lin) / rem - 1))
+    ck("kmode 1 %: v(kmode) - v(0) = first-order term + second-order remainder (5 %)", worst < 0.05,
+       f"max relative deviation of the remainder {worst:.1e}")
     n = 200_000
     on = 31.25e-12 + 25e-12
     kT = KB * 300.0
+    for src in ("rst", "isrc"):
+        sw = {k: (None if k == src else 0) for k in ("rst", "res", "isrc")}
+        b = make("fold_spd", n=n, **dict(SPD, kmode=1.0, **sw))
+        v = np.array([FS.step(b, 0.0, -(on - 31.25e-12), -1) for b.sim.k in range(n)])     # S = -1: 1/tau_S = 0.5/tau
+        var = (kT / 1e-12 * math.exp(-2 * on * 0.5 / TAU) if src == "rst"
+               else 4 * kT * (A / (TAU / 1e-12)) * 0.5 * on / (0.2 * 1e-24))
+        ck(f"kmode 1, S = -1: {src} noise with the mode's tau / current", abs(v.var() / var - 1) < 0.02,
+           f"{math.sqrt(v.var()) * 1e6:.2f} vs {math.sqrt(var) * 1e6:.2f} uV")
     d2 = math.exp(-2 * on / TAU)
     I = A / (TAU / 1e-12)
     Kon = A * math.exp(-on / TAU) / TAU

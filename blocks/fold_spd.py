@@ -38,6 +38,24 @@ Noise (per side, independent; white from cycle to cycle, the capacitor is reset 
     noiseless. The noise of the second side uses its own draws, so the pair has sqrt(2) the noise of one side
     for twice the slope.
 
+Mode-dependent ramp rate (kmode)
+    The two modes may charge the capacitor through different paths (a different switch resistance), so the ramp
+    rate differs between them. With kmode the cycle's time constant of every side depends on the mode S:
+
+        1 / tau_{i,S} = (1 + S kmode / 2) / tau_i        (S = +1 has the faster ramp for kmode > 0;
+                                                          on top of kmis for sides = 2)
+
+    and everything in that cycle uses tau_{i,S}: the ramp, the decay of the reset noise and the build-up of the
+    resistor noise; the current-source noise (gamma > 0) scales with the mode's current, I (1 + S kmode / 2).
+    To first order the sample in mode S moves by S (kmode / 2) (on / tau) (vdd - v0) exp(-on / tau) per side.
+    After the polarity swap that term has no S in front: it is an error of |u| alone, which no code of |u|
+    can cancel (the code reaches the gm input as S G_D d). The PLL removes its mean with a static phase error,
+    and the rest, (kmode / 2) A_L kappa exp(-kappa a) (a - a~) per side (A_L = (vdd - v0) exp(-t0 / tau),
+    kappa = T_vco / tau, a = |u|, a~ = E[a exp(-kappa a)] / E[exp(-kappa a)]), appears near an integer channel
+    as a spur at the first accumulator's sawtooth frequency. The per-mode terms of `fold_lms` (muh1, muh2)
+    cancel it. pllsim.linear ignores kmode: the slope averaged over both modes changes only in the second order
+    of kmode. kmode = 0 (default) is bit-identical to the block without it.
+
 Parameters
     r, cs   resistor (ohm) and sampling capacitor (F) of each side.
     v0      reset (start) level (V).
@@ -50,6 +68,7 @@ Parameters
     skew    timing skew between the two modes (s): adds S skew / 2 to the on-time.
     sides   1 (single-ended) or 2 (complementary pair).
     kmis    relative slope mismatch of the second side (sides = 2).
+    kmode   relative difference of the ramp rate between the two modes (below); 0 = none. |kmode| < 2.
 
 Inputs
     ref     reference edge time (s).
@@ -64,6 +83,8 @@ State kept between cycles
             always drawn, so a source switched off leaves every other block's numbers unchanged), or None when off.
     zc      per side, the current-source draws (own generator, only with gamma > 0), or None.
     zj      the t0-jitter draws times jt0 (own generator, only with jt0 > 0), or None.
+    tmode, cmode  per mode S (+1, -1), the sides' time constants tau_i / (1 + S kmode / 2) and current-source
+            noise coefficients times (1 + S kmode / 2).
     nwrong  number of cycles with on <= 0 (wrong edge order).
 
 Not modelled: the switch turn-on time and any non-ideality of the ramp start near on = 0 (the model is exact down
@@ -77,7 +98,7 @@ import numpy as np
 inputs = {"ref": "time", "div": "time", "s": "digital"}
 outputs = {"v": "voltage"}
 params = {"r": 1e3, "cs": 1e-12, "v0": 0.1, "vdd": 5.0, "temp": 300.0, "gamma": 0.0, "veff": 0.2,
-          "t0": 30e-12, "jt0": 0.0, "skew": 0.0, "sides": 1, "kmis": 0.0}
+          "t0": 30e-12, "jt0": 0.0, "skew": 0.0, "sides": 1, "kmis": 0.0, "kmode": 0.0}
 defaults = {"s": 1}
 noise = {"res": 0, "rst": 0, "isrc": 0, "jt0": 0.0}   # res, rst, isrc: internal switches; jt0: a parameter
 
@@ -102,6 +123,8 @@ def reset(b):
         raise ValueError("fold_spd: need gamma >= 0, and veff > 0 with gamma > 0")
     if int(b.sides) == 2 and not b.kmis > -1:
         raise ValueError("fold_spd: need kmis > -1")
+    if not abs(b.kmode) < 2:
+        raise ValueError("fold_spd: need |kmode| < 2")
     m = int(b.sides)
     b.taus = [b.r * b.cs] + ([b.r * b.cs / (1.0 + b.kmis)] if m == 2 else [])
     kT = KB * b.temp
@@ -122,6 +145,10 @@ def reset(b):
             zc = g.standard_normal(n)
         b.zc.append(zc.tolist() if (zc is not None and ccs > 0 and on("isrc")) else None)
     b.zj = (_gen(b, "jt0").standard_normal(n) * b.jt0).tolist() if b.jt0 > 0 else None
+    # per mode S = +1 / -1: tau_i / (1 + S kmode / 2) and the current-source coefficient times (1 + S kmode / 2);
+    # with kmode = 0 both are the values above exactly (x / 1.0 and x * 1.0)
+    b.tmode = {S: [tau / (1.0 + S * b.kmode / 2) for tau in b.taus] for S in (1, -1)}
+    b.cmode = {S: [c * (1.0 + S * b.kmode / 2) for c in b.ccs] for S in (1, -1)}
     b.dvr = b.vdd - b.v0
     b.nwrong = 0
 
@@ -134,7 +161,8 @@ def step(b, ref, div, s):
         on += b.zj[k]
     v = b.v0
     if on > 0:
-        for i, tau in enumerate(b.taus):
+        ccs = b.cmode[S]
+        for i, tau in enumerate(b.tmode[S]):               # this mode's time constants (kmode)
             d = math.exp(-on / tau)                        # (vdd - v) / (vdd - v0) of this side
             v += b.dvr * (1.0 - d)
             if b.zr[i] is not None:                        # reset kT/cs, decayed through r
@@ -142,7 +170,7 @@ def step(b, ref, div, s):
             if b.zs[i] is not None:                        # the resistor's noise over the on-time
                 v += math.sqrt(-b.var_c * math.expm1(-2 * on / tau)) * b.zs[i][k]
             if b.zc[i] is not None:                        # current-source channel noise over the on-time
-                v += math.sqrt(b.ccs[i] * on) * b.zc[i][k]
+                v += math.sqrt(ccs[i] * on) * b.zc[i][k]
     else:
         b.nwrong += 1                                      # the ramp never started: reset level and its kT/cs
         for i in range(len(b.taus)):

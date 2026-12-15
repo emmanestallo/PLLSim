@@ -88,7 +88,8 @@ def fold_diagrams():
     """The sign-folded loop of tests/test_fold.py as it is (one side, noise on, fhp 0.5 MHz), the pair with the
     optional features on: fold_lms centred = 1 and epost = 1, a cmp after pswap (offset, noise, threshold servo),
     pswap.vos_post, the LMS adapting from cycle 5000; and the pair again with a gm offset and the per-mode terms
-    adapting from non-zero starts (fold_permode)."""
+    adapting from non-zero starts (fold_permode), and that once more with a mode-dependent ramp rate (fold_spd
+    kmode = 1 %, fold_kmode)."""
     from test_fold import folded_diagram
     base = folded_diagram(1, cycles=CYCLES)
     opt = folded_diagram(2, cycles=CYCLES, lms={"centred": 1, "epost": 1, "start": 5000, "gos_0": 1 / 6},
@@ -104,7 +105,9 @@ def fold_diagrams():
             blk["params"].update(muh1=2 ** -12, muh2=2 ** -10, h1_0=-1e-3, h2_0=5e-4)
         if blk["id"] == "gm":
             blk["params"]["vref"] = vl + 2e-3
-    return {"fold_se": base, "fold_options": opt, "fold_permode": pmode}
+    kmode = copy.deepcopy(pmode)
+    next(b for b in kmode["blocks"] if b["id"] == "spd")["params"]["kmode"] = 0.01
+    return {"fold_se": base, "fold_options": opt, "fold_permode": pmode, "fold_kmode": kmode}
 
 
 def diagrams():
