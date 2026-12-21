@@ -234,9 +234,64 @@ def g_dlf(p):
         p.restore()
 
 
+def g_cmp(p):
+    """Comparator: an amplifier whose output is a decision, low or high."""
+    _line(p, (4, 7), (10, 7))
+    _line(p, (4, 13), (10, 13))
+    path = QtGui.QPainterPath(P(10, 2.5))
+    path.lineTo(P(10, 17.5))
+    path.lineTo(P(25, 10))
+    path.closeSubpath()
+    p.drawPath(path)
+    _line(p, (25, 10), (30, 10))
+    _line(p, (30, 15), (38, 15), (38, 5), (46, 5))
+
+
+def g_vdac(p):
+    """A DAC (the pentagon) with the staircase of its codes."""
+    path = QtGui.QPainterPath(P(5, 2.5))
+    path.lineTo(P(30, 2.5))
+    path.lineTo(P(39, 10))
+    path.lineTo(P(30, 17.5))
+    path.lineTo(P(5, 17.5))
+    path.closeSubpath()
+    p.drawPath(path)
+    _line(p, (9, 14.5), (14, 14.5), (14, 11.5), (19, 11.5), (19, 8.5), (24, 8.5), (24, 5.5), (29, 5.5))
+    _line(p, (39, 10), (46, 10))
+
+
+def g_pswap(p):
+    """A differential pair, crossed."""
+    _line(p, (4, 5), (17, 5), (33, 15), (46, 15))
+    _line(p, (4, 15), (17, 15), (33, 5), (46, 5))
+
+
+def g_fold_spd(p):
+    """The folded on-time |u| (a V about u = 0), switched onto the hold capacitor."""
+    c = QtGui.QPen(p.pen())
+    _pen(p, c.color(), w=0.8, dash=True)
+    _line(p, (9, 3), (9, 18))                                   # u = 0
+    p.setPen(c)
+    _line(p, (2, 6), (9, 17), (16, 6), (24, 6))
+    _switch(p, 24, 32, 6)
+    _line(p, (32.9, 6), (47, 6))
+    _cap(p, 40, 6, 18, w=6)
+
+
+def g_fold_lms(p):
+    """The signed quantization error (a sawtooth) with its negative half folded up: the magnitude |u|."""
+    c = QtGui.QPen(p.pen())
+    _pen(p, c.color(), w=0.9, dash=True)
+    for x in (4, 25):
+        _line(p, (x, 17), (x + 10.5, 10))                       # the half of u below zero
+    p.setPen(c)
+    _line(p, (4, 3), (14.5, 10), (25, 3), (35.5, 10), (46, 3))  # |u|
+
+
 GLYPHS = {"vco": g_vco, "dco": g_dco, "lf_vco": g_lf_vco, "reference": g_reference, "dtc": g_dtc, "spd": g_spd,
           "sspd": g_sspd, "slope_spd": g_slope_spd, "bbpd": g_bbpd, "gm": g_gm, "loop_filter": g_loop_filter,
-          "divider": g_divider, "dsm": g_dsm, "lms": g_lms, "dlf": g_dlf}
+          "divider": g_divider, "dsm": g_dsm, "lms": g_lms, "dlf": g_dlf, "cmp": g_cmp, "vdac": g_vdac,
+          "pswap": g_pswap, "fold_spd": g_fold_spd, "fold_lms": g_fold_lms}
 
 
 def icon_color(cls):
