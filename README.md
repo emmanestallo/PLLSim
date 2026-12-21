@@ -11,6 +11,58 @@ python3 -m pllsim examples/bbpd_dpll.json      # no GUI: prints the jitter, save
 
 Every run, from the GUI or the command line, also re-runs each noise source alone and saves a phase-noise figure next to the diagram; the GUI opens it in its own window. See **Phase-noise report** below.
 
+## Installation
+
+PLLSim is not a packaged library: you download the repository and run it in place. It needs Python 3.9 or newer and the five packages in `requirements.txt` (numpy, scipy, matplotlib, pyqtgraph and PyQt5; PyQt6 or PySide6 work in place of PyQt5). The tests, the validation scripts and the figure generators in `docs/` use the same packages.
+
+### macOS and Linux
+
+```bash
+git clone https://github.com/emmanestallo/PLLSim.git
+cd PLLSim
+python3 -m venv .venv                          # optional: keeps the packages out of the system Python
+source .venv/bin/activate
+python3 -m pip install -r requirements.txt
+python3 pllsim_gui.py
+```
+
+Without the virtual environment, install with `python3 -m pip install --user -r requirements.txt`, as in the quick start above.
+
+### Windows
+
+1. Install Python from [python.org](https://www.python.org/downloads/windows/) and tick **Add python.exe to PATH** in the installer.
+2. Get the repository: install [Git for Windows](https://git-scm.com/download/win) and clone it as below, or use **Code → Download ZIP** on the GitHub page and unpack it.
+3. In PowerShell:
+
+```powershell
+git clone https://github.com/emmanestallo/PLLSim.git
+cd PLLSim
+py -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python pllsim_gui.py
+```
+
+If PowerShell refuses to run `Activate.ps1`, allow scripts for that window with `Set-ExecutionPolicy -Scope Process RemoteSigned` and run it again, or use Command Prompt, where the activation is `.venv\Scripts\activate.bat`.
+
+Every command in this README is written as `python3 ...`. On Windows type `python ...` (inside the virtual environment) or `py ...` instead, and paths may use either slash: `python -m pllsim examples\bbpd_dpll.json`. A command with a variable in front, such as `QT_QPA_PLATFORM=offscreen python3 docs/make_screenshots.py`, becomes two lines in PowerShell:
+
+```powershell
+$env:QT_QPA_PLATFORM = "offscreen"
+python docs/make_screenshots.py
+```
+
+### Check the installation
+
+```bash
+python3 -m pllsim examples/bbpd_dpll.json      # prints the jitter and saves examples/runs/bbpd_dpll_pn.png
+python3 tests/test_vdac.py                     # a few seconds; every line should read PASS
+```
+
+### Optional
+
+Rebuilding the slide PDFs in `docs/` (`docs/export_pdf.py`) also needs Chrome or Chromium, which it runs headless. The script looks on the `PATH` for `google-chrome`, `google-chrome-stable`, `chromium` or `chromium-browser`, so on Windows one of those names has to be on the `PATH`. Nothing else in the repository uses it.
+
 ## What is in it
 
 | Example | Blocks |
