@@ -45,10 +45,10 @@ def main():
     r = run(d, lib)
     e = r.edges["div"]
     f, L, jit, fs = phase_noise(e, 1e5, 1e9)
-    K, _ = welch_segments(len(e))
+    w = welch_segments(len(e))
     Lpred = (2 * np.pi) ** 2 * F0 * SIG ** 2 / (4 * np.sin(np.pi * f / F0) ** 2)
     for lo, hi in ((1e5, 1e6), (1e6, 1e7), (1e7, 1e8), (1e8, 1e9)):
-        err, sig = band_compare(f, 10 ** (L / 10), Lpred, lo, hi, K)
+        err, sig = band_compare(f, 10 ** (L / 10), Lpred, lo, hi, *w)
         ck(f"oscillator edges, white FM, {lo:.0e}-{hi:.0e} Hz", abs(err) <= 4 * sig,
            f"{err:+.3f} dB  (sigma {sig:.3f} dB)")
     fj, _, jit_m, _ = phase_noise(e, 1e6, 1e8)
@@ -56,9 +56,9 @@ def main():
     ck("oscillator jitter 1-100 MHz vs sqrt(2 int f0^3 s^2/f^2)/(2 pi f0)",
        abs(jit_m / jit_p - 1) < 0.05, f"{jit_m * 1e15:.2f} fs vs {jit_p * 1e15:.2f} fs")
     fd, Ld, _ = r.spectrum("div.div", 1e5, FREF / 2)
-    Kd, _ = welch_segments(len(r.times["div.div"]))
+    wd = welch_segments(len(r.times["div.div"]))
     Ldp = (2 * np.pi) ** 2 * FREF * N * SIG ** 2 / (4 * np.sin(np.pi * fd / FREF) ** 2)
-    err, sig = band_compare(fd, 10 ** (Ld / 10), Ldp, 1e5, FREF / 2, Kd)
+    err, sig = band_compare(fd, 10 ** (Ld / 10), Ldp, 1e5, FREF / 2, *wd)
     ck("divider edge (rate fref), 0.1-75 MHz", abs(err) <= 4 * sig, f"{err:+.3f} dB  (sigma {sig:.3f} dB)")
     off = 10 * math.log10(np.interp(1e6, f, 10 ** (L / 10)) / np.interp(1e6, fd, 10 ** (Ld / 10)))
     ck("divider reads 20 log10 N below the oscillator at 1 MHz", abs(off - 20 * math.log10(N)) < 1.5,
@@ -68,16 +68,15 @@ def main():
     d = diagram([("ref", "reference", {"pn_dbc": -150.0})], [], cycles=50_000, pn_cycles=50_000)
     r2 = run(d, lib)
     fr, Lr, jr = r2.spectrum("ref.t")
-    Kr, _ = welch_segments(len(r2.times["ref.t"]))
-    err, sig = band_compare(fr, 10 ** (Lr / 10), np.full(fr.shape, 1e-15), 1e5, FREF / 2, Kr)
+    wr = welch_segments(len(r2.times["ref.t"]))
+    err, sig = band_compare(fr, 10 ** (Lr / 10), np.full(fr.shape, 1e-15), 1e5, FREF / 2, *wr)
     ck("reference floor -150 dBc/Hz, 0.1-75 MHz", abs(err) <= 4 * sig, f"{err:+.3f} dB  (sigma {sig:.3f} dB)")
     jp = math.sqrt(2 * 1e-15 * (fr[-1] - fr[0])) / (2 * math.pi * FREF)
     ck("reference jitter vs sqrt(2 L B)/(2 pi fref)", abs(jr / jp - 1) < 0.03, f"{jr * 1e15:.1f} fs vs {jp * 1e15:.1f} fs")
 
     # (c) phase tone and the dBc/Hz -> dBc rule
     n = 50_000
-    K3, seg = welch_segments(n)
-    nfft = 1 << (seg - 1).bit_length()
+    _, seg, nfft = welch_segments(n)
     fm = round(5e6 / (FREF / nfft)) * FREF / nfft        # on an FFT bin
     amp = 1e-3
     d = diagram([("ref", "ref_pm", {"amp": amp, "fm": fm})], [], cycles=n, pn_cycles=n)

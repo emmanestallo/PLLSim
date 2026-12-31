@@ -6,7 +6,7 @@ shaped noise (delta-sigma) leaks ~40 dB into the low-offset bins. Set WINDOW = "
 to reproduce pwelch exactly.
 """
 import numpy as np
-from scipy.signal import welch, detrend
+from scipy.signal import get_window, welch, detrend
 
 WINDOW = "hann"
 
@@ -45,6 +45,42 @@ def _welch(x, fs):
     seg, nfft = welch_segment(len(x))
     return welch(x, fs=fs, window=WINDOW, nperseg=seg, noverlap=seg // 2,
                  nfft=nfft, detrend=False, return_onesided=True, scaling="density")
+
+
+def _bin_correlation(nperseg, nfft, shift, lags):
+    """|sum_m w_m w_(m+shift) exp(-j 2 pi d m / nfft)|^2 / (sum w^2)^2 for d = 0 .. lags: the correlation of two
+    periodograms d bins apart, of one segment (shift 0) or of two segments `shift` samples apart."""
+    w = get_window(WINDOW, nperseg)
+    return np.abs(np.fft.rfft(w[:nperseg - shift] * w[shift:], nfft)[:lags + 1]) ** 2 / np.sum(w ** 2) ** 2
+
+
+def band_scatter(p, nperseg, nfft, segments):
+    """Relative standard deviation of the band power sum(P_i) of a spectrum estimated as in _welch.
+
+    p: predicted densities at adjacent bins (only their ratios matter; a bin left out of the band is p = 0, so that
+    the lags of the others stay right). segments: number K of averaged segments, 50 % overlap. In dB: 10 / ln 10
+    times the result, while that is << 1.
+
+        Var = (1/K) sum_ij p_i p_j [c_|i-j| + 2 (K-1)/K x_|i-j|],     result = sqrt(Var) / sum(p)
+
+    c_d and x_d are the correlations of bins d apart within one segment and between two overlapping ones
+    (_bin_correlation). For Hann without padding c_1 = 4/9, c_2 = 1/36, x_0 = 1/36, and a wide flat band tends to
+    2.11 / (K bins). The equivalent noise bandwidth 1.5 is not that factor: it relates a tone's peak to its power.
+    Assumes a stationary Gaussian signal, a density that varies little within the window's main lobe (+-2 fs/nperseg)
+    and a band away from 0 and fs/2. A spectrum dominated by deterministic tones (a MASH sequence, a limit cycle) is
+    not Gaussian: the value is then only indicative.
+    """
+    p = np.asarray(p, float)
+    if p.ndim != 1 or not p.sum() > 0 or segments < 1 or nfft < nperseg:
+        raise ValueError("band_scatter needs a 1-D p with a positive sum, segments >= 1 and nfft >= nperseg")
+    # Lags up to 32 resolution widths. For Hann, c_d is nil beyond 3 widths and x_d falls as d^-6 (its odd lags; the
+    # even ones vanish sooner), so what is left out is below 1e-9 of the result.
+    # x_d is taken at the estimator's own step between segments, nperseg - nperseg // 2 (an overlap of nperseg // 2).
+    lags = min(len(p) - 1, nfft // 2, -(-32 * nfft // nperseg))
+    corr = (_bin_correlation(nperseg, nfft, 0, lags)
+            + 2 * (segments - 1) / segments * _bin_correlation(nperseg, nfft, nperseg - nperseg // 2, lags))
+    var = corr[0] * np.dot(p, p) + 2 * sum(corr[d] * np.dot(p[:-d], p[d:]) for d in range(1, lags + 1))
+    return float(np.sqrt(var / segments) / p.sum())
 
 
 def edge_phase_noise(t, tref, fmin=0.0, fmax=np.inf):

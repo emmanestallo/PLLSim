@@ -3,8 +3,13 @@
 The timestamp model and the linear model share the kT/C formula, so their agreement does not fix
 its absolute level. These vectors do: in-band L = kT / (C * fref * kpd^2) per single-ended
 sampler, halved for a differential pair (twice the noise, twice the gain).
-- SSPD, C = 5 fF, fref = 40 MHz, A_vco = 0.5 V, differential: -134 dBc/Hz (Gao 2015; PLLDesigner -133.83)
-- RS-PD, C = 10 pF, N = 48, A_ref = 0.5 V, fref = 50 MHz, differential: -134.2 dBc/Hz (Sharma JSSC'19 eq. 4)
+- SSPD, C = 10 fF, fref = 55 MHz, A_vco = 0.4 V, single-ended: Gao et al., JSSC 44(12), 2009, eq. 14,
+  L = kT / (C_sam A_vco^2 fref), gives -133.27 dBc/Hz at 300 K; the paper prints -133
+- SSPD, C = 5 fF, fref = 40 MHz, A_vco = 0.5 V, differential: -133.83 dBc/Hz, second-hand (PLLDesigner);
+  not in that paper
+- RS-PD, C = 10 pF, N = 48, A_ref = 0.5 V, fref = 50 MHz, differential: -134.18 dBc/Hz from Sharma and
+  Krishnaswamy, JSSC 54(5), 2019, eq. 4. The paper's text prints -134.9, which eq. 4 gives at N = 44.2
+  (2.21 GHz / 50 MHz, the carrier its Fig. 7 is normalised to)
 Also: the reference floor passes as N^2 * L_ref in band, and free-running VCO noise is f0^3 sigma^2 / f^2.
 
 Regressions:
@@ -45,10 +50,13 @@ def main():
         ok &= good
         print(f"{'PASS' if good else 'FAIL'}  {name:52s} {got:9.3f}  (expected {want} ± {tol})")
 
+    gao = SamplingPLL(55e6, 40, "ss", 0.4, 1e-4, 0.0, LF, 50e6, cs=10e-15, temp=300.0)
+    check("SSPD kT/C, Gao eq. 14: 10 fF, 55 MHz, 0.4 V, single-ended", inband(gao, "sampler"), -133.27, 0.05)
+    check("the same vs the printed value (rounded to 1 dB)", inband(gao, "sampler"), -133, 0.5)
     ss = SamplingPLL(40e6, 55, "ss", 0.5, 1e-4, 0.0, LF, 50e6, cs=5e-15, temp=300.0)
-    check("SSPD kT/C, 5 fF, 40 MHz, 0.5 V, differential", inband(ss, "sampler") - 10 * math.log10(2), -133.83, 0.05)
+    check("SSPD kT/C, second-hand: 5 fF, 40 MHz, 0.5 V, differential", inband(ss, "sampler") - 10 * math.log10(2), -133.83, 0.05)
     rs = SamplingPLL(50e6, 48, "rs", 0.5, 1e-3, 0.0, LF, 100e6, cs=10e-12, temp=300.0)
-    check("RS-PD kT/C, 10 pF, N = 48, 50 MHz, 0.5 V, differential", inband(rs, "sampler") - 10 * math.log10(2), -134.18, 0.05)
+    check("RS-PD kT/C, Sharma eq. 4: 10 pF, N = 48, 50 MHz, 0.5 V, differential", inband(rs, "sampler") - 10 * math.log10(2), -134.18, 0.05)
     ref = SamplingPLL(150e6, 43, "ss", 0.3, 1e-4, 0.0, LF, 50e6, ref_dbc=-150.0)
     check("reference -150 dBc/Hz in band, N = 43 (+32.67 dB)", inband(ref, "reference"), -150 + 20 * math.log10(43), 0.02)
     vco = SamplingPLL(150e6, 43, "ss", 0.3, 1e-4, 0.0, LF, 50e6, vco_jitter=2e-15)

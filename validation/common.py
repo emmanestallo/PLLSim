@@ -16,7 +16,8 @@ HERE = Path(__file__).resolve().parent
 FIG = HERE / "figures"
 sys.path.insert(0, str(ROOT))
 
-from pllsim import load_library, load_block_file  # noqa: E402
+from pllsim import band_scatter, load_library, load_block_file  # noqa: E402
+from pllsim.analysis import welch_segment  # noqa: E402
 
 DB = 10 / math.log(10)            # 4.343 dB per neper
 
@@ -40,27 +41,28 @@ def diagram(blocks, wires, fref=150e6, cycles=100_000, pn_cycles=50_000, seed=1)
 
 
 def welch_segments(n):
-    """Number of Welch segments pllsim.analysis uses for a record of n samples."""
-    seg = max(256, min(n, int(n / 4.5)))
-    return (n - seg) // (seg // 2) + 1, seg
+    """(K, nperseg, nfft) of pllsim.analysis for a record of n samples: K segments, each nperseg - nperseg // 2
+    samples after the last. (With an odd nperseg that step is half a sample over nperseg / 2, and K is often 7, not 8.)"""
+    seg, nfft = welch_segment(n)
+    return (n - seg) // (seg - seg // 2) + 1, seg, nfft
 
 
-def band_compare(f, meas, pred, lo, hi, K):
+def band_compare(f, meas, pred, lo, hi, K, nperseg, nfft):
     """Integrated power of meas vs pred (both linear densities) over [lo, hi).
 
-    Returns (error dB, sigma dB). sigma is the estimator scatter of the band power:
-    4.34 dB * sqrt(1.5 / (K_eff * n_eff)), K_eff = K / 1.06 for Hann at 50 % overlap, the factor
-    1.5 for the correlation of adjacent Hann bins (as in tests/crosscheck.py), and
-    n_eff = (sum p)^2 / sum p^2 the effective number of bins: on a steep spectrum (1/f^2) the
-    lowest bins carry most of the band power, so the band has far fewer independent bins than it
-    has bins. (Checked: 20 seeds of a pure numpy random walk scatter by 0.54 dB over 0.1-75 MHz,
-    where counting every bin would claim 0.02 dB.)
+    K, nperseg, nfft: from welch_segments. Returns (error dB, sigma dB). sigma is the estimator
+    scatter of the band power, 4.34 dB * pllsim.band_scatter(pred in the band): the variance of the
+    sum of the bins with their correlation (Hann window, zero padding, 50 % overlap), each weighted
+    by its predicted density. On a steep spectrum (1/f^2) the lowest bins carry most of the band
+    power, so the band scatters far more than its number of bins suggests. (Checked: 20 seeds of a
+    pure numpy random walk scatter by 0.54 dB over 0.1-75 MHz, where a flat band of as many bins
+    would scatter by about 0.03 dB.) sigma assumes Gaussian noise: where MASH tones carry the power
+    it is only indicative.
     """
     m = (f >= lo) & (f < hi)
     p = pred[m]
-    n_eff = p.sum() ** 2 / (p ** 2).sum()
     err = 10 * math.log10(meas[m].sum() / p.sum())
-    sig = DB * math.sqrt(1.5 / (K / 1.06 * max(n_eff, 1.0)))
+    sig = DB * band_scatter(p, nperseg, nfft, K)
     return err, sig
 
 

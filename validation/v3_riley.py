@@ -48,8 +48,7 @@ def open_loop(lib, order):
                 [("dsm.N", "div.N"), ("dco.clk", "div.clk")], cycles=NPN + 1000, pn_cycles=NPN)
     r = run(d, lib)
     f, L, _ = r.spectrum("div.div", 1e4, FREF / 2)
-    K, _ = welch_segments(NPN)
-    return f, 10 ** (L / 10), s_dsm(f, order) / NBAR ** 2, K
+    return f, 10 ** (L / 10), s_dsm(f, order) / NBAR ** 2, welch_segments(NPN)
 
 
 def loop_design(nbar, fc=5e6, D=0.85, amp=0.5, kvco=100e6):
@@ -78,8 +77,7 @@ def closed_loop(lib, order, nint=NINT):
     m = SamplingPLL(FREF, nbar, "rs", p["amp"], p["gm"], p["tp"],
                     {k: p[k] for k in ("r", "c1", "c2")}, p["kvco"])
     H = m.transfer(f, "sd")[1]
-    K, _ = welch_segments(len(e))
-    return f, 10 ** (L / 10), np.abs(H) ** 2 * s_dsm(f, order), K, m
+    return f, 10 ** (L / 10), np.abs(H) ** 2 * s_dsm(f, order), welch_segments(len(e)), m
 
 
 def main():
@@ -90,22 +88,22 @@ def main():
     ck = Checks(f"V3  delta-sigma noise vs Riley et al. (1993), F/M = {F}/2^{BITS} = {F / M:.6f}")
     res = {}
     for order in (2, 3):
-        f, Lm, Lp, K = open_loop(lib, order)
+        f, Lm, Lp, w = open_loop(lib, order)
         res[("open", order)] = (f, Lm, Lp)
         for lo, hi in ((1e5, 1e6), (1e6, 1e7), (1e7, 75e6)):
-            err, sig = band_compare(f, Lm, Lp, lo, hi, K)
+            err, sig = band_compare(f, Lm, Lp, lo, hi, *w)
             ck(f"open loop, MASH order {order}, divider edge, {lo / 1e6:g}-{hi / 1e6:g} MHz", abs(err) <= 4 * sig,
                f"{err:+.3f} dB  (sigma {sig:.3f} dB)")
     exc = {}
     for order, nint in ((2, NINT), (3, NINT), (3, 4 * NINT)):
-        f, Lm, Lp, K, model = closed_loop(lib, order, nint)
+        f, Lm, Lp, w, model = closed_loop(lib, order, nint)
         res[("closed", order, nint)] = (f, Lm, Lp)
         for lo, hi in ((1e6, 1e7), (1e7, 75e6), (75e6, 3 * FREF)):
-            err, sig = band_compare(f, Lm, Lp, lo, hi, K)
+            err, sig = band_compare(f, Lm, Lp, lo, hi, *w)
             name = f"closed RS loop, N = {nint}, MASH order {order}, VCO edges, {lo / 1e6:g}-{hi / 1e6:g} MHz"
             if order == 3 and nint == NINT and lo == 1e6:
-                exc[nint] = (err, sig)          # judged by the scaling check below
-                print(f"INFO  {name:60s} {err:+.3f} dB  (sigma {sig:.3f} dB)  non-uniform sampling, see below")
+                exc[nint] = (err, sig)          # not scored: compared with 4 N below
+                print(f"INFO  {name:60s} {err:+.3f} dB  (sigma {sig:.3f} dB)  not scored, see N = 43 -> 172")
                 continue
             if order == 3 and lo == 1e6:
                 exc[nint] = (err, sig)
@@ -114,8 +112,9 @@ def main():
             fc, pm = model.metrics()
     # The sampling instant of a reference-sampling loop is the divider edge, which the MASH moves by
     # (1 - z^-1)^(m-1) e VCO periods: up to about +-2 Tvco for order 3, i.e. 4.6 % of T at N = 43.
-    # The LTI model assumes uniform sampling; the timing modulation multiplies the error and folds
-    # high-frequency quantization noise in. It scales with Tvco/T = 1/N, so at 4 N it must be gone.
+    # The LTI model assumes uniform sampling; the timing modulation multiplies the error and would fold
+    # high-frequency quantization noise in, by an amount that scales with Tvco/T = 1/N. The excess at N = 43
+    # is under 3 sigma, so this comparison is a consistency check of that mechanism, not a proof of it.
     (e1, s1), (e4, s4) = exc[NINT], exc[4 * NINT]
     ck("MASH-3 excess at 1-10 MHz vanishes as Tvco/T shrinks (N = 43 -> 172)", abs(e4) <= 4 * s4 and e4 < e1,
        f"{e1:+.3f} dB -> {e4:+.3f} dB  (sigma {s4:.3f} dB)")

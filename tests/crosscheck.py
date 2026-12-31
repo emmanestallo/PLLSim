@@ -14,8 +14,9 @@ B. At the VCO output (the last pn_cycles cycles). L(f) is estimated from the VCO
    f_vco aliases back; this is added to the prediction (it is under 0.05 dB below 400 MHz).
 
 Both use log-spaced groups (10 per decade, power average). For each group, z = error / sigma,
-where sigma = 4.34 dB * sqrt(1.5 / (K_eff * bins)) is the estimator scatter (K_eff = K / 1.06 for
-Hann at 50 % overlap, and 1.5 for the correlation of adjacent Hann bins). A comparison passes
+where sigma = 4.34 dB * pllsim.band_scatter is the estimator scatter of the group's power: K Hann
+segments at 50 % overlap, no zero padding, the correlation between bins, and each bin weighted by
+its predicted density (the group error is a ratio of sums over the bins). A comparison passes
 when every |z| <= 4. Groups within 3 bins of n*fref, or more than 50 dB below the source's
 peak, are left out.
 
@@ -32,7 +33,7 @@ from scipy.signal import welch, detrend
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 import cases  # noqa: E402
-from pllsim import run, only_noise
+from pllsim import band_scatter, run, only_noise
 from pllsim.linear import from_diagram
 
 SOURCES = {"reference": ("ref", "pn_dbc"), "vco": ("core", "jitter"), "sampler": ("pd", "cs")}
@@ -53,8 +54,8 @@ def edge_pn(edges, nperseg):
     return f, psd / 2, K, fs
 
 
-def groups(f, meas, pred, K, fref, band, extra=None):
-    """Rows (f, error dB, z, extra error dB) over log-spaced groups inside band."""
+def groups(f, meas, pred, K, nperseg, fref, band, extra=None):
+    """Rows (f, error dB, z, extra error dB) over log-spaced groups inside band. K segments of nperseg, unpadded."""
     res = f[1] - f[0]
     keep = (f >= band[0]) & (f <= band[1])
     nn = np.round(f / fref)
@@ -62,12 +63,13 @@ def groups(f, meas, pred, K, fref, band, extra=None):
     keep &= pred > pred[keep].max() * 1e-5
     edges = 10 ** (np.arange(math.floor(10 * math.log10(band[0])), math.ceil(10 * math.log10(band[1])) + 1) / 10)
     idx = np.digitize(f, edges)
-    keff = K / 1.06
     rows = []
     for g in np.unique(idx[keep]):
         m = keep & (idx == g)
         err = DB * math.log(meas[m].mean() / pred[m].mean())
-        sig = DB * math.sqrt(1.5 / (keff * m.sum()))
+        i = np.flatnonzero(m)
+        p = np.where(m, pred, 0.0)[i[0]:i[-1] + 1]          # a bin left out inside the group counts as 0
+        sig = DB * band_scatter(p, nperseg, nperseg, K)
         ex = DB * math.log(meas[m].mean() / extra[m].mean()) if extra is not None else float("nan")
         rows.append((f[m].mean(), err, err / sig, ex))
     return np.array(rows)
@@ -90,7 +92,7 @@ def tier_a(lib, mode, wide, pulsed, args, seed):
         f, p = f[3:-1], p[3:-1] / 2
         K = (len(x) - nps) // (nps // 2) + 1
         pred = m.sampled_contributions(f)[src]
-        out[src] = groups(f, p, pred, K, cases.FREF, (f[0], f[-1]))
+        out[src] = groups(f, p, pred, K, nps, cases.FREF, (f[0], f[-1]))
     return out
 
 
@@ -109,7 +111,7 @@ def tier_b(lib, mode, wide, pulsed, args, seed):
         if src == "vco":          # the edges sample the phase at f_vco: add the aliased free-running noise
             alias = m.vco_level() * ((np.pi / fv) ** 2 / np.sin(np.pi * f / fv) ** 2 - 1 / f ** 2)
             Lsd, Lct = Lsd + alias, Lct + alias
-        out[src] = groups(f, Ltd, Lsd, K, cases.FREF, band, extra=Lct)
+        out[src] = groups(f, Ltd, Lsd, K, args.nperseg, cases.FREF, band, extra=Lct)
         jit = lambda L: math.sqrt(2 * np.trapezoid(L[(f >= band[0]) & (f <= band[1])],
                                                    f[(f >= band[0]) & (f <= band[1])])) / (2 * math.pi * fv)
         out[src + "_jit"] = (jit(Ltd), jit(Lsd), jit(Lct))
