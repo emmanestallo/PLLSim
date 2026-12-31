@@ -9,6 +9,8 @@ What it does in the PLL
         integ <- integ + alpha * e
         code  =  beta * e + integ        (truncated to frac fractional bits, clipped to a signed bits-bit word)
 
+    With latency = D the code computed in cycle k leaves the block in cycle k + D.
+
 Parameters
     alpha   integral gain (LSB per decision).
     beta    proportional gain (LSB per decision). Note: some papers swap the two names.
@@ -16,6 +18,13 @@ Parameters
     frac    fractional bits kept in the code (0 = integer code).
     th1, ka1, kb1   gear 1: while |terr| > th1 (s), alpha and beta are multiplied by ka1 and kb1.
     th2, ka2, kb2   gear 2: while |terr| > th2 (s), they are multiplied by ka2 and kb2 instead.
+    latency   delay of the output code in whole reference cycles (integer >= 0, default 0): the pipeline registers
+            of a synthesized filter, or a retimed oscillator code. The code that leaves in cycle k is the one
+            computed in cycle k - latency, and 0 for k < latency. Only the output is delayed: the integrator and
+            the gear selection use this cycle's inputs. It counts the cycles beyond the smallest latency of a
+            sampled loop, so it is the D of the bang-bang PLL literature: with 0 the decision taken at a
+            reference edge sets the oscillator period that follows this edge. A negative or non-integer value
+            stops the run with an error.
 
 Inputs
     e       PD decision (+1 / -1).
@@ -27,6 +36,7 @@ Output
 
 State kept between cycles
     integ   the integral path's accumulator (LSBs).
+    pipe    the last `latency` codes, computed but not yet sent out, oldest first (LSBs).
 
 Per-cycle variables in step()
     alpha, beta   this cycle's gains after gear shifting.
@@ -34,17 +44,21 @@ Per-cycle variables in step()
     top           2^(bits-1): the clipping limit.
 """
 import math
+from collections import deque
 
 inputs = {"e": "digital", "terr": "time"}
 outputs = {"code": "digital"}
 params = {"alpha": 1.0, "beta": 32.0, "bits": 20, "frac": 0,
           "th1": 100e-12, "ka1": 128, "kb1": 32,
-          "th2": 200e-12, "ka2": 4096, "kb2": 1024}
+          "th2": 200e-12, "ka2": 4096, "kb2": 1024, "latency": 0}
 fullscale = {"code": lambda b: 2 ** (b.bits - 1)}
 
 
 def reset(b):
+    if b.latency < 0 or b.latency != int(b.latency):
+        raise ValueError(f"dlf: latency = {b.latency}: use an integer >= 0 (reference cycles)")
     b.integ = 0.0
+    b.pipe = deque([0.0] * int(b.latency))     # an idle filter's code until the first one comes through
 
 
 def step(b, e, terr):
@@ -59,4 +73,5 @@ def step(b, e, terr):
     scale = 2 ** b.frac
     code = math.floor((beta * e + b.integ) * scale) / scale
     top = 2 ** (b.bits - 1)
-    return min(max(code, -top), top - 1 / scale)
+    b.pipe.append(min(max(code, -top), top - 1 / scale))
+    return b.pipe.popleft()                    # the code of cycle k - latency (latency = 0: this cycle's)
