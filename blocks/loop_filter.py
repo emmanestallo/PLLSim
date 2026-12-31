@@ -6,9 +6,12 @@ What it does in the PLL
     is averaged over the reference cycle, which is what sets the oscillator's average period this cycle.
     The input current flows during the first duty fraction of each reference cycle (duty = 1: always on, e.g.
     a held sampler driving a gm). Each cycle is split into `steps` exact sub-steps.
-    Accuracy: exact at the sampling instants; because the oscillator then runs at a constant period within a
-    cycle, reference and sampler noise at the oscillator output reads low above about f_ref / 15 (use lf_vco
-    for that). duty is rounded to a multiple of 1/steps.
+    Accuracy: exact at the sampling instants in integer-N only. In fractional-N a held gm current flows from
+    divider edge to divider edge, N_k * T_vco; this block integrates it over T_ref instead and so leaves out the
+    hold-time modulation (odd fractional-spur harmonics about 0.8 dB high in the loop of tests/fracspur.py).
+    Because the oscillator runs at a constant period within a cycle, reference and sampler noise at the
+    oscillator output reads low above about f_ref / 15. Use lf_vco where either matters. duty is rounded to a
+    multiple of 1/steps.
 
 Parameters
     r       series resistor (ohm).

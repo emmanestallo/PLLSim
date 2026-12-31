@@ -72,7 +72,7 @@ Rebuilding the slide PDFs in `docs/` (`docs/export_pdf.py`) also needs Chrome or
 | `examples/spd_pll.json` | sampling PD → gm stage → type-II loop filter (R, C1, C2) → VCO → ÷N divider |
 | `examples/sspll.json` | **sub-sampling PLL**: the reference samples the VCO (sspd) → gm, pulsed for T/10 → `lf_vco` (exact continuous-time loop filter + VCO) |
 | `examples/rspll.json` | **reference-sampling PLL**: the ÷N edge of `lf_vco` samples a reference sine (spd) → gm, current held for the whole period → `lf_vco` |
-| `examples/rspll_frac.json` | **fractional-N reference sampling** with the cycle-average blocks (`loop_filter` + `vco` + registered `divider`): MASH 1-1 drives the ÷N, and a reference-path DTC (with the thesis INL bow) driven by `dsm.qacc` cancels the quantization error; the fractional spur at 300 kHz falls inside the 3.1 MHz loop bandwidth |
+| `examples/rspll_frac.json` | **fractional-N reference sampling** with the cycle-average blocks (`loop_filter` + `vco` + registered `divider`): a MASH 1-1 in half-period mode drives the ÷N, and a reference-path DTC (with the thesis INL bow) cancels the quantization error; an LMS calibrates its gain and the 30 % oscillator duty cycle, with a BBPD for the sign. The fractional spur at 300 kHz falls inside the 3.1 MHz loop bandwidth |
 | `examples/rspll_frac_slope.json` | `rspll_frac` with the sine sampling PD replaced by the **slope PD** (`slope_spd`: an RC ramp started by the DTC edge and sampled by the divider edge, locking 0.43 ns late at 0.5 V; the LMS takes its sign from the PD's comparator instead of a BBPD); same loop gain, see **Slope sampling PD** below and `docs/PLLSim_guide.md` |
 
 See **Analog sampling PLLs** below for `lf_vco`, the phase-domain linear model, and the cross-check between them.
@@ -125,12 +125,15 @@ The only expected difference is the locked DLF code: −52838 in MATLAB and −5
 
 After every run (F5 in the GUI, or `python3 -m pllsim`), PLLSim saves `runs/<diagram>_pn.png` next to the diagram file (`runs/` is git-ignored; each run overwrites it). The figure is built by `pllsim/report.py`:
 
-![Phase-noise report of examples/rspll_frac.json](docs/report_rspll_frac.png)
+![Phase-noise report of examples/rspll_frac.json: total, single-source runs, no-noise run, linear model and spurs](docs/report_rspll_frac.png)
+
+The figure is the report of `examples/rspll_frac.json` (3 M cycles, seed 1), written by `python3 -m pllsim examples/rspll_frac.json --plot docs/report_rspll_frac.png`. This loop has a BBPD for the sign of its LMS, so its components are shown as they are.
 
 - **Total** (thin blue): L(f) of the oscillator edges from the run itself, every FFT bin, so spurs keep their height.
-- **Components** (solid, coloured by source): one re-run per noise source with the others off, plus one run with no random noise (ΔΣ, DTC and DLF quantization, a DTC's dither sequence, limit cycles). They run in parallel worker processes: the report costs about one run's time plus a few seconds of start-up (`spd_pll`: 0.8 s run, 4 s report; `bbpd_dpll`: 2.5 s and 6 s; `rspll_frac`: 0.8 s and 6.5 s). They are smoothed in log bins.
-  - Each single-source run also carries the deterministic part. Unless the loop has a BBPD, the loop is treated as linear: the no-noise run is subtracted from each source edge by edge (every run carries the same deterministic sequence, so t_source − t_no-noise is the source's own edge deviation), before the spectrum is taken, and the label says so. This stays exact when the deterministic part is far above the source, e.g. a fractional-N loop without a DTC, and the components then add up to the total. The box at the top left shows their root sum of squares against the total (103 % in the example above).
-  - In a bang-bang loop they are shown as they are, and the box says they do not add: the BBPD gain depends on the jitter, and the no-noise run limit-cycles.
+- **Components** (solid, coloured by source): one re-run per noise source with the others off, plus one run with no random noise (ΔΣ, DTC and DLF quantization, a DTC's dither sequence, limit cycles). They run in parallel worker processes: the report costs about one run's time plus a few seconds of start-up (`spd_pll`: 0.8 s run, 4 s report; `bbpd_dpll`: 2.5 s and 6 s; `rspll_frac`, 3 M cycles: about 23 s and 27 s). They are smoothed in log bins.
+  - Each single-source run also carries the deterministic part. Unless the loop has a BBPD, the loop is treated as linear: the no-noise run is subtracted from each source edge by edge (every run carries the same deterministic sequence, so t_source − t_no-noise is the source's own edge deviation), before the spectrum is taken, and the label says so. This stays exact when the deterministic part is far above the source, e.g. a fractional-N loop without a DTC, and the components then add up to the total. The box at the top left shows their root sum of squares against the total; it should be close to 100 %.
+  - In a bang-bang loop they are shown as they are, and the box says they do not add: the BBPD gain depends on the jitter, and the no-noise run limit-cycles. The report applies this to every diagram with a BBPD, also when the BBPD only gives an LMS its sign, as in the example above: there each run still contains the 52.2 fs of the no-noise run, so the root sum of squares reads 142 % of the total power (net values: [`docs/PLLSim_guide.md`](docs/PLLSim_guide.md), section 4.1).
+  - Single-source runs can share one random sequence. The blocks draw their noise from one shared generator, in signal-flow order (a few sources, such as the DTC dither, have their own), and a source that is off may or may not still draw: `reference` skips its draws, `spd` draws with `cs` = 0 as well. In `rspll_frac` the reference-only and the sampler-only run therefore use the same sequence, so their curves carry the same ripple and are not independent samples. The levels are unaffected, and in the total run every source has its own draws.
 - **Linear model** (dashed), per source and in total, when `pllsim/linear.py` knows the diagram (the sampling PLLs), with its crossover fc dotted. It includes the white jitter of the DTCs on the sampled edges, and their quantization when it is dithered (grey dashed, next to the no-noise run that carries it).
 - **Spurs**: lines at least 10 dB over the local floor, numbered on the plot and listed with their integrated power in dBc (the sum of L·df over the Hann main lobe, minus the floor). This number does not depend on the resolution. The listed frequency is the peak FFT bin, within one bin of the line (301.4 kHz for the 299.8 kHz spur above). Lines are taken strongest first, and the summing window of a weaker line never overlaps that of a stronger one, so the skirt or sidelobes of a strong line on a very low floor are not listed as a second line (`tests/test_spurs.py`).
 - **Resolution** in the x label is fs/nperseg, the basis of the Hann noise bandwidth (1.5·fs/nperseg). The FFT bin spacing fs/nfft (in METRICS) is up to 2× finer because of zero padding; it is not the resolution.
@@ -200,6 +203,7 @@ for beta in (16, 32, 64):
 ## Model notes
 
 - **Timing:** one step per reference cycle, as in `mainLoop.m`. The DLF sets the oscillator period for this cycle; the divider counts N of those periods from the last oscillator edge and outputs the divider edge, which the PD reads next cycle (`registered`).
+- **Latency of a digital loop:** by default the decision taken at one reference edge sets the oscillator period that follows it, the smallest latency of a sampled loop (D = 0 in the bang-bang PLL literature). The digital path has no further latency unless `dlf.latency` = D is set (integer ≥ 0, default 0, in reference cycles): the code then leaves the filter D cycles after it is computed, and is 0 for the first D cycles. The integrator and the gear selection are not delayed. A negative or non-integer value stops the run. Without noise a first-order bang-bang loop with a step K per decision hunts with a period of 2(2D + 1) cycles and a peak to peak of (2D + 1)·K (`tests/test_latency.py`).
 - **Oscillator noise:** the divider adds the period jitter of each of the N periods. When edges are not stored they are added as one draw, √N·σ, which has the same statistics. In the last `pn_cycles` cycles every edge is generated, so the phase noise reaches past fref/2.
 - **DSM:** MASH 1-1-1, order 0 to 3. `qacc` is the accumulated error of the N values already applied, so the DTC at cycle k cancels the divider edge that arrives at cycle k. This is the same alignment as `qerr_acc(k-1)` in `mainLoop.m`. With `half = 1` it counts half periods for DTC range reduction (see below).
 - **Loop filter:** the gm current flows for the first `duty` fraction of each cycle. Each cycle is integrated exactly (matrix exponential) in `steps` sub-steps, and the VCO gets the cycle-average control voltage.
@@ -258,11 +262,13 @@ The conventions are those of PLLDesigner: phases are in rad of VCO phase, L(f) =
 
 ```bash
 python3 tests/test_ctloop.py     # propagator vs a hand-written ODE (DOP853, rtol 1e-13)
-python3 tests/test_linear.py     # linear model vs published kT/C test vectors (Gao 2015, Sharma JSSC'19), multiples of fref, DTC sources
+python3 tests/test_linear.py     # linear model vs kT/C test vectors (Gao JSSC 2009, Sharma JSSC 2019), multiples of fref, DTC sources
 python3 tests/test_dtc_dither.py # DTC dither: statistics, spurs, contribution runs, closed loop vs the linear model (~30 s)
 python3 tests/test_spurs.py      # spur finder on synthetic tones: one tone gives one entry, two separate lines two (~1 min)
 python3 tests/test_step.py       # noise off, reference phase step: timestamp model vs 1/(1+L(z))
 python3 tests/crosscheck.py --plots docs/sampling_crosscheck    # noise, 8 cases x 3 sources (~10 min)
+python3 tests/test_latency.py    # digital loop: dlf latency 0 to 3 in a first-order bang-bang PLL, limit cycle and jitter (~10 s)
+python3 tests/test_band_scatter.py   # scatter of a band of a spectrum estimate: closed forms and Monte Carlo (~10 s)
 ```
 
 The cases are sub-sampling and reference sampling at fref = 150 MHz and N = 43, each with fc/fref ≈ 0.01 and 0.1, and with the current either held for the whole period or pulsed for T/10 (`tests/cases.py`).
@@ -270,35 +276,41 @@ The cases are sub-sampling and reference sampling at fref = 150 MHz and N = 43, 
 | Check | Result |
 |---|---|
 | Propagator vs ODE (6 filters, pulsed and held) | edge times within 2e-23 s, phase within 2e-14 cycles |
-| Linear model vs published kT/C vectors | SSPD −133.83 dBc/Hz, RS-PD −134.18 dBc/Hz (both differential) |
+| Linear model vs published kT/C vectors | SSPD: −133.27 dBc/Hz for the example of Gao et al., JSSC 2009, eq. (14) (55 MHz, 0.4 V, 10 fF, single-ended; printed as −133). RS-PD: −134.18 dBc/Hz for Sharma and Krishnaswamy, JSSC 2019, eq. (4) at N = 48 (differential); the paper prints −134.9, which eq. (4) gives at N = 44.2 (that is 2.21 GHz/50 MHz; the paper's footnote 5 states N = 48 for its 2.21 GHz normalization) |
+| Linear model vs a second-hand kT/C vector | SSPD −133.83 dBc/Hz (40 MHz, 0.5 V, 5 fF, differential); not in the paper of Gao et al. |
 | Reference step, noise off (12 cases, including R3–C3 and no-C2 filters) | within 1.8e-6 of the step, which is float rounding of the absolute times |
-| A: VCO phase at kT, 1M cycles, vs `sampled_contributions` (24 runs) | max \|z\| 3.4, mean error −0.04 to +0.06 dB |
-| B: VCO-edge L(f) from 0.5 MHz to 3·fref vs the sampled-data model (24 runs) | max \|z\| 3.7, ≤ 1.3 dB per group at K = 42 Welch segments; jitter within ±2.3 % |
+| A: VCO phase at kT, 1M cycles, vs `sampled_contributions` (24 runs) | max \|z\| 2.9, mean error −0.04 to +0.06 dB |
+| B: VCO-edge L(f) from 0.5 MHz to 3·fref vs the sampled-data model (24 runs) | max \|z\| 3.3, ≤ 1.3 dB per group at K = 42 Welch segments; jitter within ±2.3 % |
 | B: the same against the continuous-time model | up to 4.5 dB off in the fc/fref = 0.1 loops (VCO folding, images at n·fref); jitter 261 fs vs 275 fs in `ss_wide_pulse` |
 
-z is the group error divided by the estimator scatter, and every case runs with its own seed. The sub-sampling and reference-sampling cases are sized to the same G(f), so the matrix is four loop shapes in two architectures. The plots are in `docs/sampling_crosscheck/`.
+z is the group error divided by the estimator scatter (`pllsim.band_scatter`: the correlation between the bins of overlapping Hann segments, each bin weighted by its predicted density), and every case runs with its own seed. The sub-sampling and reference-sampling cases are sized to the same G(f), so the matrix is four loop shapes in two architectures. The plots are in `docs/sampling_crosscheck/`.
 
 Both examples also lock from a frequency offset (`rspll` from ±10 MHz, `sspll` from ±1 MHz) to 6.45 GHz, with the same jitter as when they start in lock.
 
-The older blocks in `examples/spd_pll.json` (cycle-average `loop_filter` + `vco` + `divider`) match a continuous-time solution at the sampling instants to 0.003 % (independent review). The VCO phase between divider edges, however, is a straight line. Their reference and sampler noise at the VCO output therefore matches the exact model only up to about fref/15. It is 1.7 dB low at 36 MHz and 5.8 dB low at 57 MHz (fref = 150 MHz), and wrong above fref/2. `loop_filter` also rounds `duty` to a multiple of 1/`steps`, so a duty of 0.1 runs as 0.125.
+The older blocks in `examples/spd_pll.json` (cycle-average `loop_filter` + `vco` + `divider`) match a continuous-time solution at the sampling instants to 0.003 % in integer-N (independent review). In fractional-N with a held gm current they are not exact there: the current flows from divider edge to divider edge, N_k·Tvco, and `loop_filter` replaces that by T_ref (see **Fractional spurs**). The VCO phase between divider edges, however, is a straight line. Their reference and sampler noise at the VCO output therefore matches the exact model only up to about fref/15. It is 1.7 dB low at 36 MHz and 5.8 dB low at 57 MHz (fref = 150 MHz), and wrong above fref/2. `loop_filter` also rounds `duty` to a multiple of 1/`steps`, so a duty of 0.1 runs as 0.125.
 
 ### Fractional spurs
 
 `examples/rspll_frac.json` is a fractional-N reference-sampling PLL built from the cycle-average blocks: `spd` → `gm` → `loop_filter` → `vco` → registered `divider`:
 
-- **Divider:** a MASH 1-1 (`dsm`, order 2) sets N each cycle on `divider1.N`.
+- **Divider:** a MASH 1-1 (`dsm`, order 2) sets N each cycle on `divider1.N`. With `half` = 1 it counts half periods (DTC range reduction, below), so the quantization error stays within about ±0.5 VCO periods. The VCO duty cycle is 0.3, which moves the falling edges by −0.2·Tvco = −31 ps.
 - **DTC:** a reference-path DTC delays the reference by the accumulated quantization error, which cancels it at the sampler.
-  - Its code is `dsm.qacc`, which runs from −1 to +1 VCO periods. The divider output is registered, so the sampler at cycle k reads the edge built from the N values already applied, which is what `qacc` holds (see below).
-  - `gain = offset = Tvco/fsr` = 0.456 at the channel frequency (6.4503 GHz), so the delay runs from 0 to 2·Tvco.
-  - FSR is 340 ps, with 10 bits and the thesis INL bow a2 = −8.65e-3.
+  - The error is `dsm.qacc`. The divider output is registered, so the sampler at cycle k reads the edge built from the N values already applied, which is what `qacc` holds (see below).
+  - FSR is 180 ps, with 10 bits (LSB 176 fs) and the thesis INL bow a2 = −8.65e-3.
+  - `gain = offset` = 0.456, which is Tvco/fsr for an FSR of 340 ps, not for 180 ps. The LMS makes up the difference, but the code leaves the range 0…1 on the low side. This inconsistency of the example is open: [`docs/PLLSim_guide.md`](docs/PLLSim_guide.md), section 9, item 1.
+- **Calibration:** `lms1` sits between `dsm.qacc` and the DTC code and takes its sign from a BBPD (`bbpd1`) on the DTC and divider edges. It learns the DTC gain (g1 from 1.0 to 1.901; Tvco/(gain·fsr) = 1.889) and the duty-cycle term (gdc = −0.380; (duty − 0.5)·g1 = −0.380).
 - **Loop:** R = 3 kΩ, C1 = 100 pF, C2 = 7 pF, gm = 1 mS, KVCO = 100 MHz/V: crossover 3.09 MHz, phase margin 55.7° (linear model). `vco1.f0` = 6.44 GHz sits 10.3 MHz under the channel; the loop pulls it in.
-- **Channel:** frac = 0.002, so the fractional spur sits at α·fref = 299.8 kHz, inside the loop bandwidth. Jitter 138.9 fs (10 kHz–100 MHz).
-- **Accuracy:** these blocks are exact at the sampling instants, but they read reference and sampler noise low above about fref/15 (see the cross-check above); in the figure the reference component drops under its dashed linear model above about 30 MHz. For the out-of-band spectrum use `lf_vco` with `dsm.qnext`, as `tests/fracspur.py` does.
+- **Channel:** frac = 0.002, so the fractional spur sits at α·fref = 299.8 kHz, inside the loop bandwidth. A run of the file as committed (3 M cycles, seed 1) gives a jitter of 139.2 fs (10 kHz–100 MHz), 52.2 fs without random noise, and spurs of −57.9 dBc at 301 kHz and −63.8 dBc at 597 kHz. These are the numbers of the guide's section 4.1.
+- **Accuracy at the sampling instants:** these blocks are exact in integer-N only. In fractional-N the held gm current flows from divider edge to divider edge, N_k·Tvco. `lf_vco` integrates over that time; `loop_filter` replaces it by T_ref and so omits the hold-time modulation. On the loop of `tests/fracspur.py` (crossover 1.42 MHz, spur at 299.8 kHz, noise off) the odd spur harmonics then read about 0.8 dB high; harmonics 1 to 3 in dBc:
+  - `lf_vco`: −57.9 / −68.4 / −76.6 (`tests/fracspur.py`)
+  - prediction with a fixed T_ref: −57.1 / −68.4 / −75.8 (`tests/fracspur.py`)
+  - cycle-average blocks: −57.08 / −68.52 / −75.73 (independent review)
+- **Accuracy out of band:** these blocks read reference and sampler noise low above about fref/15 (see the cross-check above); in the figure of **Phase-noise report** the reference component drops under its dashed linear model above about 30 MHz. For the out-of-band spectrum use `lf_vco` with `dsm.qnext`, as `tests/fracspur.py` does.
 
 Two thesis blocks gained backward-compatible options, and `examples/bbpd_dpll.json` runs bit-identically with them:
-- `dsm` has a `qnext` output: the accumulated error including this cycle's N, because `lf_vco` reads its divider edge in the same cycle. `qacc` is for the registered `divider` block. With noise and INL off, the time error at the sampler shows which one fits:
+- `dsm` has a `qnext` output: the accumulated error including this cycle's N, because `lf_vco` reads its divider edge in the same cycle. `qacc` is for the registered `divider` block. With noise and INL off, and the DTC calibrated, the time error at the sampler shows which one fits:
   - `lf_vco` (tests/cases.py `frac_diagram`): constant to 0.0003 fs with `qnext`; wiring `qacc` instead leaves 316–467 ps.
-  - registered `divider` (`examples/rspll_frac.json`): `qacc` leaves 372 fs peak-to-peak, which is the 10-bit DTC step (340 ps/1024 = 332 fs; 0.45 fs with a 20-bit DTC); wiring `qnext` instead leaves 318 ps.
+  - registered `divider` (`examples/rspll_frac.json`): `qacc` leaves 242 fs peak-to-peak, set by the 10-bit DTC step (180 ps/1024 = 176 fs; 0.25 fs with a 20-bit DTC); wiring `qnext` instead leaves 159 ps. (LMS frozen at g1 = Tvco/(gain·fsr), gdc = (duty − 0.5)·g1.)
 - `dtc` has an `offset` parameter (in full scales), so the delay stays positive.
 
 **Prediction.** The loop is linear, and the nonlinearity sits in the open-loop DTC residual r_k = DTC delay − ideal delay. These spur checks use their own `lf_vco` version of this loop (`tests/cases.py`, `frac_diagram`, crossover 1.4 MHz), not the example file. `tests/fracspur.py` computes r_k bit-true from the DSM sequence and passes 2π·f0·r_k through |H|² as a sampled input, on top of the linear model's noise. The spur lines are compared as integrated power: the sum of L·df over the window's main lobe, minus the local floor.
@@ -331,11 +343,13 @@ What this shows:
   - With a2 = 0, the open-loop residual times |H|² predicts the lines at α·fref at about −113 dBc (10 bits) and −163 dBc (20 bits). In the timestamp runs they fall below the noise-off floor (about −86 and −141 dBc). Either way, the INL bow causes the fractional spurs.
   - In the open-loop residual, the lines near 10 and 20 MHz stay unchanged at a2 = 0 and disappear at 30 bits, so they are 10-bit DTC quantization spurs. They are out of band, so the loop filters them.
 
-**Moving the spur:** change `dsm.frac` (the spur is at round(frac·65536)/65536 · fref). For an exact start and DTC gain, also set `vco1.f0` = (43 + F/65536)·fref and `dtc.gain` = `dtc.offset` = 1/(f0·fsr). With only `frac` changed it still works: at frac = 0.1 it pulls in 25.0 MHz and locks, and the stale DTC gain is only 0.23 % off (jitter 130.2 fs, vs 131.3 fs with everything updated).
+**Moving the spur:** change `dsm.frac`. In half-period mode the word is that of 2·frac, so the spur is at round(2·frac·65536)/131072 · fref. Nothing else has to change: the loop pulls the VCO in and the LMS adapts the DTC gain. At frac = 0.1 it pulls in 25.0 MHz and locks (jitter 130.7 fs, 3 M cycles). For a start on the channel, also set `vco1.f0` = N̄·fref.
 
 In the phase-noise window, the dashed linear model is the noise model only: reference, VCO, sampler and DTC jitter (and a dithered DTC's quantization). The 300 kHz spur and the DTC lines above it are the DTC residual that overlay leaves out; they are not a model mismatch.
 
-![rspll_frac.json: fractional spur at 300 kHz above the linear (noise-only) model; the no-noise run (grey) carries it](docs/screenshots/rspll_frac_figure.png)
+![Screenshot of the earlier 340 ps version of rspll_frac.json, not the committed file: fractional spur at 300 kHz above the linear (noise-only) model; the no-noise run (grey) carries it](docs/screenshots/rspll_frac_figure.png)
+
+This screenshot shows the earlier version of the example (340 ps DTC, no LMS, 138.9 fs), not the committed file. The report of the committed file is the figure of **Phase-noise report** above.
 
 The screenshots are regenerated with `QT_QPA_PLATFORM=offscreen python3 docs/make_screenshots.py`.
 
