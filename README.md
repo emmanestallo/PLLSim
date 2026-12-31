@@ -468,5 +468,21 @@ linear-PD loop, a BBPD in parallel with the sampler gives the LMS its sign.
 
 `python3 tests/fingerprint.py` reruns every example and five option variants (half-integer `lf_vco`, DSM
 orders 1 and 3, cubic INL, pulsed loop filter), plus the sign-folded loop of `tests/test_fold.py` as it is and
-with `fold_lms` `centred` and `epost` and a `cmp` after `pswap`, and with a gm offset and the per-mode terms, and compares 172 hashes of every signal, time wire
-and oscillator edge with the recorded baseline: all blocks give bit-identical results with their defaults.
+with `fold_lms` `centred` and `epost` and a `cmp` after `pswap`, and with a gm offset and the per-mode terms, and compares a hash of every signal, time wire
+and oscillator edge with a recorded baseline: all blocks give bit-identical results with their defaults.
+
+Results that pass through the platform's numerical libraries can differ in the last bits between platforms: the
+linear-algebra library behind the filter matrices of `loop_filter` and `lf_vco` (shown for the matrix exponential), and
+possibly the C maths library (`exp` and `expm1` in `fold_spd`; not shown). Each platform therefore has its own baseline,
+`tests/fingerprint_baseline.<system>-<machine>.json`. The exit status says what was found:
+
+| Exit status | Meaning |
+|---|---|
+| 0 | every hash matches |
+| 1 | at least one hash differs from this platform's own baseline: the results of the code changed |
+| 2 | there is no baseline for this platform, and at least one hash differs from the reference `tests/fingerprint_baseline.json` |
+
+After status 2, run the other tests, and if they pass record a baseline with `python3 tests/fingerprint.py --save`.
+It writes only this platform's file, with the versions used, the commit, and the outputs that differ from the
+reference. After an upgrade of numpy, scipy or Python the last bits can change as well; the comparison then names the
+versions that differ from the recorded ones. `python3 tests/test_fingerprint_baseline.py` checks the choice of the file (about a second).

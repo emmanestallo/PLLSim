@@ -2,9 +2,16 @@
 and the sign-folded loop of tests/test_fold.py with and without its options) with a fixed seed and short records, and hash every output the engine keeps (per-cycle signals,
 time wires and oscillator edges). Two code versions that give the same hashes give bit-identical results.
 
-    python3 tests/fingerprint.py --save      # record tests/fingerprint_baseline.json
-    python3 tests/fingerprint.py             # compare with it (exit 1 on any difference)
+    python3 tests/fingerprint.py --save      # record this platform's baseline
+    python3 tests/fingerprint.py             # compare (exit 0 identical, 1 different, 2 no baseline for this platform)
 
+There is one baseline per platform, tests/fingerprint_baseline.<key>.json (key: operating system and machine, as in
+darwin-arm64), because results that pass through the platform's numerical libraries can differ in the last bits
+between platforms: the linear-algebra library behind the filter matrices of loop_filter and lf_vco (shown for the
+matrix exponential), and possibly the C maths library (exp and expm1 in fold_spd; not shown). Without a file for this
+platform the comparison uses the reference, tests/fingerprint_baseline.json, which --save never writes; differences
+from it give exit status 2. A baseline also records the numpy, scipy and Python versions it was made with: after an
+upgrade of one of them the last bits can change too, and the comparison says so when it finds differences.
 The baseline stores the diagrams it ran (the examples as committed at HEAD, so local edits to an example
 do not leak in), and the comparison reruns those stored diagrams, not the current example files.
 One diagram runs at a time (small records, low memory).
@@ -13,19 +20,33 @@ import argparse
 import copy
 import hashlib
 import json
+import platform
 import subprocess
 import sys
 from pathlib import Path
 
 import numpy as np
+import scipy
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pllsim import load_block_file, load_library, run  # noqa: E402
 
-BASE = Path(__file__).resolve().parent / "fingerprint_baseline.json"
+BASE = Path(__file__).resolve().parent / "fingerprint_baseline.json"      # the reference, never written here
+KEY = f"{sys.platform}-{platform.machine().lower()}"
 CYCLES, PN = 30_000, 3_000
+
+
+def platform_file(key=KEY, base=BASE):
+    """The baseline file of one platform, next to the reference baseline."""
+    return base.with_name(f"{base.stem}.{key}{base.suffix}")
+
+
+def choose_baseline(key=KEY, base=BASE):
+    """(file to compare with, True if it was recorded on this platform): the platform's file, else the reference."""
+    own = platform_file(key, base)
+    return (own, True) if own.exists() else (base, False)
 
 
 def committed(path):
@@ -135,6 +156,48 @@ def fingerprint(d, lib):
     return h
 
 
+def differences(ref, got):
+    """[(diagram, output, reference hash, hash now or None)] for every reference hash that is not reproduced."""
+    return [(name, k, v, got.get(name, {}).get(k)) for name, hs in ref.items() for k, v in hs.items()
+            if got.get(name, {}).get(k) != v]
+
+
+def count(hashes):
+    return sum(len(v) for v in hashes.values())
+
+
+def metadata(ds, got):
+    """Where a baseline comes from, and how its hashes compare with the reference baseline. changed_diagrams are the
+    diagrams edited since the reference was recorded: their hashes differ for that reason, on any platform."""
+    try:
+        commit = subprocess.check_output(["git", "-C", str(ROOT), "rev-parse", "HEAD"], text=True,
+                                         stderr=subprocess.DEVNULL).strip()
+    except (subprocess.CalledProcessError, OSError):
+        commit = None                                    # outside a git checkout
+    libs = {}
+    for mod in (np, scipy):                              # each can be built against its own library
+        deps = mod.show_config(mode="dicts")["Build Dependencies"]
+        libs[mod.__name__] = {k: f"{deps[k]['name']} {deps[k]['version']}" for k in ("blas", "lapack")}
+    base = json.loads(BASE.read_text())
+    ref = base["hashes"]
+    bad = differences(ref, got)
+    changed = sorted(name for name, d in base["diagrams"].items() if ds.get(name) != d)
+    return {"platform": KEY, "python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__,
+            "linear_algebra": libs, "commit": commit,
+            "reference": {"equal": count(ref) - len(bad), "differ": len(bad),
+                          "differing": [f"{name} {k}" for name, k, _, _ in bad], "changed_diagrams": changed}}
+
+
+def versions_note(meta, now=None):
+    """A line that names the library versions that differ from the ones a baseline was recorded with ('' if none)."""
+    now = now or {"python": platform.python_version(), "numpy": np.__version__, "scipy": scipy.__version__}
+    changed = [f"{k} {meta[k]} -> {v}" for k, v in now.items() if k in meta and meta[k] != v]
+    if not changed:
+        return ""
+    return (f"note: this baseline was recorded with other versions ({', '.join(changed)}); an upgrade can change the "
+            f"last bits without any change of the code.\n")
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--save", action="store_true")
@@ -146,25 +209,38 @@ def main():
     if a.save:
         ds = diagrams()
         got = {name: fingerprint(d, lib) for name, d in ds.items()}
-        BASE.write_text(json.dumps({"diagrams": ds, "hashes": got}, indent=1, sort_keys=True))
-        print(f"saved {sum(len(v) for v in got.values())} hashes for {len(got)} diagrams to {BASE}")
+        meta, path = metadata(ds, got), platform_file()
+        path.write_text(json.dumps({"diagrams": ds, "hashes": got, "meta": meta}, indent=1, sort_keys=True))
+        print(f"saved {count(got)} hashes for {len(got)} diagrams to {path}")
+        print(f"against the reference {BASE.name}: {meta['reference']['equal']} equal, "
+              f"{meta['reference']['differ']} differ (diagrams changed since: "
+              f"{', '.join(meta['reference']['changed_diagrams']) or 'none'})")
         return 0
-    saved = json.loads(BASE.read_text())
+    path, own = choose_baseline()
+    print(f"baseline: {path.name}")
+    saved = json.loads(path.read_text())
     ref = saved["hashes"]
     got = {name: fingerprint(d, lib) for name, d in saved["diagrams"].items()}
-    bad = 0
+    bad = differences(ref, got)
+    for name, k, v, w in bad:
+        print(f"DIFFERS  {name}  {k}: {v} -> {w}")
     for name, hs in ref.items():
-        for k, v in hs.items():
-            w = got.get(name, {}).get(k)
-            if w != v:
-                bad += 1
-                print(f"DIFFERS  {name}  {k}: {v} -> {w}")
         new = set(got.get(name, {})) - set(hs)
         if new:
             print(f"new outputs in {name} (not in the baseline): {', '.join(sorted(new))}")
-    print(f"{'bit-identical' if not bad else f'{bad} differences'} over {sum(len(v) for v in ref.values())} hashes, "
-          f"{len(ref)} diagrams")
-    return 1 if bad else 0
+    print(f"{f'{len(bad)} differences' if bad else 'bit-identical'} over {count(ref)} hashes, {len(ref)} diagrams")
+    if not bad:
+        return 0
+    if own:
+        print(versions_note(saved.get("meta", {})), end="")
+        return 1
+    print(f"""
+There is no baseline for this platform ({KEY}), so the run was compared with the reference baseline.
+If the reference was recorded on another platform, differences are expected: results that pass through the
+platform's numerical libraries can differ in the last bits. This run cannot tell them from a real change.
+Record a baseline for this platform at a commit whose other tests pass, then compare again:
+    python3 tests/fingerprint.py --save""")
+    return 2
 
 
 if __name__ == "__main__":
