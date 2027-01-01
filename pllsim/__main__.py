@@ -3,9 +3,9 @@
     python3 -m pllsim examples/bbpd_dpll.json [--cycles 300000] [--set dco.f0=6.45e9 ...]
 
 After the run it saves a phase-noise report, runs/<diagram>_pn.png next to the diagram: the total,
-one re-run per noise source (in parallel worker processes), the no-random-noise run, the linear model
-where it applies, and the spurs. --no-contrib skips the extra runs, --plot PATH saves elsewhere,
---no-plot saves nothing.
+one re-run per noise source (in parallel worker processes), the deterministic noise (the run with every
+random source off), the linear model where it applies, and the spurs. --no-contrib skips the extra runs,
+--plot PATH saves elsewhere, --no-plot saves nothing.
 """
 import argparse
 import time
@@ -53,7 +53,7 @@ def main():
               f"({s.get('fmin', 10e3):.0e} to {s.get('fmax', 100e6):.0e} Hz)")
     if a.no_plot:
         return
-    from .report import save_report, default_path
+    from .report import save_report, default_path, label_name
     t1 = time.time()
     try:
         info = save_report(r, d, lib, a.plot or default_path(a.diagram), contrib=not a.no_contrib,
@@ -65,9 +65,9 @@ def main():
         print("no oscillator edges to analyse: no phase-noise report")
         return
     if info["components"]:
-        print("  components" + (" (minus the no-noise run, treated as linear):" if info["net"] else " (single-source runs):"))
+        print("  components" + (" (minus the deterministic noise, treated as linear):" if info["net"] else " (single-source runs):"))
     for label, cj in info["components"]:
-        print(f"    {label}: {cj * 1e15:.1f} fs")
+        print(f"    {label_name(label)}: {cj * 1e15:.1f} fs")
     for n, (fs, p, pk) in enumerate(info["spurs"], 1):
         print(f"  spur {n}: {fs / 1e6:.4f} MHz, {p:.1f} dBc")
     print(f"phase-noise report: {info['path']} ({time.time() - t1:.1f} s)")

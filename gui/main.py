@@ -18,7 +18,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from pllsim import (PLOTTABLE, DIGITAL, TIME, SimError, noise_sources, only_noise, block_params, check, load_block_file,
                     load_diagram, load_library, phase_noise, run, save_diagram)
 from pllsim.report import (pn_curves, analyze, draw, save_figure, default_path, comp_name, contribution_runs,
-                           linear_source)
+                           linear_source, DETERMINISTIC)
 from theme import C, QSS, TRACE, KIND, parse_eng, fmt_eng, set_theme, theme
 from canvas import Canvas, BlockItem, WireItem
 from icons import library_icon
@@ -990,7 +990,7 @@ class Main(QtWidgets.QMainWindow):
             lines.append(f"  {bid}: {f0 / 1e9:.7f} GHz, {jit * 1e15:.1f} fs rms "
                          f"({fmt_hz(rep['fmin'])} to {fmt_hz(rep['fmax'])})" if rep else f"  {bid}: {jit * 1e15:.1f} fs")
         if rep and rep["comps"]:
-            lines.append("  components" + (" (each minus the no-noise run)" if rep["net"] else "") + ": "
+            lines.append("  components" + (" (each minus the deterministic noise)" if rep["net"] else "") + ": "
                          + ", ".join(f"{comp_name(c)} {c['jit'] * 1e15:.1f} fs" for c in rep["comps"])
                          + f"; root sum sq. {rep['rss'] * 1e15:.1f} fs")
         if rep and rep["spurs"]:
@@ -1075,8 +1075,8 @@ class Main(QtWidgets.QMainWindow):
                      row("Source", "Jitter", "Share of power", "Linear model" if lin else "", head=True)]
             for c in rep["comps"]:
                 lj = lin["jit"].get(linear_source(c["label"], rep["diagram"]), None) if lin else None
-                minus = rep["net"] and "no random" not in comp_name(c)
-                left.append(row(comp_name(c) + (" (minus no-noise run)" if minus else ""),
+                minus = rep["net"] and c["label"] != DETERMINISTIC
+                left.append(row(comp_name(c) + (" (minus deterministic noise)" if minus else ""),
                                 n(f"{c['jit'] * 1e15:.1f} fs"), n(f"{100 * c['jit'] ** 2 / jit ** 2:.1f} %"),
                                 n(f"{lj * 1e15:.1f} fs") if lj is not None else ""))
             left.append(row("root sum of squares", n(f"{rep['rss'] * 1e15:.1f} fs"), n(f"{100 * rep['ratio']:.0f} %"),
@@ -1084,9 +1084,10 @@ class Main(QtWidgets.QMainWindow):
             left.append("</table>")
             if rep["bang"] or abs(rep["ratio"] - 1) > 0.15:
                 left.append(f"<p class='d'>They do not add up: the loop is nonlinear"
-                            f"{' (bang-bang: the gain depends on the jitter, and the no-noise run limit-cycles)' if rep['bang'] else ''}.</p>")
+                            f"{' (bang-bang: the gain depends on the jitter, and with every random source off the loop limit-cycles)' if rep['bang'] else ''}.</p>")
             elif rep["net"]:
-                left.append("<p class='d'>Each source is its own run minus the no-noise run (the loop is treated as linear).</p>")
+                left.append("<p class='d'>Each source is its own run minus the deterministic noise, the run with every random "
+                            "source off (the loop is treated as linear).</p>")
         else:
             left.append("<h4>NOISE COMPONENTS</h4><p class='d'>Not run (the run was stopped).</p>")
         left.append("<h4>LINEAR MODEL</h4>")

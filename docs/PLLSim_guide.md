@@ -39,7 +39,7 @@ r.signals["lms1.g1"]         # one value per cycle for every digital / voltage o
 r.times["dtc.t_d"]           # edge times of the last pn_cycles cycles for every time output
 ```
 
-**Memory.** A 3 M-cycle run keeps the per-cycle signals and one pre-drawn noise list per noisy block (96 MB per list at 3 M cycles; `slope_spd` keeps one per noise source that is on): about 1 GB. The phase-noise report re-runs every noise source in worker processes (one per source plus one with no random noise), roughly 0.8 GB each; use `--serial` or `--no-contrib` on a small machine.
+**Memory.** A 3 M-cycle run keeps the per-cycle signals and one pre-drawn noise list per noisy block (96 MB per list at 3 M cycles; `slope_spd` keeps one per noise source that is on): about 1 GB. The phase-noise report re-runs every noise source in worker processes (one per source plus one with every random source off), roughly 0.8 GB each; use `--serial` or `--no-contrib` on a small machine.
 
 ## 2. Concepts
 
@@ -58,7 +58,7 @@ r.times["dtc.t_d"]           # edge times of the last pn_cycles cycles for every
 
 In a digital loop the decision taken at one reference edge therefore sets the oscillator period that follows it: the smallest latency of a sampled loop, D = 0 in the bang-bang PLL literature. A filter with pipeline registers or a retimed oscillator code has D ≥ 1. Set it with `dlf.latency` = D: the code leaves the filter D reference cycles after it is computed, while the integrator and the gear selection keep working on the current inputs. In a first-order bang-bang loop without noise, with a step K per decision, the limit cycle then has a period of 2(2D + 1) cycles, a peak to peak of (2D + 1)·K and an rms about its mean of K·√((4D² + 4D + 3)/12) (`tests/test_latency.py`).
 
-**Noise sources and contributions.** A block lists its noise parameters and the value that switches each off (`noise = {"cs": 0.0}`); a name there that is not a parameter is an internal switch, always on and turned off only for these runs (`slope_spd`'s `rst`, `res`, `ktc`). After a run PLLSim re-runs the diagram once per source with the others off, plus once with no random noise (ΔΣ, DTC quantization and INL, limit cycles). These are the coloured curves in the report. With a BBPD in the loop (here only to give the LMS a sign) every single-source run still carries the deterministic part. The loop is linear, so the deterministic edge sequence is the same in every run and **t_source − t_no-noise, edge by edge, is that source's own contribution**; its jitter is the *net* number used below (`pllsim/report.py` does this when the loop has no BBPD; `docs/slope_spd_study.py::edge_nets` does it here). With the LMS frozen it is exact; with the LMS adapting (the 3 M-cycle examples) the runs' calibration differs slightly, so it is approximate. Subtracting in power, √(run² − no-noise²), is not equivalent: it keeps a cross term 2⟨deterministic, source⟩ that is several % of a 13 – 40 fs source next to a 52 fs deterministic part (measured on a short run: hold kT/C 13.5 fs by power vs 13.1 fs by edges, 13.1 fs in the linear model).
+**Noise sources and contributions.** A block lists its noise parameters and the value that switches each off (`noise = {"cs": 0.0}`); a name there that is not a parameter is an internal switch, always on and turned off only for these runs (`slope_spd`'s `rst`, `res`, `ktc`). After a run PLLSim re-runs the diagram once per source with the others off, plus once with every random noise source off (the no-noise run). What that last run shows is the **deterministic noise**: the ΔΣ residue, the DTC and DLF quantization and the DTC's INL, a DTC's dither sequence, limit cycles. These are the coloured curves in the report (the deterministic noise in grey). With a BBPD in the loop (here only to give the LMS a sign) every single-source run still carries the deterministic part. The loop is linear, so the deterministic edge sequence is the same in every run and **t_source − t_no-noise, edge by edge, is that source's own contribution**; its jitter is the *net* number used below (`pllsim/report.py` does this when the loop has no BBPD; `docs/slope_spd_study.py::edge_nets` does it here). With the LMS frozen it is exact; with the LMS adapting (the 3 M-cycle examples) the runs' calibration differs slightly, so it is approximate. Subtracting in power, √(run² − no-noise²), is not equivalent: it keeps a cross term 2⟨deterministic, source⟩ that is several % of a 13 – 40 fs source next to a 52 fs deterministic part (measured on a short run: hold kT/C 13.5 fs by power vs 13.1 fs by edges, 13.1 fs in the linear model).
 
 **Shared random sequence.** The blocks draw their noise from one shared generator, in signal-flow order (a few sources, such as the DTC dither, have their own), and a source that is off may or may not still draw: `reference` skips its draws, `spd` draws with `cs` = 0 as well. The reference-only and the sampler-only run of `rspll_frac` therefore use the same random sequence, so their curves carry the same ripple and are not independent samples. The levels are unaffected, and in the total run every source has its own draws.
 
@@ -112,23 +112,23 @@ A 6.4503 GHz fractional-N PLL, fref = 150 MHz, N̄ = 43 + 262/2¹⁷ = 43.001999
 
 ### 4.1 Phase noise, components, spurs
 
-![Phase-noise report of rspll_frac: total (blue), reference, kT/C, VCO and no-noise components, dashed linear model, spurs](guide/rspll_frac_pn.png)
+![Phase-noise report of rspll_frac: total (blue), reference, kT/C and VCO components, deterministic noise (grey), dashed linear model, spurs](guide/rspll_frac_pn.png)
 
-Measured on this design (3 M cycles, 100 k analysed, seed 1; the run takes 30 s, the report adds 33 s with 4 worker processes: reference, VCO, sampler and the no-noise run):
+Measured on this design (3 M cycles, 100 k analysed, seed 1; the run takes 30 s, the report adds 33 s with 4 worker processes: reference, VCO, sampler and the deterministic noise). The legend gives the jitter of the timestamp model only. The linear model is drawn dashed, in the colour of its source and in black for the total, and is not in the legend; its jitter is the last column of this table and is listed in the METRICS tab:
 
 | | rms jitter, 10 kHz – 100 MHz | net of the deterministic part (edge by edge, §2) | linear model |
 |---|---|---|---|
 | **total** | **139.2 fs** | | 128.9 fs (noise only) |
 | reference (−150 dBc/Hz) | 134.9 fs alone | 125.1 fs | 124.3 fs |
 | VCO (2 fs period jitter) | 61.1 fs alone | 32.2 fs | 31.8 fs |
-| sampler kT/C (10 pF) | 54.1 fs alone | 14.5 fs | 13.1 fs |
-| no random noise (ΔΣ residue, DTC step and INL, duty) | 52.2 fs | 52.2 fs | not in the model |
+| sampler kT/C (10 pF) | 54.0 fs alone | 14.6 fs | 13.1 fs |
+| deterministic noise (no random noise: ΔΣ residue, DTC step and INL, duty) | 52.2 fs | 52.2 fs | not in the model |
 | sum of the nets in power | 140.1 fs | | |
 
 The nets are approximate here: the LMS adapts in these runs, so each single-source run has a slightly different calibration history, which the subtraction cannot remove (with the LMS frozen it is exact, §5.6). That is why the sum of the nets is 140.1 fs against the total of 139.2 fs.
 
-- **Spurs:** 301.4 kHz at −57.9 dBc (the fractional spur, set by the DTC's INL bow) and 596.7 kHz at −63.8 dBc. The dashed linear model is the noise model only (reference, VCO, sampler), so the spurs are in the total and in the no-noise run, not in the dashed curves.
-- **Why the GUI says "they do not add up".** The loop has a BBPD, so each single-source run still contains the deterministic 52.2 fs. The root sum of squares of the raw runs reads 142 %; the nets above add to 101 % of the total power.1 %.
+- **Spurs:** 301.4 kHz at −57.9 dBc (the fractional spur, set by the DTC's INL bow) and 596.7 kHz at −63.8 dBc. The dashed linear model is the noise model only (reference, VCO, sampler), so the spurs are in the total and in the deterministic noise, not in the dashed curves.
+- **Why the GUI says "they do not add up".** The loop has a BBPD, so each single-source run still contains the deterministic 52.2 fs. The root sum of squares of the raw runs reads 142 %; the nets above add to 101 % of the total power.
 - **Reading the budget.** The in-band floor is the reference (−117.3 dBc/Hz) with the detector and VCO well below it; the deterministic residue is the second largest item, and it is a DTC problem (INL and LSB), not a noise one.
 
 ### 4.2 DTC cancels the ΔΣ error, and the LMS finds the gain
@@ -229,11 +229,11 @@ The log of the cross-check is `docs/slope_spd/crosscheck_log.txt`.
 | 3 M cycles, seed 1, 10 kHz – 100 MHz | sine PD (`rspll_frac`) | slope PD (`rspll_frac_slope`) | slope, linear model |
 |---|---|---|---|
 | **total jitter** | **139.2 fs** | **145.0 fs** | 134.8 fs (noise only) |
-| reference (−150 dBc/Hz) | 125.1 fs | 125.2 fs | 124.2 fs |
+| reference (−150 dBc/Hz) | 125.1 fs | 125.2 fs | 124.3 fs |
 | VCO (2 fs period jitter) | 32.2 fs | 32.5 fs | 31.8 fs |
-| hold kT/C | 14.5 fs (10 pF) | none (no hold stage) | – |
+| hold kT/C | 14.6 fs (10 pF) | none (no hold stage) | – |
 | **ramp resistor** (−129.5 dBc/Hz in band) | – | **32.1 fs** | 30.8 fs |
-| **ramp reset**, kT/cs decayed through r (−130.4 dBc/Hz) | – | **28.8 fs** | 27.5 fs |
+| **ramp reset**, kT/cs decayed through r (−130.4 dBc/Hz) | – | **28.7 fs** | 27.5 fs |
 | ramp, both: kT/cs on 1 pF (σ_t = 137 fs per sample, −126.9 dBc/Hz) | – | 43.1 fs | 41.3 fs |
 | deterministic (ΔΣ residue, DTC step and INL, duty) | 52.2 fs | 52.3 fs | not in the model |
 | sum of the above in power | 140.1 fs | 146.0 fs | |
@@ -241,11 +241,11 @@ The log of the cross-check is `docs/slope_spd/crosscheck_log.txt`.
 | loop fc, PM (linear model) | 3.089 MHz, 55.7° | 3.089 MHz, 55.7° | |
 | LMS g1, gdc (last 200 k cycles) | 1.9009, −0.3801 (BBPD sign) | 1.9009, −0.3801 (comparator sign) | |
 
-(Each single-source run carries the deterministic part, so each jitter is shown net: that run minus the no-noise run, edge by edge (§2). The LMS adapts in these runs, so the subtraction is approximate: the nets add to 146.0 fs against the total of 145.0 fs.)
+(Each single-source run carries the deterministic part, so each jitter is shown net: that run minus the deterministic noise, edge by edge (§2). The LMS adapts in these runs, so the subtraction is approximate: the nets add to 146.0 fs against the total of 145.0 fs.)
 
 ![METRICS tab for rspll_frac_slope: each noise component next to its linear-model value](guide/rspll_frac_slope_gui.png)
 
-- **Only the detector's own noise differs**: same loop, same spur (it is the DTC's INL, untouched by the detector), and the LMS converges to the same coefficients from the comparator's sign as from the BBPD's. The ramp adds 43 fs in power (resistor 32 fs, reset 29 fs) and drops the sine example's 10 pF hold term (14.5 fs), taking the total from 139 to 145 fs. The current-source ramp this block had before (same slope, gn = 2I/0.2 V) added 102 fs and gave 171.6 fs.
+- **Only the detector's own noise differs**: same loop, same spur (it is the DTC's INL, untouched by the detector), and the LMS converges to the same coefficients from the comparator's sign as from the BBPD's. The ramp adds 43 fs in power (resistor 32 fs, reset 29 fs) and drops the sine example's 10 pF hold term (14.6 fs), taking the total from 139 to 145 fs. The current-source ramp this block had before (same slope, gn = 2I/0.2 V) added 102 fs and gave 171.6 fs.
 - **Where it comes from.** kT/cs on 1 pF read at 0.471 V/ns is 137 fs per sample, −126.9 dBc/Hz in band against the reference's −117.3. The reset keeps ((vdd − vref)/(vdd − v0))² = 0.444 of it and the resistor supplies the rest. With a DTC in front the sampler only spans the residual (0.65 ps peak to peak, §4.2), where the bend is invisible; t_res is the start level's distance below the lock level, and for an RC ramp it does not change the noise (§5.6).
 - **The comparator's sign is what makes the LMS work here.** A BBPD on `dtc.t_d` and `divider1.div` would read "late" on every cycle (the divider edge is 0.43 ns late at lock) and drive g1 away.
 - The report also lists a −97 dBc line at 34.05 MHz for this run. The noiseless runs of both detectors carry the same line, identical for the two (−88.8 dBc in a 1 M-cycle check with the LMS not yet converged), so it comes from the ΔΣ and DTC sequence, not from the ramp; whether the report's spur finder lists it depends on the noise around it.
@@ -372,6 +372,7 @@ python3 tests/test_vdac.py                 # seconds: vdac cancellation of an id
 python3 tests/test_fold.py                 # ~6 min: sign-folded sampler, polarity swap, folded LMS (open and closed loop), vdac comp, lms dcpre and dcc, linear model
 python3 tests/test_cmp.py                  # ~2.5 min: cmp (static, noise, threshold servo), fold_lms centred and epost with cmp after pswap (open and closed loop, offset cases), linear model with cmp, fold_lms per-mode terms (defaults, static, update, open loop on an RC ramp with a gm offset or fold_spd kmode, closed loop with a gm offset)
 python3 tests/test_spurs.py                # ~1 min: spur finder on synthetic tones (one tone one entry, two separate lines two)
+python3 tests/test_report_figure.py        # seconds: the phase-noise report figure: legend, dashed curves and their note, spur box, stored curves, two panels, one short run
 python3 tests/slope_crosscheck.py          # ~5 min: slope PD timestamp vs sampled-data model, 5 sources x 2 loops (1 pF + 0.17 pF hold, 200/200 fF)
 python3 validation/f13_slope_papers.py     # ~1 min: slope PD in Mercandelli 2022, Wu 2019 and Yang 2025 loops (§5.8)
 python3 validation/f14_wu2019_rc.py --plot # ~1 min: Wu 2019 rebuilt with the RC slope PD (§5.9); --diag for the post-hoc reads

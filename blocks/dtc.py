@@ -24,7 +24,7 @@ What it does in the PLL
                     3 x 1/12 for every code, so the error power no longer depends on the code at all.
     The sequence comes from the block's own generator, seeded by the run's seed and the block id, so it is the
     same in every run of a diagram: it is part of the digital (deterministic) signal path like the DSM, and
-    it stays in the report's "no random noise" run. With sat = 1, keep the code 1 LSB (rectangular) or 1.5 LSB
+    it stays in the report's "deterministic noise" run. With sat = 1, keep the code 1 LSB (rectangular) or 1.5 LSB
     (triangular) inside the range, or the clip biases the dithered codes at the ends.
 
 Parameters

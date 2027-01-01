@@ -1,4 +1,5 @@
-"""Phase-noise report of a run: the total, its noise components and the linear model in one figure.
+"""Phase-noise report of a run: the total, its noise components, the deterministic noise and the linear model in
+one figure.
 
     from pllsim import load_library, load_diagram, run
     from pllsim.report import save_report
@@ -6,20 +7,29 @@
     info = save_report(r, d, lib, "runs/my_pll_pn.png")
 
 The figure (styled after docs/fractional_spurs.png; analyze() computes it, draw() draws it into any
-matplotlib Figure, so the GUI's plot window shows the same thing) shows
+matplotlib Figure, so the GUI's plot window shows the same thing, and draw_axes() into one Axes of a
+larger figure) shows
 - total: L(f) of the oscillator edges from the run itself, every FFT bin, so spurs keep their height;
-- components: one re-run per noise source with the others off (each block's `noise` entries), plus one
-  run with no random noise at all (delta-sigma, DTC and DLF quantization, a DTC's dither sequence, which is the
-  same in every run, limit cycles), smoothed in
+- components: one re-run per noise source with the others off (each block's `noise` entries), plus the
+  deterministic noise: the run with every random noise source off (the "no-noise run": delta-sigma, DTC
+  and DLF quantization, a DTC's dither sequence, which is the same in every run, limit cycles), smoothed in
   log-spaced bins. Each single-source run also carries the deterministic part, so unless the loop has a
-  BBPD it is treated as linear and the no-noise run is subtracted from each source. A bang-bang loop's
+  BBPD it is treated as linear and the deterministic noise is subtracted from each source. A bang-bang loop's
   components do not add (its gain depends on the jitter, and its no-noise run limit-cycles); the spur
   box compares their sum of squares with the total;
-- linear model (pllsim.linear), dashed, per source and total, when the diagram is a sampling PLL that
-  from_diagram knows, with its crossover fc dotted;
+- linear model (pllsim.linear), dashed, per source (in the source's colour) and total (black), when the
+  diagram is a sampling PLL that from_diagram knows, with its crossover fc dotted;
 - spurs: lines at least 10 dB over the local floor, listed by integrated power (sum of L df over the
   Hann main lobe, minus the floor), which does not depend on the resolution, at the frequency of the
   peak FFT bin (within one bin of the true line).
+The legend gives the rms jitter of the total, of each component and of the deterministic noise, all from the
+timestamp model. The linear model is not in the legend: the x-axis label says what the dashed curves are, and
+its jitter is in the GUI's METRICS tab and in analyze()["lin"].
+
+Stored curves (no run at hand) are drawn in the same look with report_from_curves():
+
+    rep = report_from_curves("my_pll", "vco1", f0, f, L, jit, res, comps=[("ref.pn_dbc only", "reference", fr, Lr, jr)])
+    save_figure(rep, "my_pll_pn.png", dpi=200)
 
 The component runs go to worker processes (spawn), so they cost about one run's time plus a few
 seconds of process start-up (spd_pll: a 0.8 s run, a 4 s report; rspll_frac: 6.5 s and 10 s). A script
@@ -37,7 +47,11 @@ import numpy as np
 from .analysis import phase_noise, welch_segment
 from .engine import load_block_file, noise_sources, only_noise, run
 
+# Internal label of the run with every random noise source off. It is a key in stored results (results.json, .npz
+# files of other repositories), so its text stays; what is displayed is DETERMINISTIC_NAME (comp_name, label_name).
 DETERMINISTIC = "no random noise (DSM, quantization, limit cycles)"
+DETERMINISTIC_NAME = "deterministic noise"
+NBINS = 300                       # log-spaced bins of a smoothed component curve
 COLORS = {"reference": "#ff7f0e", "oscillator": "#2ca02c", "sampler": "#9467bd", "phase detector": "#8c564b",
           "ramp resistor": "#d99a00", "ramp reset": "#a0522d", "ramp current source": "#bc5090",
           "vdac": "#003f5c", "dtc": "#17a589", "t0 jitter": "#5a6577", "deterministic": "#7f7f7f",
@@ -262,7 +276,7 @@ def _hz(v):
     return f"{v:.4g} Hz"
 
 
-def net_components(parts, d, nbins=300):
+def net_components(parts, d, nbins=NBINS):
     """Components ready to draw: [{label, cat, f, L, jit, raw_jit}], and whether they are net.
 
     Every single-source run still carries the deterministic part (the no-noise run: DSM, DTC and DLF
@@ -336,22 +350,74 @@ def analyze(r, d, lib, parts=None, contrib=True, linear=True, parallel=True, sto
                 cycles=int(r.sim.n), seed=int(s.get("seed", 1)), fref=float(r.sim.fref), secs=secs, diagram=d)
 
 
+def report_from_curves(name, bid, f0, f, L, jit, res, comps=(), net=False, bang=False, lin=None,
+                       fmin=None, fmax=None, spurs=None):
+    """The dict draw() and draw_axes() need, from stored curves instead of a run.
+
+    name, bid, f0: diagram name, oscillator block id and its frequency (Hz), for the title.
+    f, L, jit:  the total: every FFT bin (Hz > 0, ascending; dBc/Hz) and its rms jitter (s).
+    res:        resolution fs / nperseg (Hz).
+    comps:      [(label, category, f, L, jit)]. label: as contribution_runs gives it ("ref.pn_dbc only", or
+                DETERMINISTIC) or any text; category: a key of COLORS (any other one is drawn as "other").
+                A curve of more than NBINS points is smoothed here as a run's components are; a shorter one
+                is taken as already smoothed and drawn as given. An entry without a curve or with a jitter
+                that is not finite is left out, as in a run's report.
+    net:        the components are net of the deterministic noise (the legend then says so).
+    bang:       the loop is bang-bang (the box then says that the components do not add).
+    lin:        None, or the dashed curves: {"f", "parts": {source: power spectral density, linear (not dB)},
+                "total", "fc"}, as linear_overlay() gives it. A source named as in LINEAR_CATEGORY takes that
+                colour. Optional: "name", what the x-axis label calls the curves (default "linear model"),
+                and "jit", "jit_total", "pm", which the figure does not use.
+    fmin, fmax: the jitter band in the title (default: the ends of f).
+    spurs:      None: find_spurs(f, L, res); else [(f, dBc, peak dBc/Hz)], used as given.
+    """
+    f, L = np.asarray(f, float), np.asarray(L, float)
+    out = []
+    for label, cat, cf, cL, cj in comps:
+        if cf is None or not np.isfinite(cj):
+            continue
+        cf, cL = np.asarray(cf, float), np.asarray(cL, float)
+        if len(cf) > NBINS:
+            cf, cL = smooth(cf, cL, NBINS)
+        out.append(dict(label=label, cat=cat if cat in COLORS else "other", f=cf, L=cL, jit=float(cj)))
+    ss = sum(c["jit"] ** 2 for c in out)
+    return dict(name=name, bid=bid, f0=f0, f=f, L=L, jit=jit, fmin=float(f[0] if fmin is None else fmin),
+                fmax=float(f[-1] if fmax is None else fmax), res=res, comps=out, net=net, rss=math.sqrt(ss),
+                ratio=ss / jit ** 2 if jit > 0 else float("nan"), bang=bang, lin=lin,
+                spurs=find_spurs(f, L, res) if spurs is None else list(spurs))
+
+
+def label_name(label):
+    """A component label as it is printed: the internal DETERMINISTIC reads "deterministic noise (DSM, ...)"."""
+    return label.replace("no random noise", DETERMINISTIC_NAME) if label == DETERMINISTIC else label
+
+
 def comp_name(c):
-    return "no random noise" if c["label"] == DETERMINISTIC else c["label"].replace(" only", "")
+    """Short name of a component, for the legend and the metrics."""
+    return DETERMINISTIC_NAME if c["label"] == DETERMINISTIC else c["label"].replace(" only", "")
 
 
 OVERLAY_COLORS = ["#17becf", "#bcbd22", "#d62728", "#8c564b"]
 
 
-def draw(fig, rep, overlays=(), smooth_total=False, show_linear=True):
-    """Draw the report into a matplotlib Figure (Agg for files, QtAgg in the GUI's plot window), in the
-    style of docs/fractional_spurs.png: one log-frequency axis, legend upper right, spur table top left.
-
-    overlays: [(label, f, L)] drawn dashed, e.g. time wires referred to the output.
-    """
+def draw(fig, rep, overlays=(), smooth_total=False, show_linear=True, title=None):
+    """Draw the report into a matplotlib Figure (Agg for files, QtAgg in the GUI's plot window), which is
+    cleared first. The options are those of draw_axes."""
     fig.clear()
     fig.set_facecolor("white")
-    ax = fig.add_axes([0.075, 0.115, 0.905, 0.80])
+    return draw_axes(fig.add_axes([0.075, 0.115, 0.905, 0.80]), rep, overlays, smooth_total, show_linear, title)
+
+
+def draw_axes(ax, rep, overlays=(), smooth_total=False, show_linear=True, title=None):
+    """Draw the report on one Axes, e.g. one panel of a larger figure, in the style of
+    docs/fractional_spurs.png: one log-frequency axis, legend upper right, spur table top left.
+
+    rep:          from analyze() or report_from_curves().
+    overlays:     [(label, f, L)] drawn dash-dotted, e.g. time wires referred to the output.
+    smooth_total: average the total in log-spaced bins (flattens spurs).
+    show_linear:  draw the linear model (dashed; named in the x-axis label, not in the legend).
+    title:        replaces the standard title (None).
+    """
     f, L, jit = rep["f"], rep["L"], rep["jit"]
     tf, tL = smooth(f, L, 400) if smooth_total else (f, L)
     ax.semilogx(tf, tL, color="#1f77b4", lw=0.7, zorder=3,
@@ -359,16 +425,15 @@ def draw(fig, rep, overlays=(), smooth_total=False, show_linear=True):
     for c in rep["comps"]:
         if c["jit"] * 1e15 < 1e-3:
             continue
-        tag = " minus no-noise run" if rep["net"] and c["label"] != DETERMINISTIC else ""
+        tag = f" minus {DETERMINISTIC_NAME}" if rep["net"] and c["label"] != DETERMINISTIC else ""
         ax.semilogx(c["f"], c["L"], color=COLORS[c["cat"]], lw=1.3, alpha=0.95, zorder=4,
                     label=f"{comp_name(c)}{tag}: {c['jit'] * 1e15:.1f} fs")
     lin = rep["lin"] if show_linear else None
     if lin:
         for src, S in lin["parts"].items():
             ax.semilogx(lin["f"], 10 * np.log10(S), color=COLORS[LINEAR_CATEGORY.get(src, "other")], lw=0.9,
-                        ls="--", zorder=5, label=f"linear model, {src}: {lin['jit'][src] * 1e15:.1f} fs")
-        ax.semilogx(lin["f"], 10 * np.log10(lin["total"]), color="k", lw=1.0, ls="--", zorder=5,
-                    label=f"linear model (noise only): {lin['jit_total'] * 1e15:.1f} fs")
+                        ls="--", zorder=5)
+        ax.semilogx(lin["f"], 10 * np.log10(lin["total"]), color="k", lw=1.0, ls="--", zorder=5)
         ax.axvline(lin["fc"], color="0.6", lw=0.8, ls=":", zorder=1)
     for i, (label, of, oL) in enumerate(overlays):
         ax.semilogx(of, oL, color=OVERLAY_COLORS[i % len(OVERLAY_COLORS)], lw=0.9, ls="-.", zorder=4, label=label)
@@ -384,7 +449,7 @@ def draw(fig, rep, overlays=(), smooth_total=False, show_linear=True):
     if rep["comps"]:
         rows.append(f"components: root sum sq. {rep['rss'] * 1e15:.1f} fs = {rep['ratio'] * 100:.0f} % of total power")
         if rep["net"]:
-            rows.append("* each source minus the no-noise run, edge by edge (treated as linear)")
+            rows.append(f"* each source minus the {DETERMINISTIC_NAME}, edge by edge (treated as linear)")
         if rep["bang"] or abs(rep["ratio"] - 1) > 0.15:
             rows.append("* components do not add: the loop is nonlinear" + (" (bang-bang)" if rep["bang"] else ""))
     ax.text(0.012, 0.975, "\n".join(rows), transform=ax.transAxes, va="top", ha="left", fontsize=7.5,
@@ -393,17 +458,20 @@ def draw(fig, rep, overlays=(), smooth_total=False, show_linear=True):
     ax.grid(True, which="both", alpha=0.3)
     ax.set_ylabel("L(f) (dBc/Hz)")
     ax.set_xlabel(f"offset frequency (Hz), resolution {_hz(rep['res'])}"
-                  + ("; components smoothed" if rep["comps"] else ""))
+                  + ("; components smoothed" if rep["comps"] else "")
+                  + (f"; dashed: {lin.get('name', 'linear model')}" if lin else ""))
     fc = f", fc = {_hz(lin['fc'])} (dotted)" if lin else ""
-    ax.set_title(f"{rep['name']}: {rep['bid']} at {rep['f0'] / 1e9:.6f} GHz, {jit * 1e15:.1f} fs rms "
-                 f"({_hz(rep['fmin'])} to {_hz(rep['fmax'])}){fc}", fontsize=10)
+    standard = (f"{rep['name']}: {rep['bid']} at {rep['f0'] / 1e9:.6f} GHz, {jit * 1e15:.1f} fs rms "
+                f"({_hz(rep['fmin'])} to {_hz(rep['fmax'])}){fc}")
+    ax.set_title(standard if title is None else title, fontsize=10)
     leg = ax.legend(fontsize=7.5, loc="upper right", framealpha=0.92)
     leg.set_zorder(8)
     return ax
 
 
 def figure(rep, size=(10.5, 5.2), dpi=120, **kw):
-    """A file Figure (Agg, no pyplot, so it is safe inside the Qt app)."""
+    """A file Figure (Agg, no pyplot, so it is safe inside the Qt app). size in inches; dpi 120 suits a page on
+    the screen, slides and print need 200 or more. Other keywords go to draw()."""
     from matplotlib.figure import Figure
     from matplotlib.backends.backend_agg import FigureCanvasAgg
     fig = Figure(figsize=size, dpi=dpi)
@@ -413,6 +481,7 @@ def figure(rep, size=(10.5, 5.2), dpi=120, **kw):
 
 
 def save_figure(rep, path, **kw):
+    """Save the figure to path (the folder is created). Keywords as in figure(): size, dpi, and those of draw()."""
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     figure(rep, **kw).savefig(path)

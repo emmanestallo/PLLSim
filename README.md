@@ -109,7 +109,7 @@ The only expected difference is the locked DLF code: −52838 in MATLAB and −5
   - **Spectrum:** the same signals over the last `pn_cycles` cycles. Digital wires are in dBFS/Hz (value / full scale) and voltage wires in dBV/Hz (dB re 1 V²/Hz). **Time wires** (reference, DTC and divider edges) show their **phase noise** L(f) in dBc/Hz at fref, with the rms jitter in the legend. A divider edge reads 20·log₁₀N below the oscillator in band. Clicking a time wire switches to this view.
   - Current and clock wires cannot be plotted.
 - **Examples:** the app opens with an empty diagram. Double-click a design under **EXAMPLES** at the top of the side bar (or use **File → Open Example**) to open it. Saving writes back to that example file; use **Save Diagram As…** to keep a copy.
-- **Phase noise:** every run (F5) is the run itself, then one re-run per noise source with the others off and one with no random noise, in parallel worker processes. The phase noise then opens in its **own window**, like a MATLAB figure: an independent window with a white background and matplotlib's toolbar (zoom, pan, save). It reopens after each run, and **View → Phase-Noise Window** (Ctrl+Shift+P) or **Plot window** brings it back. It is the figure described in **Phase-noise report** below, and the same figure is saved to `runs/<diagram>_pn.png` (**Run → Save the Phase-Noise Figure…** turns that off). Shift+F5 stops a run; a stopped run shows its total only and saves nothing.
+- **Phase noise:** every run (F5) is the run itself, then one re-run per noise source with the others off and one with every random source off (the deterministic noise), in parallel worker processes. The phase noise then opens in its **own window**, like a MATLAB figure: an independent window with a white background and matplotlib's toolbar (zoom, pan, save). It reopens after each run, and **View → Phase-Noise Window** (Ctrl+Shift+P) or **Plot window** brings it back. It is the figure described in **Phase-noise report** below, and the same figure is saved to `runs/<diagram>_pn.png` (**Run → Save the Phase-Noise Figure…** turns that off). Shift+F5 stops a run; a stopped run shows its total only and saves nothing.
   - The method follows `PN_dBc.m`: the divider (or `lf_vco`) keeps the oscillator edges of the last `pn_cycles` reference cycles. Every FFT bin of the total is drawn, so spurs keep their height. A spur closer in than a few resolution bins can't be seen, so raise `pn_cycles` to see it.
   - **Overlay a node:** with the METRICS tab open, click a time wire (e.g. `ref.t`) to draw its phase noise referred to the output (+20·log₁₀N) in the plot window. Ctrl+click adds more; **Clear overlays** removes them.
   - **Smooth total** averages the total in log-spaced bins (it flattens spurs); **Linear model** turns the dashed linear-model curves on and off.
@@ -125,16 +125,16 @@ The only expected difference is the locked DLF code: −52838 in MATLAB and −5
 
 After every run (F5 in the GUI, or `python3 -m pllsim`), PLLSim saves `runs/<diagram>_pn.png` next to the diagram file (`runs/` is git-ignored; each run overwrites it). The figure is built by `pllsim/report.py`:
 
-![Phase-noise report of examples/rspll_frac.json: total, single-source runs, no-noise run, linear model and spurs](docs/report_rspll_frac.png)
+![Phase-noise report of examples/rspll_frac.json: total, single-source runs, deterministic noise, linear model (dashed) and spurs](docs/report_rspll_frac.png)
 
 The figure is the report of `examples/rspll_frac.json` (3 M cycles, seed 1), written by `python3 -m pllsim examples/rspll_frac.json --plot docs/report_rspll_frac.png`. This loop has a BBPD for the sign of its LMS, so its components are shown as they are.
 
 - **Total** (thin blue): L(f) of the oscillator edges from the run itself, every FFT bin, so spurs keep their height.
-- **Components** (solid, coloured by source): one re-run per noise source with the others off, plus one run with no random noise (ΔΣ, DTC and DLF quantization, a DTC's dither sequence, limit cycles). They run in parallel worker processes: the report costs about one run's time plus a few seconds of start-up (`spd_pll`: 0.8 s run, 4 s report; `bbpd_dpll`: 2.5 s and 6 s; `rspll_frac`, 3 M cycles: about 23 s and 27 s). They are smoothed in log bins.
-  - Each single-source run also carries the deterministic part. Unless the loop has a BBPD, the loop is treated as linear: the no-noise run is subtracted from each source edge by edge (every run carries the same deterministic sequence, so t_source − t_no-noise is the source's own edge deviation), before the spectrum is taken, and the label says so. This stays exact when the deterministic part is far above the source, e.g. a fractional-N loop without a DTC, and the components then add up to the total. The box at the top left shows their root sum of squares against the total; it should be close to 100 %.
-  - In a bang-bang loop they are shown as they are, and the box says they do not add: the BBPD gain depends on the jitter, and the no-noise run limit-cycles. The report applies this to every diagram with a BBPD, also when the BBPD only gives an LMS its sign, as in the example above: there each run still contains the 52.2 fs of the no-noise run, so the root sum of squares reads 142 % of the total power (net values: [`docs/PLLSim_guide.md`](docs/PLLSim_guide.md), section 4.1).
+- **Components** (solid, coloured by source): one re-run per noise source with the others off, plus the **deterministic noise** (grey): the run with every random noise source off, called the no-noise run below. It shows the ΔΣ residue, the DTC and DLF quantization, a DTC's dither sequence and limit cycles. They run in parallel worker processes: the report costs about one run's time plus a few seconds of start-up (`spd_pll`: 0.8 s run, 4 s report; `bbpd_dpll`: 2.5 s and 6 s; `rspll_frac`, 3 M cycles: about 23 s and 27 s). They are smoothed in log bins.
+  - Each single-source run also carries the deterministic part. Unless the loop has a BBPD, the loop is treated as linear: the deterministic noise is subtracted from each source edge by edge (every run carries the same deterministic sequence, so t_source − t_no-noise is the source's own edge deviation), before the spectrum is taken, and the legend says so (`ref.pn_dbc minus deterministic noise`). This stays exact when the deterministic part is far above the source, e.g. a fractional-N loop without a DTC, and the components then add up to the total. The box at the top left shows their root sum of squares against the total; it should be close to 100 %.
+  - In a bang-bang loop they are shown as they are, and the box says they do not add: the BBPD gain depends on the jitter, and the no-noise run limit-cycles. The report applies this to every diagram with a BBPD, also when the BBPD only gives an LMS its sign, as in the example above: there each run still contains the 52.2 fs of deterministic noise, so the root sum of squares reads 142 % of the total power (net values: [`docs/PLLSim_guide.md`](docs/PLLSim_guide.md), section 4.1).
   - Single-source runs can share one random sequence. The blocks draw their noise from one shared generator, in signal-flow order (a few sources, such as the DTC dither, have their own), and a source that is off may or may not still draw: `reference` skips its draws, `spd` draws with `cs` = 0 as well. In `rspll_frac` the reference-only and the sampler-only run therefore use the same sequence, so their curves carry the same ripple and are not independent samples. The levels are unaffected, and in the total run every source has its own draws.
-- **Linear model** (dashed), per source and in total, when `pllsim/linear.py` knows the diagram (the sampling PLLs), with its crossover fc dotted. It includes the white jitter of the DTCs on the sampled edges, and their quantization when it is dithered (grey dashed, next to the no-noise run that carries it).
+- **Linear model** (dashed), per source and in total, when `pllsim/linear.py` knows the diagram (the sampling PLLs), with its crossover fc dotted. It includes the white jitter of the DTCs on the sampled edges, and their quantization when it is dithered (grey dashed, next to the deterministic noise that carries it). The dashed curves are not in the legend, which holds the jitter of the timestamp model only; the x label says what they are. The linear model's jitter, per source and in total, is in the METRICS tab.
 - **Spurs**: lines at least 10 dB over the local floor, numbered on the plot and listed with their integrated power in dBc (the sum of L·df over the Hann main lobe, minus the floor). This number does not depend on the resolution. The listed frequency is the peak FFT bin, within one bin of the line (301.4 kHz for the 299.8 kHz spur above). Lines are taken strongest first, and the summing window of a weaker line never overlaps that of a stronger one, so the skirt or sidelobes of a strong line on a very low floor are not listed as a second line (`tests/test_spurs.py`).
 - **Resolution** in the x label is fs/nperseg, the basis of the Hann noise bandwidth (1.5·fs/nperseg). The FFT bin spacing fs/nfft (in METRICS) is up to 2× finer because of zero padding; it is not the resolution.
 
@@ -144,9 +144,9 @@ Options:
 |---|---|
 | GUI | Every F5 run computes the components and shows the figure in its own window; **Run → Save the Phase-Noise Figure (runs/<diagram>_pn.png) After Each Run** (on by default) controls the file. The log and the METRICS tab report the components and the spurs. |
 | CLI | `--plot PATH` saves elsewhere, `--no-contrib` skips the extra runs, `--serial` runs them one after another, `--no-plot` saves nothing. |
-| Script | `from pllsim.report import save_report; save_report(r, d, lib, "my_pn.png")`. With the default `parallel=True` the script needs an `if __name__ == "__main__":` guard, because the worker processes re-import it. |
+| Script | `from pllsim.report import save_report; save_report(r, d, lib, "my_pn.png")`. With the default `parallel=True` the script needs an `if __name__ == "__main__":` guard, because the worker processes re-import it. `report_from_curves(...)` builds the same report from stored curves, `save_figure(rep, path, dpi=200)` saves it, and `draw_axes(ax, rep)` draws it on one Axes of a larger figure. |
 
-A block that adds noise but has no `noise = {...}` entry cannot be switched off, so its noise appears in every component and in the no-noise run.
+A block that adds noise but has no `noise = {...}` entry cannot be switched off, so its noise appears in every component and in the deterministic noise.
 
 ## Writing a block
 
@@ -254,7 +254,7 @@ The conventions are those of PLLDesigner: phases are in rad of VCO phase, L(f) =
   - `sampled_contributions(f)`: the VCO phase sampled at kT.
   - `metrics()`: fc and phase margin.
   - `jitter(S, f)`: rms jitter of a density.
-- **In the GUI:** the phase-noise window overlays the sampled-data linear model, each source and the total, dashed (METRICS → **Linear model** turns it off), and METRICS lists fc and the phase margin.
+- **In the GUI:** the phase-noise window overlays the sampled-data linear model, each source and the total, dashed and without legend entries (METRICS → **Linear model** turns it off), and METRICS lists its jitter per source, fc and the phase margin.
 
   ![Reference-sampling PLL: timestamp model (blue), each noise source alone, and the linear model dashed](docs/screenshots/rspll_figure.png)
 
@@ -347,11 +347,11 @@ What this shows:
 
 In the phase-noise window, the dashed linear model is the noise model only: reference, VCO, sampler and DTC jitter (and a dithered DTC's quantization). The 300 kHz spur and the DTC lines above it are the DTC residual that overlay leaves out; they are not a model mismatch.
 
-![Screenshot of the earlier 340 ps version of rspll_frac.json, not the committed file: fractional spur at 300 kHz above the linear (noise-only) model; the no-noise run (grey) carries it](docs/screenshots/rspll_frac_figure.png)
+![Screenshot of the earlier 340 ps version of rspll_frac.json, not the committed file: fractional spur at 300 kHz above the linear (noise-only) model; the deterministic noise (grey, "no random noise" in this earlier legend) carries it](docs/screenshots/rspll_frac_figure.png)
 
-This screenshot shows the earlier version of the example (340 ps DTC, no LMS, 138.9 fs), not the committed file. The report of the committed file is the figure of **Phase-noise report** above.
+This screenshot shows the earlier version of the example (340 ps DTC, no LMS, 138.9 fs), not the committed file, and the earlier legend: the deterministic noise is called "no random noise" there, and the linear model has entries of its own. The report of the committed file is the figure of **Phase-noise report** above.
 
-The screenshots are regenerated with `QT_QPA_PLATFORM=offscreen python3 docs/make_screenshots.py`.
+The screenshots are regenerated with `QT_QPA_PLATFORM=offscreen python3 docs/make_screenshots.py`, which draws the committed file also in place of this earlier one.
 
 ### DTC dither
 
@@ -363,7 +363,7 @@ Without dither the DTC truncates, x = floor(u)/2^bits with u = (gain·code + off
 | 1 rectangular | uniform on [0, 1) | 0 | r(1 − r) for residue r = frac(u); 1/6 = 2 × 1/12 averaged over a busy code | m = 2 (an average) |
 | 2 triangular | U + U′ − ½ on [−½, 3/2) | 0 | 1/4 = 3 × 1/12 for every code | m = 3 (exact) |
 
-- **Same in every run.** The sequence comes from the block's own generator, seeded by the run's seed and the block id (crc32), so it does not touch the shared generator and is identical in every contribution run. It is part of the digital signal path, like the ΔΣ, so it is not in the block's `noise` dict: it stays in the "no random noise" run, and the edge-by-edge subtraction removes it exactly from each random source. Listing it as a noise source would be wrong, because the dither replaces the truncation error instead of adding to it.
+- **Same in every run.** The sequence comes from the block's own generator, seeded by the run's seed and the block id (crc32), so it does not touch the shared generator and is identical in every contribution run. It is part of the digital signal path, like the ΔΣ, so it is not in the block's `noise` dict: it stays in the "deterministic noise" run, and the edge-by-edge subtraction removes it exactly from each random source. Listing it as a noise source would be wrong, because the dither replaces the truncation error instead of adding to it.
 - **Saturation.** With `sat = 1`, keep the code 1 LSB (rectangular) or 1.5 LSB (triangular) inside the range, or the clip biases the dithered codes at the ends.
 - **`dither = 0` is unchanged.** It makes no draws, and `tests/fingerprint.py` stays bit-identical.
 
